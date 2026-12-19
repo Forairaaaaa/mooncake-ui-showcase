@@ -9,4 +9,4 @@ chapters(page => {
   games.visit(page.id === 'cover')
   const device = page.querySelector<HTMLElement>('.device')
   cleanup = device ? attachDevice(device) : () => {}
-}, games.pause)
+}, games.resetInput)

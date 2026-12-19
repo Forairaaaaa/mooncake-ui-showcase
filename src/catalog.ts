@@ -2,8 +2,8 @@ import { z } from 'astro/zod'
 
 export const themes = {
   ice: ['#f0f7ff', '#aed3ff'],
-  butter: ['#fffdf5', '#ffdf76'],
-  lilac: ['#faf8ff', '#cbbaf7'],
+  butter: ['#fffef8', '#fee57c'],
+  lilac: ['#f9f7ff', '#d0c3f4'],
   silver: ['#ededed', '#bdbdbd'],
 }
 
@@ -19,6 +19,8 @@ export const story = z.object({
   order: z.number().int().positive(),
   draft: z.boolean(),
   title: z.string().trim().min(1),
+  titleAlign: z.enum(['auto', 'left', 'right']).default('auto'),
+  titleScale: z.number().min(.5).max(1.5).default(1),
   heading: z.string().trim().min(1),
   description: z.string().trim().min(1),
   lang: z.string().min(2),

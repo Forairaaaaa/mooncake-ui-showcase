@@ -1,136 +1,270 @@
 import {test, expect, type Page} from '@playwright/test'
 
 async function snapshot(page:Page) {
-  return page.locator('.deck').evaluate(el => {
-    const canvas = el.querySelectorAll('canvas')[Number(el.getAttribute('data-face'))]
-    return canvas.toDataURL()
-  })
+  return page.locator('.cards canvas').evaluate((c:HTMLCanvasElement) => c.toDataURL())
 }
 
-test('WASM pixels, pause, drag and independent state',async ({page}) => {
+test('each card keeps its paper colour when it moves to the front',async ({page}) => {
   await page.goto('./')
   const deck = page.locator('.deck')
-  await expect(deck).toHaveAttribute('data-state','ready')
-  const before = await snapshot(page)
-  await page.keyboard.press('a')
-  await expect.poll(async () => (await snapshot(page)) !== before).toBe(true)
-  await page.keyboard.press('Escape')
-  const frozen = await snapshot(page)
-  await expect(deck).toHaveAttribute('data-state','paused')
-  const b = (await page.locator('.cards').boundingBox())!
-  const drag = async (dx:number) => {
-    await page.mouse.move(b.x+b.width/2,b.y+b.height/2)
-    await page.mouse.down()
-    await page.mouse.move(b.x+b.width/2+dx,b.y+b.height/2,{steps:5})
-    await page.mouse.up()
+  await expect(deck).toHaveAttribute('data-state','auto')
+  const paper = [[232,240,255], [232,226,252]]
+  for (const [step,face] of [0,1,0].entries()) {
+    if (step) await deck.locator('.switch').click()
+    await expect(deck).toHaveAttribute('data-face',String(face))
+    for (const [i,rgb] of paper.entries()) {
+      await expect(deck.locator('.board').nth(i)).toHaveCSS('background-color','rgb(' + rgb.join(', ') + ')')
+    }
+    const pixel = await deck.locator('canvas').evaluate((c:HTMLCanvasElement) =>
+      Array.from(c.getContext('2d')!.getImageData(180,0,1,1).data))
+    expect(pixel).toEqual([...paper[face],255])
     await expect(deck).not.toHaveAttribute('data-moving',/.+/)
   }
-  await drag(12)
-  await expect(deck).toHaveAttribute('data-face','0')
-  await drag(-b.width*.65)
-  await expect(deck).toHaveAttribute('data-face','1')
-  const blocks = await snapshot(page)
-  await page.locator('.cards').focus()
-  await page.keyboard.press('ArrowUp')
-  expect((await snapshot(page)) !== blocks).toBe(true)
-  await page.locator('.switch').click()
-  await expect(deck).toHaveAttribute('data-face','0')
-  expect((await snapshot(page)) === frozen).toBe(true)
-  await page.locator('.restart').click()
-  await expect(deck).toHaveAttribute('data-state','ready')
-  expect((await snapshot(page)) === before).toBe(true)
+})
+
+test('one canvas, a fresh opening on every swap and a tilted takeover cue',async ({page}) => {
+  await page.goto('./')
+  const deck = page.locator('.deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await expect(deck.locator('.cards')).toHaveAttribute('data-game','Stack')
+  await expect(deck.locator('canvas')).toHaveCount(1)
+  const canvas = await deck.locator('canvas').elementHandle()
+  await page.waitForSelector('.deck:not([data-starting])')
+  const first = await snapshot(page)
+  await expect.poll(async () => (await snapshot(page)) !== first).toBe(true)
+  await page.keyboard.press('ArrowDown')
+  await expect(deck).toHaveAttribute('data-state','manual')
+  const cue = page.locator('.takeover')
+  await expect.poll(()=>cue.evaluate(el=>parseFloat(getComputedStyle(el).opacity))).toBeGreaterThan(.5)
+  const corner = await cue.evaluate(el => {
+    const board = el.parentElement!.getBoundingClientRect()
+    const label = el.getBoundingClientRect()
+    return {
+      tilt: parseFloat(getComputedStyle(el).rotate),
+      center: (label.left + label.width / 2 - board.left) / board.width,
+      above: label.top + label.height / 2 < board.top,
+      left: label.left,
+    }
+  })
+  expect(corner.tilt).toBeLessThan(0)
+  expect(Math.abs(corner.center)).toBeLessThan(.06)
+  expect(corner.above).toBe(true)
+  expect(corner.left).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect(deck).toHaveAttribute('data-state','manual')
+  for (const face of [1,0]) {
+    await page.locator('.switch').click()
+    await expect(deck).toHaveAttribute('data-face',String(face))
+    await expect(deck).toHaveAttribute('data-starting','')
+    await expect(deck).toHaveAttribute('data-state','auto')
+    expect(await canvas!.evaluate((c,i)=>c.parentElement === document.querySelectorAll('.board')[i],face)).toBe(true)
+    await expect(deck).not.toHaveAttribute('data-moving',/.+/)
+    await page.waitForSelector('.deck:not([data-starting])')
+    if (face === 1) {
+      await expect(deck.locator('.cards')).toHaveAttribute('data-game','Trail')
+      await expect(deck.locator('.score')).toBeHidden()
+      continue
+    }
+    const blocks = await snapshot(page)
+    await expect(deck.locator('.cards')).toHaveAttribute('data-score','0')
+    await page.keyboard.press('ArrowLeft')
+    await expect(deck).toHaveAttribute('data-state','manual')
+    expect((await snapshot(page)) !== blocks).toBe(true)
+    await page.waitForTimeout(900)
+    expect(await cue.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.8)
+    await cue.evaluate(async el=>{ await Promise.all(el.getAnimations().map(animation=>animation.finished)) })
+    await expect(cue).toHaveCSS('opacity','0')
+    await page.keyboard.press('a')
+    expect(await cue.evaluate(el=>el.getAnimations().length)).toBe(0)
+    await expect(page.locator('.score')).toHaveCSS('font-weight','700')
+    await expect(page.locator('.score')).toHaveCSS('font-family',/Lora/)
+    await expect(page.locator('.score')).toHaveText(/^\d{3,6}$/)
+  }
   await expect(page.locator('.count')).toHaveText('1/2')
+})
+
+test('a collision flashes twice and starts a fresh round without giving up control',async ({page}) => {
+  await page.goto('./')
+  const deck = page.locator('.deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await page.locator('.switch').click()
+  await page.waitForSelector('.deck[data-face="1"]:not([data-moving])')
+  await page.keyboard.press('ArrowRight')
+  await expect(deck).toHaveAttribute('data-state','manual')
+  const pulses = await deck.evaluate(el=>new Promise<number>(resolve=>{
+    const ctx = el.querySelector('canvas')!.getContext('2d')!
+    const start = performance.now()
+    let dim = false, flashes = 0
+    function sample() {
+      if (el.hasAttribute('data-starting') || performance.now() - start > 4000) return resolve(flashes)
+      // The snake can approach either side on a random starting row.
+      let next = false
+      for (const x of [9,351]) {
+        const edge = ctx.getImageData(x,0,1,360).data
+        for (let y = 9; y < 360; y += 18) {
+          const red = edge[y*4]
+          if (red > 175 && red < 222) next = true
+        }
+      }
+      if (next && !dim) flashes++
+      dim = next
+      requestAnimationFrame(sample)
+    }
+    sample()
+  }))
+  expect(pulses).toBe(2)
+  await expect(deck).toHaveAttribute('data-state','manual')
+  await expect(deck).not.toHaveAttribute('data-starting','')
+  await expect(page.locator('.game-status,.restart,.result,.resume')).toHaveCount(0)
+})
+
+test('long inactivity is measured from the last input',async ({page})=>{
+  await page.clock.install()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const deck = page.locator('.deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await page.keyboard.press('ArrowLeft')
+  await page.clock.fastForward(50000)
+  await expect(deck).toHaveAttribute('data-state','manual')
+  await page.keyboard.press('ArrowRight')
+  await page.clock.fastForward(50000)
+  await expect(deck).toHaveAttribute('data-state','manual')
+  await page.clock.fastForward(11000)
+  await expect(deck).toHaveAttribute('data-state','auto')
+})
+
+test('keyboard focus does not outline the card or its exposed edge',async ({page})=>{
+  await page.goto('./')
+  await page.locator('summary').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cards')).toBeFocused()
+  await expect(page.locator('.cards')).toHaveCSS('outline-style','none')
+  await page.locator('.switch').focus()
+  await expect(page.locator('.switch')).toHaveCSS('outline-style','none')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.deck')).toHaveAttribute('data-face','1')
 })
 
 test('failure is recoverable without device downloads',async ({page}) => {
   const urls:string[] = []
   page.on('request',r=>urls.push(r.url()))
-  await page.route('**/games.wasm',r=>r.abort())
+  await page.route('**/games.wasm*',r=>r.abort())
   await page.goto('./')
   await expect(page.locator('.retry')).toBeVisible()
   expect(urls.some(s=>s.includes('/tab5-') || s.endsWith('.webp'))).toBe(false)
-  await page.unroute('**/games.wasm')
+  await page.unroute('**/games.wasm*')
   await page.locator('.retry').click()
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','ready')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
 })
 
-test('direction keys, touch and interruption preserve exactly the selected board',async ({browser,baseURL}) => {
+test('keyboard and touch take over through focus loss until a chapter change',async ({browser,baseURL}) => {
   const page = await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'})
   await page.goto(baseURL!)
   const deck = page.locator('.deck')
   const cards = page.locator('.cards')
-  await expect(deck).toHaveAttribute('data-state','ready')
-  const start = await snapshot(page)
+  await expect(deck).toHaveAttribute('data-state','auto')
   for (const option of [{ctrlKey:true},{altKey:true},{metaKey:true},{isComposing:true},{repeat:true}]) {
     await page.locator('body').dispatchEvent('keydown',{code:'KeyD',key:'d',...option})
   }
-  await expect(deck).toHaveAttribute('data-state','ready')
+  await expect(deck).toHaveAttribute('data-state','auto')
   await page.locator('.switch').tap()
   await expect(deck).toHaveAttribute('data-face','1')
-  const initial = await snapshot(page)
+  const b = (await cards.boundingBox())!
   for (const [key,dir] of [['w','Up'],['a','Left'],['s','Down'],['d','Right']]) {
-    await page.keyboard.press(key)
+    for (const code of [key,'Arrow'+dir]) {
+      await page.keyboard.press(code)
+      await expect(deck).toHaveAttribute('data-state','manual')
+      await expect(page.locator('.takeover')).toHaveCSS('opacity','0')
+      await page.keyboard.press('Escape')
+      await expect(cards).not.toBeFocused()
+      await expect(deck).toHaveAttribute('data-state','manual')
+    }
+    const x = dir === 'Left' ? .15 : dir === 'Right' ? .85 : .5
+    const y = dir === 'Up' ? .15 : dir === 'Down' ? .85 : .5
+    await page.touchscreen.tap(b.x + b.width*x, b.y + b.height*y)
+    await expect(deck).toHaveAttribute('data-state','manual')
     await page.keyboard.press('Escape')
-    const moved = await snapshot(page)
-    expect(moved !== initial).toBe(true)
-    await expect(cards).not.toBeFocused()
-    await page.locator('.restart').tap()
-    await page.keyboard.press('Arrow'+dir)
-    await page.keyboard.press('Escape')
-    expect((await snapshot(page)) === moved).toBeTruthy()
-    await page.locator('.restart').tap()
-    await page.locator('[data-key='+dir+']').tap()
-    await page.keyboard.press('Escape')
-    expect((await snapshot(page)) === moved).toBeTruthy()
-    await expect(cards).toHaveAttribute('data-score','0')
-    await page.locator('.restart').tap()
   }
   await page.keyboard.down('a')
   await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
-  await expect(deck).toHaveAttribute('data-state','paused')
+  await expect(deck).toHaveAttribute('data-state','manual')
   await page.keyboard.up('a')
   await page.keyboard.press('d')
   await page.evaluate(()=>{
     Object.defineProperty(document,'hidden',{value:true,configurable:true})
     document.dispatchEvent(new Event('visibilitychange'))
     Reflect.deleteProperty(document,'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
   })
-  await expect(deck).toHaveAttribute('data-state','paused')
-  const paused = await snapshot(page)
-  await page.locator('.count').tap()
+  await expect(deck).toHaveAttribute('data-state','manual')
+  await page.locator('summary').tap()
+  await page.locator('nav a[href="#tab5"]').tap()
+  const offstage = await snapshot(page)
+  await page.waitForTimeout(280)
+  expect((await snapshot(page)) === offstage).toBeTruthy()
   await page.locator('.brand').tap()
-  await expect(deck).toHaveAttribute('data-state','paused')
-  expect((await snapshot(page)) === paused).toBeTruthy()
-  await page.locator('.pause').tap()
-  await expect(deck).toHaveAttribute('data-state','playing')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await expect.poll(async () => (await snapshot(page)) !== offstage).toBe(true)
   await page.locator('.switch').focus()
   await page.keyboard.press('Enter')
   await expect(deck).toHaveAttribute('data-face','0')
-  expect((await snapshot(page)) === start).toBeTruthy()
   await page.close()
 })
 
-test('fast throw, vertical pull and lost capture keep history',async ({page})=>{
+test('vertical and diagonal pulls follow the finger and spring back through rest',async ({page})=>{
+  await page.goto('./')
+  const deck = page.locator('.deck')
+  const cards = page.locator('.cards')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  const b = (await cards.boundingBox())!
+  const x=b.x+b.width/2, y=b.y+b.height/2
+  const front = page.locator('.board').first()
+  await expect(front).toHaveCSS('box-shadow','none')
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x,y+70)
+  await expect(page.locator('.board').last()).toHaveCSS('box-shadow','none')
+  await expect(front).not.toHaveCSS('box-shadow','none')
+  const offset = () => front.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42)
+  expect(await offset()).toBeCloseTo(70,0)
+  await page.mouse.move(x+14,y+90)
+  expect(await offset()).toBeCloseTo(90,0)
+  await page.waitForTimeout(120)
+  await front.evaluate(el=>{
+    const positions:number[] = []
+    Object.assign(el,{positions})
+    function trace() {
+      positions.push(new DOMMatrix(getComputedStyle(el).transform).m42)
+      if (el.closest('[data-moving]')) requestAnimationFrame(trace)
+    }
+    el.closest('.cards')!.addEventListener('pointerup',()=>requestAnimationFrame(trace),{once:true})
+  })
+  await page.mouse.up()
+  await expect(front).toHaveCSS('box-shadow','none')
+  await expect(deck).not.toHaveAttribute('data-moving',/.+/)
+  const positions = await front.evaluate(el=>(el as HTMLElement & {positions:number[]}).positions)
+  expect(positions.slice(0,2).some(y=>y < 89)).toBeTruthy()
+  expect(Math.min(...positions)).toBeLessThan(-1)
+  expect(await offset()).toBe(0)
+  await expect(deck).toHaveAttribute('data-face','0')
+})
+
+test('fast throw and lost capture keep history',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   const deck = page.locator('.deck')
   const cards = page.locator('.cards')
-  await expect(deck).toHaveAttribute('data-state','ready')
+  await expect(deck).toHaveAttribute('data-state','auto')
   const length = await page.evaluate(()=>history.length)
   const b = (await cards.boundingBox())!
   const x=b.x+b.width/2, y=b.y+b.height/2
   await page.mouse.move(x,y)
   await page.mouse.down()
-  await page.mouse.move(x,y+70)
-  await page.mouse.up()
-  await expect(deck).toHaveAttribute('data-face','0')
-  await page.keyboard.press('d')
-  await page.mouse.move(x,y)
-  await page.mouse.down()
   await page.mouse.move(x+150,y)
   await expect(deck).toHaveAttribute('data-moving','drag')
-  await expect(deck).toHaveAttribute('data-state','paused')
   await page.keyboard.press('w')
+  await expect(deck).toHaveAttribute('data-state','auto')
   await cards.evaluate(el=>el.releasePointerCapture(1))
   await page.mouse.move(x+170,y)
   await page.mouse.up()
@@ -147,16 +281,80 @@ test('delayed module can be abandoned and revisited',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   let release!:()=>void
   const gate = new Promise<void>(resolve=>release=resolve)
-  await page.route('**/games.wasm',async route=>{ await gate; await route.continue().catch(()=>{}) })
-  const request = page.waitForRequest('**/games.wasm')
+  await page.route('**/games.wasm*',async route=>{ await gate; await route.continue().catch(()=>{}) })
+  const request = page.waitForRequest('**/games.wasm*')
   await page.goto('./',{waitUntil:'domcontentloaded'})
   await request
   await expect(page.locator('h1')).toBeVisible()
-  await page.locator('.count').click()
+  await page.locator('summary').click()
+  await page.locator('nav a[href="#tab5"]').click()
   release()
   await expect(page.locator('#tab5')).toBeFocused()
   await page.locator('.brand').click()
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','ready')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
   await page.keyboard.press('w')
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','playing')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','manual')
+})
+
+test('playing keeps the card slant without an outline or pause controls',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const deck = page.locator('.deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  const cards = page.locator('.cards')
+  const front = cards.locator('.board').first()
+  const tilt = await front.evaluate(c=>getComputedStyle(c).transform)
+  expect(await front.evaluate(c=>new DOMMatrix(getComputedStyle(c).transform).m12)).toBeLessThan(0)
+  await page.keyboard.press('ArrowLeft')
+  await expect(cards).toHaveCSS('outline-style','none')
+  await expect(front).toHaveCSS('transform',tilt)
+  await expect(page.locator('.resume')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(deck).toHaveAttribute('data-face','1')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Space')
+  await expect(deck).toHaveAttribute('data-state','manual')
+  await expect(page.locator('.game-status')).toHaveCount(0)
+})
+
+test('automatic games paint one full move per second',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.waitForSelector('.deck[data-state=auto]')
+  for (const name of ['Stack','Trail']) {
+    if (name === 'Trail') await page.locator('.switch').click()
+    await expect(page.locator('.cards')).toHaveAttribute('data-game',name)
+    const times = await page.locator('.cards canvas').evaluate((canvas: HTMLCanvasElement) =>
+      new Promise<number[]>(resolve=>{
+        const ctx = canvas.getContext('2d')!
+        const paint = ctx.putImageData
+        const times:number[] = []
+        ctx.putImageData = new Proxy(paint,{
+          apply(target,receiver,args) {
+            Reflect.apply(target,receiver,args)
+            times.push(performance.now())
+            if (times.length === 4) {
+              ctx.putImageData = paint
+              resolve(times)
+            }
+          },
+        })
+      }))
+    expect(Math.abs((times[3] - times[0])/3 - 1000)).toBeLessThan(55)
+    for (let i = 1; i < times.length; ++i) expect(Math.abs(times[i] - times[i-1] - 1000)).toBeLessThan(150)
+  }
+})
+
+test('each game varies its opening on fresh rounds',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.waitForSelector('.deck[data-state=auto]')
+  const samples = [new Set<string>(),new Set<string>()]
+  for (let round = 0; round < 4; round++) {
+    for (const face of [0,1]) {
+      samples[face].add(await snapshot(page))
+      await page.locator('.switch').click()
+    }
+  }
+  for (const openings of samples) expect(openings.size).toBeGreaterThan(1)
 })

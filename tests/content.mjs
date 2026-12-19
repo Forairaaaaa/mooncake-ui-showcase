@@ -15,13 +15,15 @@ const fixture = readFileSync(dir + '/index.mdx','utf8')
   .replace('order: 1','order: 2')
   .replace('side: left','side: right')
   .replace('theme: ice','theme: lilac')
-  .replace('title: Tab5','title: Alternate') + '\n\n' +
+  .replace('title: Tab5','title: Alternate\ntitleAlign: left\ntitleScale: 0.85') + '\n\n' +
   '> A longer note for layout testing.\n\n'.repeat(20) + `
 import Figure from '../../components/Figure.astro'
 
 export const sample = {src: '/sample', width: 160, height: 90, format: 'png'}
 
-<Figure src={sample} alt="Sample" caption="Example" />
+<Figure src={sample} size="thumbnail" alt="Sample" caption="Compact" />
+
+<Figure src={sample} size="full" alt="Sample" caption="Full" />
 `
 
 function build(content, invalid) {
@@ -41,10 +43,12 @@ const draft = build(fixture.replace('draft: false','draft: true'))
 assert.doesNotMatch(draft, /id="alternate"|A longer note/)
 assert.match(draft,/>1\/2</)
 const live = build(fixture)
-assert.match(live,/id="alternate"[^>]+data-side="right"[^>]+#faf8ff/i)
+assert.match(live,/id="alternate"[^>]+data-side="right"[^>]+#f9f7ff/i)
 assert.match(live,/>1\/3</)
 assert.match(live,/<blockquote>/)
-assert.match(live,/<img [^>]*width="160" height="90" alt="Sample"/)
+assert.match(live,/<figure data-size="full"/)
+assert.match(live,/<figure data-size="thumbnail"/)
+assert.match(live,/data-align="left"[^>]+--title-scale:0.85/)
 build(fixture.replace('order: 2','order: 1'),/Duplicate order in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: tab5'),/Duplicate slug in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: cover'),/slug/)

@@ -1,3 +1,4 @@
+import { homeScreen, pixel } from './lcd'
 import {test,expect} from '@playwright/test'
 
 test('direct reload loads only the device and local project files',async ({page,baseURL}) => {
@@ -24,7 +25,7 @@ test('blocked screen, retry and departure',async ({page}) => {
   await expect(page.locator('.device')).toHaveAttribute('data-ready','',{timeout:12000})
   await page.locator('.brand').click()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','ready')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
 })
 
 test('abandoned startup cannot reactivate the previous chapter',async ({page}) => {
@@ -38,27 +39,40 @@ test('abandoned startup cannot reactivate the previous chapter',async ({page}) =
   await page.locator('.brand').click()
   release()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','ready')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
 })
 
-for (const touch of [true,false]) {
-  test('Tab5 opens a real panel with '+(touch ? 'touch' : 'mouse'),async ({browser,baseURL}) => {
+for (const mode of ['touch','mouse','fallback']) {
+  test('Tab5 opens a real panel with '+mode,async ({browser,baseURL}) => {
+    const touch = mode === 'touch'
     const page = await browser.newPage({
       hasTouch:touch, reducedMotion:'reduce',
       viewport:touch ? {width:390,height:800} : {width:1366,height:768},
     })
+    if (mode === 'fallback') await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+        apply(target, canvas, args) {
+          return args[0] === 'webgl2' ? null : Reflect.apply(target,canvas,args)
+        },
+      })
+    })
     await page.goto(baseURL+'#tab5')
-    const screen = page.frameLocator('iframe').locator('canvas')
-    await expect(screen).toBeVisible({timeout:12000})
-    const pixel = (x:number,y:number) => screen.evaluate((c:HTMLCanvasElement,pt:number[]) =>
-      Array.from(c.getContext('2d')!.getImageData(pt[0],pt[1],1,1).data).slice(0,3),[x,y])
-    await expect.poll(async ()=>(await pixel(1253,43))[0] > 120 &&
-      (await pixel(1253,43))[1] < 140,{timeout:10000}).toBe(true)
+    const screen = await homeScreen(page)
+    const backend = await screen.evaluate((canvas:HTMLCanvasElement) => {
+      const supported = !!document.createElement('canvas').getContext('webgl2')
+      const gl = canvas.getContext('webgl2')
+      return {supported, active:!!gl, width:canvas.width}
+    })
+    expect(backend.active).toBe(backend.supported)
+    if (mode === 'fallback') {
+      expect(backend.active).toBe(false)
+      expect(backend.width).toBeLessThan(1280)
+    }
     const box = (await screen.boundingBox())!
     const x = box.x+box.width*1062/1280, y = box.y+box.height*132/720
     if (touch) await page.touchscreen.tap(x,y)
     else await page.mouse.click(x,y)
-    await expect.poll(async ()=>Math.max(...await pixel(644,240))).toBeLessThan(55)
+    await expect.poll(async ()=>Math.max(...await pixel(screen,644,240))).toBeLessThan(55)
     await expect(page).toHaveURL(/#tab5$/)
     expect(await page.locator('#tab5').evaluate(el=>el.scrollTop)).toBe(0)
     await page.close()
@@ -70,17 +84,20 @@ test('device steadies, releases outside, gives up focus and restarts cleanly',as
   const device=page.locator('.device')
   await expect(device).toHaveAttribute('data-ready','',{timeout:12000})
   const screen=page.frameLocator('iframe').locator('canvas')
-  await screen.hover()
-  await page.waitForTimeout(380)
-  const pose = await page.locator('.tablet').evaluate(el=>getComputedStyle(el).transform)
-  await page.waitForTimeout(120)
-  await expect(page.locator('.tablet')).toHaveCSS('transform',pose)
+  const tablet = page.locator('.tablet')
+  const shade = page.locator('.shadow')
+  await expect(tablet).not.toHaveCSS('transform','none')
+  const bounds = (await device.boundingBox())!
+  await page.mouse.move(bounds.x+bounds.width/2, bounds.y+bounds.height/2)
+  await expect(tablet).toHaveCSS('transform','none')
+  await expect(shade).toHaveCSS('opacity','0.54')
   const b=(await screen.boundingBox())!
   await page.mouse.move(b.x+5,b.y+5)
   await page.mouse.down()
   await page.mouse.move(b.x+b.width+140,b.y+90,{steps:6})
   await page.mouse.up()
-  expect(await screen.evaluate(el=>el.hasPointerCapture(1))).toBe(false)
+  expect(await screen.evaluate(()=>document.body.hasPointerCapture(1))).toBe(false)
+  await expect(tablet).not.toHaveCSS('transform','none')
   await expect(page).toHaveURL(/#tab5$/)
   await page.locator('iframe').focus()
   await page.keyboard.press('Tab')
@@ -94,7 +111,8 @@ test('device steadies, releases outside, gives up focus and restarts cleanly',as
     await page.locator('.brand').click()
     await expect(page.locator('iframe')).toHaveCount(0)
     await expect.poll(()=>old.isDetached()).toBe(true)
-    await page.locator('.count').click()
+    await page.locator('summary').click()
+    await page.locator('nav a[href="#tab5"]').click()
     await expect(device).toHaveAttribute('data-ready','',{timeout:12000})
     await expect(page.locator('iframe')).toHaveCount(1)
   }

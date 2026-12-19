@@ -30,9 +30,9 @@ test('wheel reversal and reduced motion during reveal', async ({page}) => {
   await page.mouse.wheel(0,-185)
   await expect(page.locator('#tab5')).toBeHidden()
   expect(await page.evaluate(() => window.history.length)).toEqual(history)
-  await page.locator('.count').click()
+  await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#tab5$/)
-  await page.locator('.count').click()
+  await page.locator('.brand').click()
   await page.emulateMedia({reducedMotion:'reduce'})
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
 })
@@ -51,12 +51,13 @@ test('reading has priority over a new chapter', async ({page}) => {
   await expect(page).toHaveURL(/#cover$/)
 })
 
-test('short notches, inertia and explicit steps in a three chapter fixture',async ({page,baseURL})=>{
+test('short notches, inertia and menu links in a three chapter fixture',async ({page,baseURL})=>{
   await page.route(baseURL!,async r=>{
     const response=await r.fetch()
     const body=(await response.text())
       .replace('</main>', '<section data-title="Test" id="extra" tabindex="-1">Test</section></main>')
-      .replace('<div class="steps">','<a href="#extra">Test</a><div class="steps">')
+      .replace('</nav>','<a href="#extra">Test</a></nav>')
+      .replace(/(<span class="chapter-label">.*?<\/span>\s*<span[^>]*>Tab5<\/span>)/s,'$1<span aria-hidden="true">Test</span>')
     await r.fulfill({response,body})
   })
   await page.goto('./')
@@ -81,10 +82,10 @@ test('short notches, inertia and explicit steps in a three chapter fixture',asyn
   await pulse([420,201,120,56,21,8])
   await expect(count).toHaveText('3/3')
   await page.locator('summary').click()
-  await page.locator('[data-step="-1"]').click()
+  await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
   await page.locator('summary').click()
-  await page.locator('[data-step="1"]').click()
+  await page.locator('nav a[href="#extra"]').click()
   await expect(page).toHaveURL(/#extra$/)
   await expect(page.locator('#extra')).toBeFocused()
 })
@@ -113,4 +114,130 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   await swipe(190,620,false)
   await expect(page).toHaveURL(/#cover$/)
   await expect(page.locator('.deck')).toHaveAttribute('data-face','0')
+})
+
+test('only the article is selectable and only the menu links turn the page on click',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await expect(page.locator('.current')).toHaveText('Cover')
+  await expect(page.locator('.count')).toHaveCSS('pointer-events','none')
+  const box = (await page.locator('.count').boundingBox())!
+  await page.mouse.click(box.x+box.width/2, box.y+box.height/2)
+  await expect(page.locator('#cover')).toBeVisible()
+  await expect(page.locator('.count')).toHaveJSProperty('tabIndex',-1)
+  await page.locator('summary').click()
+  await expect(page.locator('nav button')).toHaveCount(0)
+  await page.locator('nav a[href="#tab5"]').click()
+  await expect(page.locator('.current')).toHaveText('Tab5')
+  const selectable = (selector:string) => page.locator(selector).first().evaluate(el => {
+    const s = getComputedStyle(el)
+    return s.userSelect || s.getPropertyValue('-webkit-user-select')
+  })
+  for (const selector of ['body','header','.count','.display','.device']) {
+    expect(await selectable(selector)).not.toBe('text')
+  }
+  const p = page.locator('article p').first()
+  const b = (await p.boundingBox())!
+  await page.mouse.move(b.x+1,b.y+8)
+  await page.mouse.down()
+  await page.mouse.move(b.x+b.width-10,b.y+8,{steps:10})
+  await page.mouse.up()
+  expect(await page.evaluate(()=>getSelection()?.toString())).toContain('RTC')
+})
+
+for (const story of [false,true]) {
+  test('stable first paint and reload on '+(story ? 'Tab5' : 'mobile cover'),async ({page})=>{
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.setViewportSize(story ? {width:1440,height:900} : {width:390,height:844})
+    // Make the static markup paint before the JS bundle and the fonts arrive.
+    await page.route('**/_astro/*.js',async route=>{
+      await new Promise(resolve=>setTimeout(resolve,180))
+      await route.continue()
+    })
+    await page.route('**/*.woff2',async route=>{
+      await new Promise(resolve=>setTimeout(resolve,350))
+      await route.continue()
+    })
+    await page.addInitScript(()=>{
+      if (self !== top) return
+      const samples = {pages:new Set<string>(),words:new Set<number>(),positions:new Set<number>()}
+      Object.assign(window,{samples})
+      requestAnimationFrame(function sample(){
+        const entry = location.hash === '#tab5'
+        const word = document.querySelector(entry ? '.display span' : 'h1 span')
+        if (word) {
+          for (const section of document.querySelectorAll('main > section')) {
+            if (section.clientHeight) samples.pages.add(section.id)
+          }
+          const element = document.querySelector(entry ? '.tablet' : '.cards')!
+          samples.positions.add(Math.round(element.getBoundingClientRect().y))
+          if (getComputedStyle(word).visibility === 'visible') {
+            const range = document.createRange()
+            range.selectNodeContents(word)
+            samples.words.add(Math.round(range.getBoundingClientRect().width))
+          }
+        }
+        requestAnimationFrame(sample)
+      })
+    })
+    for (const reload of [false,true]) {
+      if (reload) await page.reload()
+      else await page.goto(story ? './#tab5' : './')
+      await expect(page.locator(story ? '.display' : 'h1')).toBeVisible()
+      const result = await page.evaluate(async ()=>{
+        await document.fonts.ready
+        await new Promise(requestAnimationFrame)
+        const {samples} = window as unknown as {samples:{pages:Set<string>, words:Set<number>,positions:Set<number>}}
+        return {pages:[...samples.pages], words:[...samples.words], positions:[...samples.positions]}
+      })
+      expect(result.pages).toEqual([story ? 'tab5' : 'cover'])
+      expect(result.words).toHaveLength(1)
+      expect(result.positions).toHaveLength(1)
+    }
+  })
+}
+
+test('the chapter menu is anchored to its own label and uses the current paper',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('./')
+  const summary = page.locator('summary')
+  const menu = page.locator('nav')
+  const red = 'rgb(245, 110, 110)'
+  for (const id of ['cover','tab5']) {
+    await expect(page.locator('header')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+    await expect(page.locator('header')).toHaveCSS('box-shadow','none')
+    await summary.click()
+    const button = (await summary.boundingBox())!
+    const rect = (await menu.boundingBox())!
+    expect(rect.x + rect.width / 2).toBeCloseTo(button.x + button.width / 2, 0)
+    expect(rect.x + rect.width).toBeLessThan(390)
+    const paper = await page.locator('#'+id).evaluate(el=>getComputedStyle(el).backgroundColor)
+    await expect(menu).toHaveCSS('background-color',paper)
+    await expect(menu.locator('[aria-current]')).toHaveCSS('color',red)
+    const other = menu.locator('a:not([aria-current])')
+    await other.hover()
+    await expect(other).toHaveCSS('color',red)
+    await other.click()
+  }
+})
+
+test('the masthead and browser title stay fixed through page changes',async ({page})=>{
+  await page.goto('./')
+  await page.evaluate(()=>document.fonts.ready)
+  const layout = () => page.evaluate(()=>['.brand','summary','summary svg'].map(selector=>{
+    const {x,y,width,height} = document.querySelector(selector)!.getBoundingClientRect()
+    return [x,y,width,height]
+  }))
+  const start = await layout()
+  await expect(page).toHaveTitle('MooncakeUI showcase')
+  await page.keyboard.press('PageDown')
+  await expect(page.locator('.current')).toHaveText('Tab5')
+  await expect(page.locator('.current')).toHaveCSS('transition-duration','0s')
+  await expect(page).toHaveTitle('MooncakeUI showcase')
+  expect(await layout()).toEqual(start)
+  await page.goBack()
+  await expect(page.locator('.current')).toHaveText('Cover')
+  await expect(page).toHaveTitle('MooncakeUI showcase')
+  expect(await layout()).toEqual(start)
 })

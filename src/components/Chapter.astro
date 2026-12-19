@@ -11,12 +11,35 @@ const [paper, tint] = themes[s.theme]
 <section id={s.slug} data-title={s.title} data-side={s.side} lang={s.lang} aria-labelledby={s.slug+'-heading'}
   style={{'--paper': paper, '--tint': tint}} tabindex="-1">
   <div class="spread">
-    <div class="display" aria-hidden="true"><span>{s.title}</span></div>
+    <div class="display" aria-hidden="true" data-align={s.titleAlign}
+      style={{'--title-scale': s.titleScale}}>
+      <span>{s.title}</span>
+    </div>
     <Tab5 />
     <article>
-      <h2 id={s.slug+'-heading'}><span>{s.heading}</span></h2>
+      <h2 id={s.slug+'-heading'}>{s.heading}</h2>
       <Content />
       <a class="demo-link" href={demos[s.demo].url}>Open the standalone demo ↗</a>
     </article>
   </div>
 </section>
+
+<script>
+  // Measure the rendered word, including a late font swap. Alignment never
+  // changes the span's available width, so the observer cannot chase itself.
+  const titles = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      const title = target.closest<HTMLElement>('.display')!
+      const spread = title.parentElement!
+      if (!spread.clientWidth) continue
+      const word = title.querySelector('span')!
+      const note = spread.querySelector('article')!
+      const available = Math.min(note.clientWidth, spread.clientWidth / 2)
+      title.toggleAttribute('data-wide', word.offsetWidth > available)
+    }
+  })
+  for (const title of document.querySelectorAll('.display')) {
+    titles.observe(title)
+    titles.observe(title.querySelector('span')!)
+  }
+</script>

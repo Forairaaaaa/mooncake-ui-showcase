@@ -28,15 +28,18 @@ struct Stack {
   }();
   Piece piece{2, 0, 7, 10};
   Piece next{1};
-  State state = State::kReady;
+  State state = State::kPlaying;
   int score = 0;
+  int clear_top = kHeight;
+  int clear_bottom = -1;
   int ticks = 0;
   uint32_t seed = 97;
 
   bool Fits(const Piece& candidate) const;
   bool Press(Direction key);
-  bool Step();
-  void Pause();
+  void Start(uint32_t round_seed);
+  bool Step(bool automatic = false);
+  Direction Plan() const;
   void Lock();
 };
 

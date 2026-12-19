@@ -1,17 +1,16 @@
 <div class="deck" data-face="0" data-state="loading">
-  <div class="cards" role="group" aria-label="Trail" aria-describedby="hint" tabindex="0">
-    <canvas width="360" height="360" aria-hidden="true"></canvas>
-    <canvas width="360" height="360" aria-hidden="true"></canvas>
+  <div class="cards" role="group" aria-label="Stack" aria-describedby="hint" tabindex="0">
+    <div class="faces" aria-hidden="true">
+      <div class="board">
+        <canvas width="360" height="360"></canvas>
+        <strong class="score">000</strong>
+        <span class="takeover">Your turn</span>
+      </div>
+      <div class="board"></div>
+    </div>
   </div>
-  <div class="controls">
-    <button class="switch" aria-label="Switch game" title="Switch game">⇄</button>
-    <span id="hint">WASD or arrows</span>
-    <button class="pause" hidden>Pause</button>
-    <button class="restart" hidden>Restart</button>
-    <button class="retry" hidden>Retry</button>
-  </div>
-  <div class="directions">
-    {['Left','Up','Down','Right'].map((label, i) => <button data-key={label} aria-label={label}>{['←','↑','↓','→'][i]}</button>)}
-  </div>
+  <button class="switch" aria-label="Switch game"></button>
+  <span id="hint" class="sr">Use WASD, arrow keys or tap an edge to take over. Drag sideways or press Enter to start the other game.</span>
+  <button class="retry" hidden>Retry</button>
   <span class="sr" role="status"></span>
 </div>

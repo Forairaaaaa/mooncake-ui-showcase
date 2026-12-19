@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -29,13 +30,23 @@ const moon = checkout('moon', 'Forairaaaaa/mooncake-ui', versions.moon)
 const sdk = tab + '/.cache/emsdk'
 if (!process.argv.includes('--games-only')) {
   run(tab, 'python3', 'fetch_repos.py')
-  run(tab, './platforms/web/build.sh', 'standalone', 'tab5')
+  // Only the site target builds the GLES renderer, popup shaders and LCD filter.
+  run(tab, './platforms/web/build.sh')
 }
 const root = 'public/demos/'
 const tabDir = root + 'tab5-' + versions.tab5
-for (const file of ['index.html','app.js','app.wasm','canon_in_d.mp3']) {
-  cpSync(tab + '/build/web/standalone/tab5/' + file, tabDir + '/' + file)
+const site = tab + '/build/web/site'
+const revision = createHash('sha256')
+for (const file of ['app.js','app.wasm']) {
+  const source = site + '/tab5/' + file
+  revision.update(readFileSync(source))
+  cpSync(source, tabDir + '/' + file)
 }
+cpSync(site + '/canon_in_d.mp3', tabDir + '/canon_in_d.mp3')
+const host = readFileSync('tools/tab5.html', 'utf8')
+  .replace('@revision@', revision.digest('hex').slice(0,16))
+  .replace('@screen@', () => readFileSync(tab + '/platforms/web/screen.js', 'utf8'))
+writeFileSync(tabDir + '/index.html', host)
 
 const em = sdk + '/upstream/emscripten'
 if (JSON.parse(readFileSync(em + '/emscripten-version.txt','utf8')) !== versions.emsdk) {

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { activateFigures } from '../src/client/figures'
 import { story, publish, checkFigure } from '../src/catalog'
 
 const sample = {
@@ -27,4 +28,36 @@ test('no script reading order', async ({browser,baseURL}) => {
   await expect(page.locator('.demo-link')).toHaveAttribute('href', /^https:/)
   expect(await page.locator('article').innerText()).toContain('GPIO')
   await page.close()
+})
+
+test('only the selected thumbnail expands in the article',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#tab5')
+  const article = page.locator('article')
+  // Exercise the optional MDX controls without publishing sample images.
+  await article.evaluate(el=>{
+    const figure = '<figure data-size="thumbnail"><span class="illustration" style="aspect-ratio:16/9">' +
+      '<img width="160" height="90" alt="Sample"></span><figcaption>Sample</figcaption></figure>'
+    el.insertAdjacentHTML('beforeend',figure.repeat(2))
+  })
+  await page.evaluate(activateFigures)
+  const images = article.locator('figure img')
+  const first = article.locator('figure button').first()
+  for (const width of [1366,360]) {
+    await page.setViewportSize({width,height:800})
+    const column = await article.evaluate(el=>el.clientWidth)
+    const compact = await images.first().evaluate(el=>el.clientWidth)
+    expect(compact).toBeLessThan(column*.5)
+    const height = await images.first().evaluate(el=>el.clientHeight)
+    expect(height).toBeGreaterThan(60)
+    expect(height).toBeCloseTo(compact*9/16,-1)
+    await first.click()
+    await expect(first).toHaveAttribute('aria-expanded','true')
+    expect(await images.first().evaluate(el=>el.clientWidth)).toBe(column)
+    expect(await images.last().evaluate(el=>el.clientWidth)).toBe(compact)
+    await first.press('Enter')
+    await expect(first).toHaveAttribute('aria-expanded','false')
+    expect(await images.first().evaluate(el=>el.clientWidth)).toBe(compact)
+    await expect(page).toHaveURL(/#tab5$/)
+  }
 })

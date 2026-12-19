@@ -33,8 +33,12 @@ export function checkSite(dir) {
   }
   for (const name of [games+'games.js',tab+'index.html',tab+'app.js',tab+'canon_in_d.mp3']) file(name)
   const host = readFileSync(file(tab+'index.html'), 'utf8')
-  for (const expected of ['<output>', 'status.hidden = true', 'Could not start', 'app.js']) {
+  for (const expected of ['<output>', 'status.hidden = true', 'Could not start', 'app.js', 'id="lcd-tab5"', 'app._web_frame']) {
     if (!host.includes(expected)) throw Error('Tab5 loader contract changed at ' + expected)
+  }
+  const module = readFileSync(file(tab+'app.js'), 'utf8')
+  if (!module.includes('_web_frame') || !module.includes('webgl2')) {
+    throw Error('Expected the WebGL Tab5 build')
   }
   for (const name of [games+'games.wasm',tab+'app.wasm']) {
     const binary = readFileSync(file(name))

@@ -1,3 +1,4 @@
+import { homeScreen } from './lcd'
 import { test, expect } from '@playwright/test'
 
 for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
@@ -5,16 +6,35 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     await page.setViewportSize({width,height})
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.goto('./')
-    await expect(page.locator('.deck')).toHaveAttribute('data-state','ready')
+    await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
     await page.evaluate(() => document.fonts.ready)
     const save = (name: string) => page.screenshot({path:testInfo.outputPath(name+'.png')})
     await save('cover')
+    await expect(page.locator('h1')).toBeInViewport({ratio:.99})
+    await expect(page.locator('.cards')).toBeInViewport({ratio:.99})
     const cover = page.locator('#cover')
     expect(await cover.evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBeTruthy()
-    await page.locator('.count').click()
+    await page.locator('summary').click()
+    await page.locator('nav a[href="#tab5"]').click()
     const section = page.locator('#tab5')
     await expect(section).toBeVisible()
+    await homeScreen(page)
     await save('case')
+    await expect(section.locator('.tablet')).toBeInViewport({ratio:.99})
+    for (const layer of ['::before','::after']) {
+      const edge = await section.evaluate((el,layer) => {
+        const css = getComputedStyle(el,layer)
+        return [css.pointerEvents,css.backgroundImage,css.backdropFilter]
+      },layer)
+      expect(edge[0]).toBe('none')
+      expect(edge[1]).toContain('linear-gradient')
+      expect(edge[2]).toBe('none')
+    }
+    await section.evaluate(el => el.scrollTop = el.scrollHeight)
+    const end = (await section.locator('.demo-link').boundingBox())!
+    const inset = await section.evaluate(el => parseFloat(getComputedStyle(el,'::after').height))
+    expect(end.y+end.height).toBeLessThan(height-inset)
+    await section.evaluate(el => el.scrollTop = 0)
     for (const scale of [1,2]) {
       await page.evaluate(scale => {
         document.documentElement.style.fontSize = scale*100+'%'
@@ -31,15 +51,24 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
       await section.evaluate((el,[title,w,h]) => {
         const slot = el.querySelector<HTMLElement>('.device')!
         el.querySelector('.display span')!.textContent = String(title)
+        el.querySelector('h2')!.textContent = title === 'Monica' ? 'Monica watch' : 'M5Stack ' + title + ' UserDemo'
+        const paper = title === 'Stopwatch' ? ['#fffef8','#fee57c'] : ['#f9f7ff','#d0c3f4']
+        el.style.setProperty('--paper',paper[0])
+        el.style.setProperty('--tint',paper[1])
         slot.style.aspectRatio = w + '/' + h
         slot.style.width = 'min(100%, '+Number(w)/19.2+'vw)'
         slot.style.background = '#424242'
         slot.style.justifySelf = 'center'
         slot.style.borderRadius = title === 'Stopwatch' ? '50%' : '2rem'
-        slot.querySelector('div')!.hidden = true
+        slot.querySelector<HTMLElement>('.tablet')!.hidden = true
+        slot.querySelector<HTMLElement>('.shadow')!.hidden = true
         el.dataset.side = title === 'iPod' ? 'left' : 'right'
       },[title,w,h])
       if (width >= 900) {
+        const display = section.locator('.display')
+        await expect(display).toHaveCSS('text-align',title === 'iPod' ? 'right' : 'left')
+        const rows = await display.evaluate(el=> el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
+        expect(rows).toBeCloseTo(1,1)
         const a = (await section.locator('article').boundingBox())!
         const d = (await section.locator('.device').boundingBox())!
         expect(d.x+d.width <= a.x || a.x+a.width <= d.x).toBeTruthy()
@@ -58,12 +87,13 @@ test('late fonts, 200% text and long links',async ({page})=>{
   await page.goto('./',{waitUntil:'domcontentloaded'})
   await page.waitForSelector('.enhanced')
   await expect(page.locator('.count')).toBeInViewport()
-  await page.locator('.count').click()
+  await page.locator('summary').click()
+  await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
   release()
   await page.evaluate(()=>document.fonts.ready)
   await expect(page.locator('article h2')).toHaveCount(1)
-  await expect(page.locator('article h2 span')).toHaveCSS('clip-path','none')
+  await expect(page.locator('article h2')).toHaveCSS('clip-path','none')
   await page.evaluate(()=>{
     document.documentElement.style.fontSize='200%'
     document.querySelector('.demo-link')!.textContent='link'.repeat(70)
@@ -74,4 +104,82 @@ test('late fonts, 200% text and long links',async ({page})=>{
   await expect(page.locator('.demo-link')).toBeInViewport()
   await expect(page.locator('.count')).toBeInViewport()
   await expect(page.locator('summary')).toBeInViewport()
+})
+
+test('device proportions and reading space follow the viewport', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#tab5')
+  await page.waitForSelector('.device[data-ready]')
+  await page.evaluate(() => document.fonts.ready)
+  const section = page.locator('#tab5')
+  const box = async (selector:string) => (await section.locator(selector).first().boundingBox())!
+  for (const [width,height] of [
+    [320,568],[390,844],[768,1024],[1024,1366],[667,375],[740,360],[844,390],[932,430],[900,700],
+    [1024,768],[1280,720],[1440,900],[1536,864],[1728,1117],[1920,800],[2560,1440],[3440,1440],
+  ]) {
+    await test.step(width+'×'+height, async () => {
+      await page.setViewportSize({width,height})
+      await section.evaluate(el => el.scrollTop = 0)
+      const device = await box('.tablet')
+      const lcd = await box('.lcd')
+      const article = await box('article')
+      expect(device.width/device.height).toBeCloseTo(128/80,2)
+      expect(lcd.width/lcd.height).toBeCloseTo(16/9,2)
+      expect(device.y).toBeGreaterThan(height * .15)
+      expect(device.y + device.height).toBeLessThan(height * .85)
+      expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+      expect(Math.abs(lcd.width - device.width*.8625)).toBeLessThan(.1)
+      expect(Math.abs(lcd.x - device.x - device.width*.06875)).toBeLessThan(.1)
+      expect(Math.abs(lcd.y - device.y - device.height*.111875)).toBeLessThan(.1)
+      const introEnd = await box('article > p:nth-of-type(2)')
+      const next = await box('article h3')
+      expect(next.y - introEnd.y - introEnd.height).toBeLessThan(48)
+      const textEnd = await box('article > p:nth-of-type(4)')
+      const gap = (await box('article > p:last-of-type')).y - textEnd.y - textEnd.height
+      expect(gap).toBeGreaterThan(12)
+      expect(gap).toBeLessThanOrEqual(32)
+      if (width < height) {
+        expect(article.y).toBeGreaterThan(device.y+device.height)
+      } else {
+        expect(device.x+device.width).toBeLessThan(article.x)
+        expect(device.y + device.height/2).toBeCloseTo(height/2,0)
+        // Compare both columns and the breathing space to the design, not a fixed type size.
+        const spread = Math.min(width*.875,height*1.6,2032)
+        const slot = spread * .503
+        expect(Math.abs(device.width - slot * 1.07)).toBeLessThan(1)
+        expect(Math.abs(device.x - ((width - spread)/2 - slot*.06))).toBeLessThan(1)
+        expect(Math.abs(article.width - spread*.4345)).toBeLessThan(1)
+        expect(Math.abs(article.x - device.x - device.width - (spread/16 - slot*.01))).toBeLessThan(1)
+        for (const progress of [.5,1]) {
+          await section.evaluate((el,t) => el.scrollTop = t*(el.scrollHeight-el.clientHeight),progress)
+          // scrollTop is rounded to whole pixels at the bottom of the article.
+          expect(Math.abs((await box('.tablet')).y - device.y)).toBeLessThan(1)
+        }
+      }
+    })
+  }
+})
+
+test('headlines use measured width and accept a per-story override',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./#tab5')
+  await page.evaluate(()=>document.fonts.ready)
+  const title = page.locator('.display')
+  const word = title.locator('span')
+  await expect(title).toHaveCSS('text-align','right')
+  await word.evaluate(el=>el.textContent='Stopwatch')
+  await expect(title).toHaveCSS('text-align','left')
+  const base = await title.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))
+  await title.evaluate((el:HTMLElement)=>{
+    el.dataset.align = 'right'
+    el.style.setProperty('--title-scale','.8')
+  })
+  await expect(title).toHaveCSS('text-align','right')
+  expect(await title.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(base*.8,1)
+  await page.setViewportSize({width:375,height:812})
+  await expect(title).toHaveCSS('text-align','right')
+  await title.evaluate(el=>el.setAttribute('data-align','auto'))
+  await expect(title).toHaveCSS('text-align','left')
+  await word.evaluate(el=>el.textContent='Tab5')
+  await expect(title).toHaveCSS('text-align','right')
 })

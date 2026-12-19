@@ -8,7 +8,11 @@
   font-family: var(--reading);
 }
 body, h1, h2, figure { margin: 0 }
-body { background: white }
+body { background: white; -webkit-user-select: none; user-select: none }
+article { -webkit-user-select: text; user-select: text }
+article ::selection { background: var(--tint); color: #16161b }
+img, header a { -webkit-user-drag: none }
+img { -webkit-user-select: none; user-select: none }
 button, a, summary { color: inherit; touch-action: manipulation; cursor: pointer }
 button {
   font: inherit;
@@ -18,7 +22,6 @@ button {
   min-height: 44px;
   padding: 0;
 }
-button:disabled { opacity: .28; cursor: default }
 :focus-visible { outline: 2px solid #6551b2; outline-offset: 3px }
 .sr {
   position: absolute;
@@ -34,6 +37,7 @@ header, .count {
   color: #2e2c31;
 }
 header {
+  --stack-red: #f56e6e;
   display: flex;
   gap: 14px;
   align-items: center;
@@ -42,31 +46,54 @@ header {
   transform: translateX(-50%);
 }
 .brand { text-decoration: none; font: 700 1rem var(--display); line-height: 44px }
-summary { display: grid; place-items: center; width: 49px; height: 44px; list-style: none }
-summary::-webkit-details-marker { display: none }
-summary span {
-  width: 100%;
-  height: 10px;
-  background: #d9d9d9;
-  transition: background-color .18s;
+details { position: relative }
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  min-height: 44px;
+  min-width: 44px;
+  list-style: none;
+  font-size: .8125rem;
 }
-summary:hover span, details[open] summary span { background: #816cbe }
+/* All titles occupy one grid cell so the widest label sets a stable width. */
+.chapter-label {
+  display: grid;
+  max-width: min(35vw, 12rem);
+  text-align: center;
+  white-space: nowrap;
+}
+.chapter-label span {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+.chapter-label .current { opacity: 1 }
+.brand, summary { transition: color .14s ease-out }
+summary::-webkit-details-marker { display: none }
+.brand:hover, summary:hover, details[open] summary { color: var(--stack-red) }
+details[open] svg { transform: rotate(180deg) }
 nav {
   position: absolute;
   inset: 100% auto auto 50%;
   transform: translateX(-50%);
-  padding: .75rem 1.1rem;
-  width: min(16rem, 90vw);
-  background: white;
-  box-shadow: 0 12px 50px #21223218;
+  padding: .4rem 1rem;
+  width: min(11rem, 60vw);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+  background: var(--paper, white);
+  box-shadow: 0 9px 32px -6px rgb(37 50 86 / 6%), 0 2px 9px rgb(37 50 86 / 2%);
   border-radius: 12px;
   max-height: 74dvh;
   overflow: auto;
 }
 nav a { display: flex; align-items: center; min-height: 44px; text-decoration: none; gap: 1em }
 nav small { color: #706f79; font-size: .7em }
-nav a:is(:hover,[aria-current]) { font-weight: bold; color: #6751a7 }
-.steps { display: flex; justify-content: space-between; border-top: 1px solid #eceaf2 }
+nav a[aria-current] { font-weight: bold }
+nav a:is(:hover,:focus-visible,[aria-current]),
+nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
 .count {
   right: max(3px, 3.333vw - 24px);
   bottom: max(var(--foot), 3.89dvh - 24px);
@@ -74,16 +101,17 @@ nav a:is(:hover,[aria-current]) { font-weight: bold; color: #6751a7 }
   height: 48px;
   font: bold 1rem 'Libre Baskerville', Georgia, serif;
   color: #505054;
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
-.count:hover { background: var(--next, #e8f0ff) }
 section {
   background: var(--paper, white);
   min-height: 100dvh;
   overflow-wrap: anywhere;
   outline: none !important;
 }
-#cover { display: grid; place-items: center }
+:where(#cover) { display: grid; place-items: center }
 .composition {
   width: min(100%, 177.778dvh);
   aspect-ratio: 16/9;
@@ -99,9 +127,18 @@ h1 {
 }
 h1 span { display: block }
 h1 span + span { text-align: right; margin-top: -.246em }
-.preparing:not(.enhanced) section[data-side]:not(:target) { display: none }
-html.enhanced, .enhanced body { overflow: hidden; overscroll-behavior: none }
-.enhanced section {
+/* The initial layout and the interactive layout share the same geometry. */
+.paged body { background: transparent }
+.paged:not(.enhanced) main > section:not([data-entry]) { display: none }
+.typesetting :is(header,.count,h1,.display,article) { visibility: hidden }
+.system-type {
+  --display: Georgia, serif;
+  --reading: Georgia, serif;
+}
+.system-type h1 { font-size: 10cqw }
+.system-type .count { font-family: Georgia, serif }
+html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
+.paged section {
   position: fixed;
   inset: 0;
   height: 100dvh;
@@ -110,10 +147,11 @@ html.enhanced, .enhanced body { overflow: hidden; overscroll-behavior: none }
   scrollbar-width: none;
   scroll-padding-block: 4rem;
 }
-.enhanced section::-webkit-scrollbar { display: none }
-.enhanced section[hidden], html:not(.enhanced) :is(.deck,.steps,.count,.device) { display: none }
-.enhanced[data-busy] section { pointer-events: none; user-select: none }
-@media (width < 900px), (height < 660px) {
+.paged section::-webkit-scrollbar { display: none }
+.paged section[hidden], html:not(.paged) :is(.deck,.count,.device-anchor) { display: none }
+.enhanced[data-busy] section { pointer-events: none }
+@media (width < 900px) and (aspect-ratio < 6/5) {
+  :where(#cover) { display: block }
   .composition {
     aspect-ratio: auto;
     display: flex;
@@ -126,10 +164,11 @@ html.enhanced, .enhanced body { overflow: hidden; overscroll-behavior: none }
     gap: clamp(2.2rem, 8dvh, 6rem);
   }
   h1 { position: static; width: 100%; font-size: min(17cqw, 7.5rem); align-self: center }
+  .system-type h1 { font-size: min(13cqw, 6rem) }
   .count { bottom: var(--foot); right: 3vw; font-size: .875rem }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
 
-html.enhanced, .enhanced body { height: 100% }
+html.paged, .paged body { height: 100% }

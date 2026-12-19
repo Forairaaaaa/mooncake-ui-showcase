@@ -8,7 +8,7 @@ export function gestures(current: () => HTMLElement, move: (dy: number, source: 
   }
 
   const wheel = new WheelBurst()
-  const excluded = 'nav,.device,.directions,input,textarea,select,[contenteditable]'
+  const excluded = 'nav,.device,input,textarea,select,[contenteditable]'
   let touch: 'pending' | 'chapter' | undefined
   addEventListener('wheel', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)
@@ -31,7 +31,7 @@ export function gestures(current: () => HTMLElement, move: (dy: number, source: 
   }
   addEventListener('touchstart', e => {
     if (touch) finishTouch(true)
-    if (e.touches.length !== 1 || (e.target as Element).closest('button,a,summary,' + excluded)) return
+    if (e.touches.length !== 1 || (e.target as Element).closest('button,a,summary,.cards,' + excluded)) return
     touch = 'pending'
     last = startY = e.touches[0].clientY
     startX = e.touches[0].clientX

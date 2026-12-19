@@ -1,58 +1,51 @@
 type Handle = number
 type BoardModule = {
   HEAPU8: Uint8Array
-  _Create(): Handle
+  _Create(board: number): Handle
   _Destroy(h: Handle): void
-  _Select(h: Handle, board: number): void
-  _Resume(h: Handle): void
-  _Pause(h: Handle): void
-  _Restart(h: Handle): void
-  _Input(h: Handle, direction: number, pressed: number): void
-  _Step(h: Handle): void
-  _Paint(h: Handle): number
+  _Restart(h: Handle, board: number, seed: number): void
+  _Input(h: Handle, direction: number): void
+  _Step(h: Handle, automatic: number): void
+  _Paint(h: Handle, pop: number, dim: number, intro: number, burst: number): number
   _Length(h: Handle): number
-  _Status(h: Handle): number
+  _Ended(h: Handle): number
   _Score(h: Handle): number
 }
 
-export async function createGames(src: string, canvases: HTMLCanvasElement[]) {
-  const {default: create} = await import(/* @vite-ignore */ src)
-  const api: BoardModule = await create()
-  const contexts = canvases.map(c => {
-    const context = c.getContext('2d')
-    if (!context) throw Error('Missing canvas context')
-    return context
+export async function createGame(src: string, canvas: HTMLCanvasElement) {
+  // Keep the module and its binary on the same client ABI after a site update.
+  const url = new URL(src, location.href)
+  url.searchParams.set('v', new URL(import.meta.url).pathname.split('/').pop()!)
+  const {default: create} = await import(/* @vite-ignore */ url.href)
+  const api: BoardModule = await create({
+    locateFile: (file:string) => new URL(file + url.search, url).href,
   })
   const image = new ImageData(360,360)
-  const handle = api._Create()
+  const context = canvas.getContext('2d')
+  if (!context) throw Error('Missing canvas context')
+  const handle = api._Create(1)
   if (!handle) throw Error('Game initialization failed')
-  const bytes = 360 * 360 * 4
+  const bytes = image.data.byteLength
   if (api._Length(handle) !== bytes) {
     api._Destroy(handle)
     throw Error('Invalid game surface')
   }
-  let index = 0
-  function draw() {
-    const address = api._Paint(handle)
-    if (!address) return
-    if (address < 0 || address + bytes > api.HEAPU8.byteLength) throw Error('Invalid frame')
-    image.data.set(api.HEAPU8.subarray(address, address + bytes))
-    contexts[index].putImageData(image,0,0)
-  }
-  function select(face: number) {
-    index = face
-    api._Select(handle, face)
-    draw()
-  }
   return {
-    draw, select,
-    status: () => api._Status(handle),
+    draw(pop: number, dim: boolean, intro: number, burst: number) {
+      const address = api._Paint(handle, pop, Number(dim), intro, burst)
+      if (!address) return
+      if (address < 0 || address + bytes > api.HEAPU8.byteLength) throw Error('Invalid frame')
+      image.data.set(api.HEAPU8.subarray(address, address + bytes))
+      context.putImageData(image,0,0)
+    },
+    restart(blocks: boolean) {
+      const seed = Math.floor(Math.random() * 0x100000000)
+      api._Restart(handle, Number(blocks), seed)
+    },
+    step: (automatic: boolean) => api._Step(handle, Number(automatic)),
+    ended: () => !!api._Ended(handle),
     score: () => api._Score(handle),
-    resume: () => api._Resume(handle),
-    pause: () => api._Pause(handle),
-    restart: () => { api._Restart(handle); draw() },
-    input: (key: number, down: boolean) => api._Input(handle, key, Number(down)),
-    step: () => api._Step(handle),
+    input: (key: number) => api._Input(handle, key),
     destroy: () => api._Destroy(handle),
   }
 }

@@ -1,28 +1,34 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "mooncake_ui/render/compositor.h"
+#include "mooncake_ui/render/display_backend.h"
 #include "mooncake_ui/render/software_rasterizer.h"
 #include "stack.h"
 #include "trail.h"
-#include "wasm_backend.h"
 
 namespace showcase {
 
-class Renderer {
+class Renderer final : private mcui::render::IDisplayBackend {
  public:
   Renderer();
-  bool Paint(const Trail& trail, const Stack& stack, bool blocks);
-  const uint8_t* pixels() const { return backend_.RgbaFramebuffer(); }
-  size_t length() const { return backend_.RgbaByteCount(); }
+  bool Paint(const Trail& trail, const Stack& stack, bool blocks,
+             float pop = 0, bool dim = false, int intro_ms = -1, float burst = 0);
+  const uint8_t* pixels() const { return rgba_.data(); }
+  std::size_t length() const { return rgba_.size(); }
 
  private:
-  std::array<uint16_t, 360 * 360> surface_{};
+  static constexpr int kSide = 360;
+  mcui::render::DisplayCaps Caps() const override;
+  void Present(const mcui::render::Rect& area, const mcui::render::Surface& src) override;
+
+  std::array<uint32_t, kSide * kSide> surface_{};
+  std::array<uint8_t, kSide * kSide * 4> rgba_{};
   mcui::render::StaticDisplayList<420> current_;
   mcui::render::StaticDisplayList<420> history_;
-  mcui::backend::WasmBackend backend_{{360, 360}};
   mcui::render::SoftwareRasterizer rasterizer_;
   mcui::render::Compositor compositor_;
 };

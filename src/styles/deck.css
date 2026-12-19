@@ -9,53 +9,92 @@
 .cards {
   position: relative;
   aspect-ratio: 1;
-  touch-action: pan-y pinch-zoom;
-  user-select: none;
+  touch-action: pinch-zoom;
   cursor: grab;
   border-radius: 5.55%;
-  -webkit-user-select: none;
+  container-type: inline-size;
 }
 .cards:active { cursor: grabbing }
-.cards canvas {
+.cards, .switch { -webkit-tap-highlight-color: transparent }
+.cards:focus, .switch:focus { outline: none }
+.faces, .board {
   position: absolute;
   inset: 0;
-  width: 100%;
   border-radius: inherit;
-  background-color: #e8e2fc;
   pointer-events: none;
-  transform-origin: center;
+}
+.board {
   --roll: -3.27deg;
   --x: 0%;
   transform: translateX(var(--x)) rotate(var(--roll));
+  background: #e8f0ff;
 }
-.cards canvas + canvas {
-  background-color: #e8f0ff;
-  --roll: 0.06deg;
+.board canvas { display: block; width: 100%; border-radius: inherit }
+.board + .board {
+  background: #e8e2fc;
+  --roll: .06deg;
 }
-[data-face="0"] canvas:first-child, [data-face="1"] canvas:last-child { z-index: 1 }
-[data-face="0"] canvas:last-child { --x: 10.55% }
-[data-face="1"] canvas:first-child { --x: -6%; --roll: -4deg }
-.deck[data-state=playing] canvas { transform: translateX(var(--x)) }
-.deck:not([data-moving]) canvas { transition: transform .24s }
-.controls, .directions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .7em;
-  margin: .85em -2em 0;
-  color: #524c61;
+[data-face="0"] .board:first-child, [data-face="1"] .board:last-child { z-index: 1 }
+[data-face="0"] .board:last-child { --x: 10.55% }
+[data-face="1"] .board:first-child { --x: -6%; --roll: -4deg }
+[data-moving=drag][data-face="0"] .board:first-child,
+[data-moving=drag][data-face="1"] .board:last-child {
+  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / 7%);
 }
-.controls { opacity: 0; transition: opacity .24s; flex-wrap: wrap; row-gap: 0 }
-.deck:is(:hover,:focus-within,[data-state=failed],[data-state=ended],[data-state=paused],[data-state=playing]) .controls { opacity: 1 }
-.controls button:is(:hover,:focus-visible) { color: #554297; text-decoration: underline }
-.switch, .directions { font-size: 1.4rem }
-.directions { display: none; margin: 0; gap: .3rem }
-.directions button { background: #efecf8; border-radius: 50% }
-@media (pointer:coarse) {
-  .directions { display: flex }
-  .controls { opacity: 1 }
+/* The score shares the preview's centerline at 315 on the 360px board. */
+[data-face="1"] .score, .deck:not([data-state=auto],[data-state=manual]) .score { display: none }
+.score {
+  position: absolute;
+  left: 75%;
+  width: 25%;
+  top: 81.6667%;
+  transform: translateY(-50%);
+  font: 700 7cqw/1 var(--reading);
+  font-variant-numeric: tabular-nums;
+  color: #6282b6;
 }
-@media (width < 900px), (height < 660px) {
+.deck[data-starting] .score { animation: score-in .4s .4s both }
+@keyframes score-in {
+  from { opacity: 0; scale: .6 }
+  52% { opacity: 1; scale: 1.12 }
+  80% { scale: .96 }
+  to { scale: 1 }
+}
+.takeover {
+  position: absolute;
+  left: -2%;
+  bottom: calc(100% + max(.85rem, 6cqw));
+  translate: -50% 0;
+  rotate: -14deg;
+  white-space: nowrap;
+  font: italic 700 clamp(.875rem, 6cqw, 1.25rem)/1.2 var(--reading);
+  color: #816cbe;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-face="0"] .takeover { color: #6282b6 }
+/* The exposed edge of the rear card is the switch target. */
+.switch {
+  position: absolute;
+  top: 8%;
+  height: 84%;
+  left: 98%;
+  width: 12%;
+  z-index: 2;
+}
+[data-face="1"] .switch { left: auto; right: 98% }
+.retry {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  color: #554297;
+  text-decoration: underline;
+}
+@media (height < 540px) and (aspect-ratio >= 6/5) {
+  .deck { width: 22%; left: 12.5% }
+}
+@media (width < 900px) and (aspect-ratio < 6/5) {
   .deck { position: relative; top: auto; left: auto; width: min(58vw, 36dvh, 20rem); min-width: 182px }
-  .controls { opacity: 1; margin-top: 1.6em }
 }

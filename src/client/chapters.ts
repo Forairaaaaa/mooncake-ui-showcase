@@ -4,12 +4,12 @@ import { idle } from './idle'
 import { Travel } from './travel'
 import { gestures } from './gestures'
 
-export function chapters(activate: (el: HTMLElement) => void, pause: () => void) {
+export function chapters(activate: (el: HTMLElement) => void, resetInput: () => void) {
   const pages = [...document.querySelectorAll<HTMLElement>('main > section')]
-  const count = document.querySelector<HTMLButtonElement>('.count')!
+  const count = document.querySelector<HTMLElement>('.count')!
   const menu = document.querySelector('details')!
   const links = [...menu.querySelectorAll('a')]
-  const steps = [...menu.querySelectorAll('button')]
+  const titles = menu.querySelectorAll<HTMLElement>('.chapter-label span')
   const root = document.documentElement
   const fromURL = () => Math.max(0, pages.findIndex(p => '#' + p.id === location.hash))
   let index = fromURL(), target = index, scrollTimer = 0
@@ -49,14 +49,12 @@ export function chapters(activate: (el: HTMLElement) => void, pause: () => void)
       else links[i].removeAttribute('aria-current')
     })
     const page = active()
-    const last = index === pages.length - 1
-    root.style.setProperty('--active-paper', getComputedStyle(page).getPropertyValue('--paper') || 'white')
-    count.style.setProperty('--next', pages[last ? index-1 : index+1]?.style.getPropertyValue('--paper') || '#eeeaf7')
+    menu.style.setProperty('--paper', page.style.getPropertyValue('--paper') || 'white')
+    titles.forEach((title, i) => {
+      title.classList.toggle('current', i === index)
+      title.ariaHidden = String(i !== index)
+    })
     setCount(index)
-    count.setAttribute('aria-label', last ? 'Previous chapter' : 'Next chapter')
-    steps[0].disabled = index === 0
-    steps[1].disabled = last
-    document.title = index ? page.dataset.title + ' · MooncakeUI showcase' : 'MooncakeUI showcase'
     if (changed || mode !== 'user') {
       page.scrollTop = history.state?.offset ?? 0
       if (mode !== 'init') {
@@ -98,15 +96,15 @@ export function chapters(activate: (el: HTMLElement) => void, pause: () => void)
     if (turn) settle(index)
     clearTimeout(scrollTimer)
     menu.open = false
-    pause()
+    resetInput()
     target = next
     turn = new Travel()
     if (!reduced.matches) {
       root.dataset.busy = ''
-      const low = pages[Math.min(index,target)], high = pages[Math.max(index,target)]
+      const high = pages[Math.max(index,target)]
       pages[target].hidden = false
       pages[target].scrollTop = 0
-      scene = reveal(low, high, count)
+      scene = reveal(high, count)
       draw(0)
     }
     gsap.ticker.add(frame)
@@ -132,8 +130,6 @@ export function chapters(activate: (el: HTMLElement) => void, pause: () => void)
     if (reduced.matches) return settle(!cancel && (flick || turn.commits) ? target : index)
     turn.release(flick,cancel)
   })
-  count.onclick = () => go(index + (index === pages.length - 1 ? -1 : 1))
-  steps.forEach(button => button.onclick = () => go(index + Number(button.dataset.step)))
   document.querySelectorAll<HTMLAnchorElement>('header a').forEach(link => {
     link.onclick = e => {
       if (e.metaKey || e.shiftKey || e.ctrlKey || e.altKey) return

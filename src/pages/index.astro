@@ -1,10 +1,13 @@
 ---
 import { getCollection } from 'astro:content'
-import { publish } from '../catalog'
+import { publish, themes } from '../catalog'
 import Masthead from '../components/Masthead.astro'
 import Chapter from '../components/Chapter.astro'
 import Deck from '../components/Deck.astro'
 import revisions from '../../tools/upstreams.json'
+import displayFont from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2?url'
+import readingFont from '@fontsource/lora/files/lora-latin-400-normal.woff2?url'
+import countFont from '@fontsource/libre-baskerville/files/libre-baskerville-latin-700-normal.woff2?url'
 import '@fontsource/cormorant-garamond/latin-700.css'
 import '@fontsource/lora/latin-400.css'
 import '@fontsource/lora/latin-700.css'
@@ -15,6 +18,7 @@ import '../styles/story.css'
 import '../styles/deck.css'
 
 const live = publish(await getCollection('stories'))
+const papers = Object.fromEntries(live.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
 const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.data)]
 ---
 <!doctype html>
@@ -24,12 +28,20 @@ const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Play two miniature games and try the interfaces behind MooncakeUI’s design notes." />
     <title>MooncakeUI showcase</title>
-    <script is:inline>
-      document.documentElement.classList.add('preparing')
+    <script define:vars={{papers}}>
+      const root = document.documentElement
+      history.scrollRestoration = 'manual'
+      root.classList.add('paged', 'typesetting')
+      root.style.backgroundColor = papers[location.hash] || 'white'
+      // Keep native anchors available if the navigation bundle fails.
       document.addEventListener('DOMContentLoaded', () => {
-        document.documentElement.classList.remove('preparing')
+        if (!root.classList.contains('enhanced')) root.classList.remove('paged')
+        root.style.backgroundColor = ''
       }, {once:true})
     </script>
+    {[displayFont, readingFont, countFont].map(href =>
+      <link rel="preload" as="font" href={href} type="font/woff2" crossorigin="anonymous" />
+    )}
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -43,6 +55,32 @@ const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.
       </section>
       {live.map(entry => <Chapter entry={entry} />)}
     </main>
+    <script is:inline>
+      // Select the first spread synchronously, before deferred scripts or native fragment scrolling.
+      {
+        const root = document.documentElement
+        const pages = [...document.querySelectorAll('main > section')]
+        const index = Math.max(0, pages.findIndex(page => '#' + page.id === location.hash))
+        const page = pages[index]
+        page.dataset.entry = ''
+        document.querySelectorAll('.chapter-label span').forEach((label, i) => {
+          label.classList.toggle('current', i === index)
+          label.ariaHidden = String(i !== index)
+        })
+        document.querySelector('.count').textContent = (index + 1) + '/' + pages.length
+        page.scrollTop = history.state?.offset ?? 0
+
+        // Let the device and cards paint immediately. Reveal type in its final metrics.
+        const timeout = setTimeout(() => {
+          root.classList.add('system-type')
+          root.classList.remove('typesetting')
+        }, 1200)
+        document.fonts.ready.then(() => {
+          clearTimeout(timeout)
+          root.classList.remove('typesetting')
+        })
+      }
+    </script>
     <script src="../client/index.ts"></script>
   </body>
 </html>

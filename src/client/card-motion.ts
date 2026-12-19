@@ -1,0 +1,149 @@
+import { gsap } from 'gsap'
+import { reduced } from './motion'
+
+// Exact damped oscillator. The drag's last velocity carries through the release
+// and the change of depth, including on high refresh rate displays.
+class Axis {
+  speed = 0
+  constructor(public value: number) {}
+  advance(target: number, dt: number) {
+    const decay = 17, frequency = 17
+    const x = this.value - target
+    const v = (this.speed + decay * x) / frequency
+    const envelope = Math.exp(-decay * dt)
+    const c = Math.cos(frequency * dt), s = Math.sin(frequency * dt)
+    const next = envelope * (x * c + v * s)
+    this.speed = frequency * envelope * (v * c - x * s) - decay * next
+    this.value = target + next
+    return Math.abs(next) < .2 && Math.abs(this.speed) < 4
+  }
+}
+
+function pose(el: HTMLElement, width: number) {
+  const style = getComputedStyle(el)
+  const x = new Axis(parseFloat(style.getPropertyValue('--x')) / 100 * width)
+  const y = new Axis(0)
+  const roll = new Axis(parseFloat(style.getPropertyValue('--roll')))
+  function paint() {
+    el.style.transform = `translate(${x.value}px,${y.value}px) rotate(${roll.value}deg)`
+  }
+  return {x,y,roll,paint,clear: () => { el.style.transform = '' }}
+}
+
+export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => void,
+                           tap: (x: number, y: number) => void) {
+  const boards = [...cards.querySelectorAll<HTMLElement>('.board')]
+  const front = () => Number(root.dataset.face)
+  const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v))
+  let drag: {
+    id: number, x: number, y: number, time: number, vx: number, vy: number,
+    width: number, card: ReturnType<typeof pose>, angle: number,
+  } | undefined
+  let settle: (() => void) | undefined
+
+  function release(commit: boolean, card: ReturnType<typeof pose>, width: number) {
+    const index = front()
+    const back = pose(boards[1-index], width)
+    const dir = Math.sign(card.x.value) || -1
+    let passing = commit
+    root.dataset.moving = commit ? 'switch' : 'return'
+    function flip() {
+      passing = false
+      swap()
+    }
+    function finish() {
+      gsap.ticker.remove(tick)
+      if (passing) flip()
+      card.clear()
+      back.clear()
+      delete root.dataset.moving
+      settle = undefined
+    }
+    // Move the rear card forward while the front one clears its edge.
+    // Retarget the same spring as soon as the cards can pass one another.
+    function tick(_time: number, delta: number) {
+      if (passing && dir * card.x.value >= width * 1.02) flip()
+      const dt = Math.min(.05, delta / 1000)
+      const home = commit ? (index ? .1055 : -.06) * width : 0
+      const angle = index ? .06 : commit ? -4 : -3.27
+      const doneX = card.x.advance(passing ? dir * width * 1.12 : home, dt)
+      const doneY = card.y.advance(0, dt)
+      const doneRoll = card.roll.advance(passing ? dir * 11 : angle, dt)
+      card.paint()
+      if (commit) {
+        back.x.advance(0, dt)
+        back.roll.advance(index ? -3.27 : .06, dt)
+        back.paint()
+      }
+      if (!passing && doneX && doneY && doneRoll) finish()
+    }
+    settle = finish
+    if (reduced.matches) finish()
+    else gsap.ticker.add(tick)
+  }
+
+  function cancel() {
+    settle?.()
+    if (!drag) return
+    const {id,card} = drag
+    drag = undefined
+    if (cards.hasPointerCapture(id)) cards.releasePointerCapture(id)
+    card.clear()
+    delete root.dataset.moving
+  }
+  reduced.addEventListener('change',cancel)
+
+  cards.onpointerdown = e => {
+    if (settle || !e.isPrimary || e.button !== 0 || root.closest('[inert]')) return
+    const width = cards.offsetWidth
+    const card = pose(boards[front()], width)
+    drag = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,
+      vx:0,vy:0,width,card,angle:card.roll.value}
+    cards.setPointerCapture(e.pointerId)
+  }
+  cards.onpointermove = e => {
+    if (drag?.id !== e.pointerId) return
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+    if (!root.dataset.moving && Math.hypot(dx,dy) < 5) return
+    root.dataset.moving = 'drag'
+    const {card,width} = drag
+    const dt = Math.max(8, e.timeStamp - drag.time)
+    const weight = 1 - Math.exp(-dt / 30)
+    drag.vx += weight * ((dx - card.x.value) * 1000 / dt - drag.vx)
+    drag.vy += weight * ((dy - card.y.value) * 1000 / dt - drag.vy)
+    drag.time = e.timeStamp
+    card.x.value = dx
+    card.y.value = dy
+    if (!reduced.matches) card.roll.value = drag.angle + clamp(dx / width * 18, 12)
+    card.paint()
+  }
+  function finish(e: PointerEvent) {
+    if (drag?.id !== e.pointerId) return
+    const {card,time,width,vx,vy} = drag
+    drag = undefined
+    if (root.dataset.moving !== 'drag') {
+      if (e.type === 'pointerup') {
+        const r = cards.getBoundingClientRect()
+        tap((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5)
+      }
+      return
+    }
+    const fresh = e.type === 'pointerup' && e.timeStamp - time < 90
+    card.x.speed = fresh ? clamp(vx, width * 4) : 0
+    card.y.speed = fresh ? clamp(vy, width * 4) : 0
+    card.roll.speed = reduced.matches ? 0 : card.x.speed / width * 18
+    const distance = Math.abs(card.x.value)
+    const throwCard = distance >= .12 * width && Math.sign(card.x.value) * card.x.speed > 550
+    const sideways = distance > Math.abs(card.y.value) * .8
+    release(e.type === 'pointerup' && sideways && (distance >= .28 * width || throwCard),card,width)
+  }
+  cards.onpointerup = cards.onpointercancel = cards.onlostpointercapture = finish
+  return {
+    cancel,
+    switchGame() {
+      if (settle || drag) return
+      const width = cards.offsetWidth
+      release(true,pose(boards[front()],width),width)
+    },
+  }
+}

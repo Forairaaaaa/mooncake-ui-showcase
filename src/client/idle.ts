@@ -1,52 +1,104 @@
 import { gsap } from 'gsap'
+import { createMotion, Spring } from './float'
 import { reduced } from './motion'
 
-function floatCards(page: HTMLElement) {
-  const cards = [...page.querySelectorAll('canvas')]
-  const tracks = cards.map((card,i) => {
-    const pose = {amount:i ? 1 : -1}
-    return gsap.to(pose,{
-      amount:i ? -1 : 1, duration:i ? 5.3 : 6.8, ease:'sine.inOut', repeat:-1, yoyo:true,
-      onUpdate() {
-        card.style.translate = '0 ' + (pose.amount * 1.25) + '%'
-        card.style.rotate = (pose.amount * .65) + 'deg'
-      },
-    }).progress(.5)
-  })
+function floatCards(deck: HTMLElement) {
+  const cards = deck.querySelector<HTMLElement>('.cards')!
+  const faces = cards.querySelector<HTMLElement>('.faces')!
+  const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
+  const pitch = new Spring(0), yaw = new Spring(0)
+  let x = 0, y = 0, hovering = false
+
+  function move(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.buttons) return
+    // Keep the hit area independent of perspective and the front card's angle.
+    const r = cards.getBoundingClientRect()
+    hovering = true
+    x = ((e.clientX - r.left) / r.width - .5) * 16
+    y = (.5 - (e.clientY - r.top) / r.height) * 16
+  }
+  function leave() { hovering = false }
+  cards.addEventListener('pointermove',move)
+  cards.addEventListener('pointerleave',leave)
+  cards.addEventListener('pointerdown',leave)
   return {
-    steady(value:boolean) {
-      tracks.forEach(track => track.paused(value))
+    tick(dt: number) {
+      const moving = deck.hasAttribute('data-moving')
+      const rate = hovering ? 27 : 11
+      const rx = pitch.advance(dt,hovering ? y : 0,rate)
+      const ry = yaw.advance(dt,hovering ? x : 0,rate)
+      faces.style.transform = rx || ry ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : ''
+      for (const {card,motion} of boards) {
+        const pose = motion(dt,hovering || moving)
+        card.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
+        card.style.rotate = pose ? `${pose.roll}deg` : ''
+      }
     },
     stop() {
-      tracks.forEach(track => track.kill())
-      for (const card of cards) card.style.translate = card.style.rotate = ''
+      cards.removeEventListener('pointermove',move)
+      cards.removeEventListener('pointerleave',leave)
+      cards.removeEventListener('pointerdown',leave)
+      faces.style.transform = ''
+      for (const {card} of boards) card.style.translate = card.style.rotate = ''
     },
   }
 }
 
-function floatDevice(tablet: HTMLElement) {
-  const pose = {angle:-1, depth:1}
-  function render() {
-    const amount = pose.angle * pose.depth
-    tablet.style.transform = 'perspective(1400px) rotateY(' + amount*3 +
-      'deg) rotateX(' + (-2.5*amount) + 'deg) translateY(' + amount + '%)'
+function floatDevice(device: HTMLElement) {
+  const face = device.querySelector<HTMLElement>('.tablet')!
+  const shade = device.querySelector<HTMLElement>('.shadow')!
+  const frame = device.querySelector('iframe')!
+  const motion = createMotion()
+  const orientation = {pitch:0, yaw:0}
+  // The LCD projection and the emulated accelerometer use the same angles.
+  Object.assign(frame, {tab5Pose: orientation})
+  let width = device.getBoundingClientRect().width
+  const observer = new ResizeObserver(([entry]) => { width = entry.contentRect.width })
+  observer.observe(device)
+  const lcd = frame.contentWindow!
+  const events = new AbortController()
+  const {signal} = events
+  let hover = device.matches(':hover'), pressed = false
+  function enter(e: PointerEvent) { if (e.pointerType !== 'touch') hover = true }
+  function leave(e: PointerEvent) { if (e.pointerType !== 'touch') hover = false }
+  function release(e: PointerEvent) {
+    pressed = false
+    // Capture can leave :hover stuck on the iframe after an off-screen release.
+    hover = e.pointerType === 'touch' || (e.clientX >= 0 && e.clientX < lcd.innerWidth &&
+      e.clientY >= 0 && e.clientY < lcd.innerHeight)
   }
-  const track = gsap.to(pose,{
-    angle:1, duration:7, ease:'sine.inOut', repeat:-1, yoyo:true, onUpdate:render,
-  }).progress(.5)
-  let level: gsap.core.Tween | undefined
+  device.addEventListener('pointerenter',enter,{signal})
+  device.addEventListener('pointerleave',leave,{signal})
+  lcd.addEventListener('pointerdown',() => { pressed = true },{signal})
+  lcd.addEventListener('pointerup',release,{signal})
+  lcd.addEventListener('pointercancel',release,{signal})
+  lcd.addEventListener('blur',() => { pressed = hover = false },{signal})
+  window.addEventListener('pointerdown',e => {
+    if (e.pointerType === 'touch') hover = device.contains(e.target as Node)
+  },{signal})
+  function reset() {
+    orientation.pitch = orientation.yaw = 0
+    face.style.transform = shade.style.transform = shade.style.opacity = ''
+  }
   return {
-    steady(value:boolean) {
-      track.paused(value)
-      level?.kill()
-      if (matchMedia('(hover:hover)').matches) {
-        level = gsap.to(pose,{depth:value ? 0 : 1,duration:.24,onUpdate:render})
+    tick(dt: number) {
+      // The stationary outer box and projected face both count as hover.
+      const pose = motion(dt,hover || pressed)
+      if (!pose) {
+        if (face.style.transform) reset()
+        return
       }
+      orientation.pitch = pose.pitch
+      orientation.yaw = pose.yaw
+      face.style.transform = `perspective(${width * 1.55}px) translate(${pose.x}%, ${pose.y}%)
+        rotateZ(${pose.roll}deg) rotateY(${pose.yaw}rad) rotateX(${pose.pitch}rad)`
+      shade.style.transform = `translate(${pose.shadowX}%, ${pose.shadowY}%) scale(.98, .975)`
+      shade.style.opacity = String(pose.opacity)
     },
     stop() {
-      level?.kill()
-      track.kill()
-      tablet.style.transform = ''
+      observer.disconnect()
+      events.abort()
+      reset()
     },
   }
 }
@@ -54,40 +106,34 @@ function floatDevice(tablet: HTMLElement) {
 export function idle(page: HTMLElement) {
   const deck = page.querySelector<HTMLElement>('.deck')
   const device = page.querySelector<HTMLElement>('.device')
-  const surface = deck ?? device
-  if (!surface) return () => {}
+  if (!deck && !device) return () => {}
   let effect: ReturnType<typeof floatCards> | undefined
-  let steady = false
-
+  function tick(_time: number, delta: number) {
+    if (reduced.matches) return stop()
+    effect?.tick(delta / 1000)
+  }
+  function stop() {
+    gsap.ticker.remove(tick)
+    effect?.stop()
+    effect = undefined
+  }
   function sync() {
-    if (document.hidden || reduced.matches || (device && !device.hasAttribute('data-ready'))) {
-      effect?.stop()
-      effect = undefined
-      steady = false
-      return
-    }
-    effect ??= deck ? floatCards(page) : floatDevice(device!.querySelector('.tablet')!)
-    const hold = document.documentElement.hasAttribute('data-busy') || (deck
-      ? deck.matches(':focus-within,[data-moving],[data-state=playing]')
-      : device!.matches(':hover,:focus-within'))
-    if (steady !== hold) {
-      steady = hold
-      effect.steady(hold)
-    }
+    if (reduced.matches || (device && !device.hasAttribute('data-ready'))) return stop()
+    gsap.ticker.remove(tick)
+    if (document.hidden || document.documentElement.hasAttribute('data-busy')) return
+    effect ??= deck ? floatCards(deck) : floatDevice(device!)
+    gsap.ticker.add(tick)
   }
   const observer = new MutationObserver(sync)
-  observer.observe(surface,{attributes:true,attributeFilter:['data-state','data-ready','data-moving']})
+  if (device) observer.observe(device,{attributes:true,attributeFilter:['data-ready']})
   observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-busy']})
-  const events = ['focusin','focusout','pointerenter','pointerleave']
-  events.forEach(kind=>surface.addEventListener(kind,sync))
   reduced.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   sync()
   return () => {
     observer.disconnect()
-    events.forEach(kind=>surface.removeEventListener(kind,sync))
     reduced.removeEventListener('change',sync)
     document.removeEventListener('visibilitychange',sync)
-    effect?.stop()
+    stop()
   }
 }
