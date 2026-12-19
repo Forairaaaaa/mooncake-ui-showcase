@@ -1,0 +1,36 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace showcase {
+
+enum class Direction { kUp, kRight, kDown, kLeft };
+enum class State { kReady, kPlaying, kPaused, kLost, kWon };
+
+struct Cell {
+  int x;
+  int y;
+  bool operator==(const Cell&) const = default;
+};
+
+struct Trail {
+  static constexpr int kWidth = 20;
+  static constexpr int kCapacity = kWidth * kWidth;
+  std::array<Cell, kCapacity> body{{{9, 8}, {9, 9}, {9, 10}, {9, 11}}};
+  int length = 4;
+  Cell pickup{11, 16};
+  Direction direction = Direction::kUp;
+  std::array<Direction, 2> queue{};
+  int pending = 0;
+  int ticks = 0;
+  uint32_t seed = 17;
+  State state = State::kReady;
+
+  void Press(Direction key);
+  bool Step();
+  void Pause();
+  void PlacePickup();
+};
+
+}

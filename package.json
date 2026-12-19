@@ -1,0 +1,29 @@
+{
+  "name": "mooncake-ui-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "check": "astro check",
+    "build:shell": "astro build",
+    "build:demos": "node tools/build-demos.mjs",
+    "build": "npm run build:demos && npm run build:shell && node tools/check-site.mjs",
+    "test": "playwright test",
+    "test:native": "cmake -S games -B build/native -G Ninja && cmake --build build/native && ctest --test-dir build/native --output-on-failure"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "8.2.0",
+    "@fontsource/cormorant-garamond": "5.3.1",
+    "@fontsource/libre-baskerville": "5.3.1",
+    "@fontsource/lora": "5.3.1",
+    "astro": "7.5.2",
+    "gsap": "3.15.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3"
+  }
+}

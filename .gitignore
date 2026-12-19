@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+.astro/
+dist/
+build/
+public/demos/
+public/fonts/
+public/notices/
+playwright-report/
+test-results/
+.DS_Store
