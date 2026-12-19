@@ -1,0 +1,116 @@
+import { test, expect } from '@playwright/test'
+
+test('chapters, offsets and focus', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#missing')
+  await expect(page.locator('#cover')).toBeVisible()
+  await page.keyboard.press('PageDown')
+  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page.locator('.count')).toHaveText('2/2')
+  const section = page.locator('#tab5')
+  await section.evaluate(el => el.scrollTop = 130)
+  await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(130)
+  await page.locator('.brand').click()
+  await page.goBack()
+  await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(130)
+  await page.goForward()
+  await expect(page.locator('#cover')).toBeVisible()
+  await page.locator('summary').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('summary')).toBeFocused()
+})
+
+test('wheel reversal and reduced motion during reveal', async ({page}) => {
+  await page.goto('./')
+  await page.waitForSelector('.enhanced')
+  const history = await page.evaluate(() => window.history.length)
+  await page.mouse.wheel(0, 185)
+  await expect(page.locator('#tab5')).toHaveCSS('clip-path', /circle/)
+  await page.setViewportSize({width:1100,height:720})
+  await page.mouse.wheel(0,-185)
+  await expect(page.locator('#tab5')).toBeHidden()
+  expect(await page.evaluate(() => window.history.length)).toEqual(history)
+  await page.locator('.count').click()
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.locator('.count').click()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(page.locator('section:not([inert])')).toHaveCount(1)
+})
+
+test('reading has priority over a new chapter', async ({page}) => {
+  await page.setViewportSize({width:375,height:690})
+  await page.goto('./#tab5')
+  const section = page.locator('#tab5')
+  await section.evaluate(el => el.scrollTop = 150)
+  await page.mouse.move(75,510)
+  await page.mouse.wheel(0,-850)
+  await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(0)
+  await page.waitForTimeout(210)
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.mouse.wheel(0,-850)
+  await expect(page).toHaveURL(/#cover$/)
+})
+
+test('short notches, inertia and explicit steps in a three chapter fixture',async ({page,baseURL})=>{
+  await page.route(baseURL!,async r=>{
+    const response=await r.fetch()
+    const body=(await response.text())
+      .replace('</main>', '<section data-title="Test" id="extra" tabindex="-1">Test</section></main>')
+      .replace('<div class="steps">','<a href="#extra">Test</a><div class="steps">')
+    await r.fulfill({response,body})
+  })
+  await page.goto('./')
+  const count=page.locator('.count')
+  await expect(count).toHaveText('1/3')
+  const pulse = async (values:number[]) => {
+    await page.evaluate(values=>{
+      for (const deltaY of values) document.body.dispatchEvent(
+        new WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true}))
+    },values)
+    await page.waitForTimeout(210)
+  }
+  await pulse([-120])
+  await pulse([6,5,1])
+  await expect(page.locator('#tab5')).toBeHidden()
+  await pulse([95])
+  await expect(page).toHaveURL(/#tab5$/)
+  await expect(count).toHaveText('2/3')
+  await page.locator('#tab5').evaluate(el=>el.scrollTop=el.scrollHeight)
+  await pulse([124,140,130,90,70,42,30,20,10,7,4,3,1])
+  await expect(page).toHaveURL(/#extra$/)
+  await pulse([420,201,120,56,21,8])
+  await expect(count).toHaveText('3/3')
+  await page.locator('summary').click()
+  await page.locator('[data-step="-1"]').click()
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.locator('summary').click()
+  await page.locator('[data-step="1"]').click()
+  await expect(page).toHaveURL(/#extra$/)
+  await expect(page.locator('#extra')).toBeFocused()
+})
+
+test('vertical touch can reverse and complete a chapter without moving the deck',async ({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('./')
+  await page.waitForSelector('.enhanced')
+  const swipe=async (start:number,end:number,cancel:boolean)=>{
+    await page.evaluate(({start,end,cancel})=>{
+      const el=document.querySelector('section:not([hidden])')!
+      function send(name:string,y:number) {
+        const e=new Event(name,{bubbles:true,cancelable:true})
+        Object.defineProperty(e,'touches',{value:[{clientX:170,clientY:y}]})
+        el.dispatchEvent(e)
+      }
+      send('touchstart',start)
+      send('touchmove',end)
+      send(cancel ? 'touchcancel' : 'touchend',end)
+    },{start,end,cancel})
+  }
+  await swipe(620,280,true)
+  await expect(page.locator('#tab5')).toBeHidden()
+  await swipe(620,190,false)
+  await expect(page).toHaveURL(/#tab5$/)
+  await swipe(190,620,false)
+  await expect(page).toHaveURL(/#cover$/)
+  await expect(page.locator('.deck')).toHaveAttribute('data-face','0')
+})

@@ -1,0 +1,17 @@
+<div class="deck" data-face="0" data-state="loading">
+  <div class="cards" role="group" aria-label="Trail" aria-describedby="hint" tabindex="0">
+    <canvas width="360" height="360" aria-hidden="true"></canvas>
+    <canvas width="360" height="360" aria-hidden="true"></canvas>
+  </div>
+  <div class="controls">
+    <button class="switch" aria-label="Switch game" title="Switch game">⇄</button>
+    <span id="hint">WASD or arrows</span>
+    <button class="pause" hidden>Pause</button>
+    <button class="restart" hidden>Restart</button>
+    <button class="retry" hidden>Retry</button>
+  </div>
+  <div class="directions">
+    {['Left','Up','Down','Right'].map((label, i) => <button data-key={label} aria-label={label}>{['←','↑','↓','→'][i]}</button>)}
+  </div>
+  <span class="sr" role="status"></span>
+</div>

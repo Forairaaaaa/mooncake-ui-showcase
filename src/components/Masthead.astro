@@ -1,0 +1,21 @@
+---
+interface Props { chapters: { slug: string, title: string }[] }
+const { chapters } = Astro.props
+---
+<header>
+  <a class="brand" href="#cover">MooncakeUI</a>
+  <details>
+    <summary aria-label="Chapters"><span></span></summary>
+    <nav aria-label="Chapters">
+      {chapters.map((chapter, i) => (
+        <a href={'#' + chapter.slug}><small>{String(i + 1).padStart(2, '0')}</small>{chapter.title}</a>
+      ))}
+      <div class="steps">
+        <button data-step="-1" aria-label="Previous chapter">←</button>
+        <button data-step="1" aria-label="Next chapter">→</button>
+      </div>
+    </nav>
+  </details>
+</header>
+<button class="count" aria-label="Next chapter">1/{chapters.length}</button>
+<span id="announcement" class="sr" role="status"></span>

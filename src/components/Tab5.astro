@@ -1,0 +1,14 @@
+---
+import revisions from '../../tools/upstreams.json'
+import { demos } from '../catalog'
+const path = import.meta.env.BASE_URL + 'demos/tab5-' + revisions.tab5 + '/'
+---
+<div class="device" data-src={path} data-label={demos.tab5.label}>
+  <div class="tablet">
+    <div class="lcd"><div class="screen-status" role="status">
+      <span>Loading Tab5…</span>
+      <button hidden>Retry</button>
+      <a href={demos.tab5.url} hidden>Open original demo ↗</a>
+    </div></div>
+  </div>
+</div>

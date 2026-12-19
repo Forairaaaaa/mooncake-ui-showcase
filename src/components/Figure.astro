@@ -1,0 +1,10 @@
+---
+import { checkFigure } from '../catalog'
+interface Props { src: ImageMetadata, alt: string, caption: string }
+const { src, alt, caption } = Astro.props
+checkFigure(src.src, alt, caption)
+---
+<figure>
+  <img src={src.src} style={{aspectRatio: src.width + " / " + src.height}} width={src.width} height={src.height} alt={alt} loading="lazy" />
+  <figcaption>{caption}</figcaption>
+</figure>

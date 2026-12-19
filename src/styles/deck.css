@@ -1,0 +1,61 @@
+.deck {
+  position: absolute;
+  top: 49.54%;
+  left: 16.83%;
+  width: 18.75%;
+  font-size: clamp(.75rem, .82cqw, 1rem);
+  text-align: center;
+}
+.cards {
+  position: relative;
+  aspect-ratio: 1;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+  border-radius: 5.55%;
+  -webkit-user-select: none;
+}
+.cards:active { cursor: grabbing }
+.cards canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: inherit;
+  background-color: #e8e2fc;
+  pointer-events: none;
+  transform-origin: center;
+  --roll: -3.27deg;
+  --x: 0%;
+  transform: translateX(var(--x)) rotate(var(--roll));
+}
+.cards canvas + canvas {
+  background-color: #e8f0ff;
+  --roll: 0.06deg;
+}
+[data-face="0"] canvas:first-child, [data-face="1"] canvas:last-child { z-index: 1 }
+[data-face="0"] canvas:last-child { --x: 10.55% }
+[data-face="1"] canvas:first-child { --x: -6%; --roll: -4deg }
+.deck[data-state=playing] canvas { transform: translateX(var(--x)) }
+.deck:not([data-moving]) canvas { transition: transform .24s }
+.controls, .directions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7em;
+  margin: .85em -2em 0;
+  color: #524c61;
+}
+.controls { opacity: 0; transition: opacity .24s; flex-wrap: wrap; row-gap: 0 }
+.deck:is(:hover,:focus-within,[data-state=failed],[data-state=ended],[data-state=paused],[data-state=playing]) .controls { opacity: 1 }
+.controls button:is(:hover,:focus-visible) { color: #554297; text-decoration: underline }
+.switch, .directions { font-size: 1.4rem }
+.directions { display: none; margin: 0; gap: .3rem }
+.directions button { background: #efecf8; border-radius: 50% }
+@media (pointer:coarse) {
+  .directions { display: flex }
+  .controls { opacity: 1 }
+}
+@media (width < 900px), (height < 660px) {
+  .deck { position: relative; top: auto; left: auto; width: min(58vw, 36dvh, 20rem); min-width: 182px }
+  .controls { opacity: 1; margin-top: 1.6em }
+}

@@ -1,0 +1,22 @@
+---
+import { render, type CollectionEntry } from 'astro:content'
+import { themes, demos } from '../catalog'
+import Tab5 from './Tab5.astro'
+interface Props { entry: CollectionEntry<'stories'> }
+const { entry } = Astro.props
+const { Content } = await render(entry)
+const s = entry.data
+const [paper, tint] = themes[s.theme]
+---
+<section id={s.slug} data-title={s.title} data-side={s.side} lang={s.lang} aria-labelledby={s.slug+'-heading'}
+  style={{'--paper': paper, '--tint': tint}} tabindex="-1">
+  <div class="spread">
+    <div class="display" aria-hidden="true"><span>{s.title}</span></div>
+    <Tab5 />
+    <article>
+      <h2 id={s.slug+'-heading'}><span>{s.heading}</span></h2>
+      <Content />
+      <a class="demo-link" href={demos[s.demo].url}>Open the standalone demo ↗</a>
+    </article>
+  </div>
+</section>

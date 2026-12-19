@@ -1,0 +1,48 @@
+---
+import { getCollection } from 'astro:content'
+import { publish } from '../catalog'
+import Masthead from '../components/Masthead.astro'
+import Chapter from '../components/Chapter.astro'
+import Deck from '../components/Deck.astro'
+import revisions from '../../tools/upstreams.json'
+import '@fontsource/cormorant-garamond/latin-700.css'
+import '@fontsource/lora/latin-400.css'
+import '@fontsource/lora/latin-700.css'
+import '@fontsource/lora/latin-700-italic.css'
+import '@fontsource/libre-baskerville/latin-700.css'
+import '../styles/site.css'
+import '../styles/story.css'
+import '../styles/deck.css'
+
+const live = publish(await getCollection('stories'))
+const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.data)]
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Play two miniature games and try the interfaces behind MooncakeUI’s design notes." />
+    <title>MooncakeUI showcase</title>
+    <script is:inline>
+      document.documentElement.classList.add('preparing')
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.classList.remove('preparing')
+      }, {once:true})
+    </script>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <Masthead chapters={chapters} />
+    <main data-games={import.meta.env.BASE_URL + 'demos/games-' + revisions.moon + '/games.js'}>
+      <section id="cover" data-title="Cover" tabindex="-1" aria-labelledby="cover-title">
+        <div class="composition">
+          <h1 id="cover-title"><span>MooncakeUI</span> <span>showcase</span></h1>
+          <Deck />
+        </div>
+      </section>
+      {live.map(entry => <Chapter entry={entry} />)}
+    </main>
+    <script src="../client/index.ts"></script>
+  </body>
+</html>
