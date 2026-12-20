@@ -1,12 +1,36 @@
+import { loading } from './loading'
+import { moved } from './panel'
+
+// The embedded renderer consumes pointerdown immediately. Deliver that edge
+// only once a finger lifts without swiping, while the pointer is still active.
+function tapOnly(body: HTMLElement) {
+  let finger: PointerEvent | undefined
+  body.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || e === finger) return
+    e.stopImmediatePropagation()
+    finger = e.isPrimary ? e : undefined
+  }, true)
+  body.addEventListener('pointermove', e => {
+    if (e.pointerId === finger?.pointerId && moved(finger,e)) finger = undefined
+  }, true)
+  body.addEventListener('pointercancel', () => { finger = undefined }, true)
+  body.addEventListener('pointerup', e => {
+    if (!finger || e.pointerId !== finger.pointerId) return
+    if (!moved(finger,e)) body.dispatchEvent(finger)
+    finger = undefined
+  }, true)
+}
+
 export function attachDevice(device: HTMLElement) {
   const screen = device.querySelector<HTMLElement>('.lcd')!
   const status = screen.querySelector<HTMLElement>('.screen-status')!
   const retry = screen.querySelector('button')!
   const external = screen.querySelector('a')!
   const label = screen.querySelector('span')!
-  let timer = 0, observer: MutationObserver | undefined, frame: HTMLIFrameElement | undefined
+  let finishLoading = () => {}
+  let observer: MutationObserver | undefined, frame: HTMLIFrameElement | undefined
   function clear() {
-    clearTimeout(timer)
+    finishLoading()
     observer?.disconnect()
     frame?.remove()
     frame = undefined
@@ -27,15 +51,16 @@ export function attachDevice(device: HTMLElement) {
     f.title = device.dataset.label!
     f.src = device.dataset.src!
     f.style.visibility = 'hidden'
-    timer = window.setTimeout(fail, 15000)
+    finishLoading = loading(status, fail)
     f.onload = () => {
       if (f !== frame) return
       const output = f.contentDocument?.querySelector('output')
       if (!output) return fail()
+      tapOnly(output.ownerDocument.body)
       function inspect() {
         if (frame !== f) return
         if (output?.hidden) {
-          clearTimeout(timer)
+          finishLoading()
           observer?.disconnect()
           status.hidden = true
           f.style.visibility = ''

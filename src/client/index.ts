@@ -13,21 +13,28 @@ const cover = scenes[0]
 const games = deck(cover.panel, main.dataset.games!)
 activateFigures()
 
-// A held transition can show the device while navigation still owns input.
-let leave = () => {}
 chapters(main, scenes, {
   transition: sceneTransition,
   resetInput: games.resetInput,
-  activate(scene, resume) {
-    leave()
-    games.visit(scene === cover, resume)
+  mount(scene, resume) {
+    scene.panel.setAttribute('data-started', '')
+    if (scene === cover) games.visit(true, resume)
     const device = scene.panel.querySelector<HTMLElement>('.device')
+    // Leave the cover free of device downloads. In a story, warm only the
+    // neighbouring stills so even an immediate page change has a first frame.
+    if (device) {
+      for (const i of [scene.index - 1, scene.index, scene.index + 1]) {
+        const poster = scenes[i]?.panel.querySelector<HTMLImageElement>('.first-frame')
+        if (poster) poster.loading = 'eager'
+      }
+    }
     const attach = device?.dataset.kind ? attachHandheld : attachDevice
     const dispose = device && attach(device)
-    const stopIdle = idle(scene.panel, device)
-    leave = () => {
-      stopIdle()
+    return () => {
+      scene.panel.removeAttribute('data-started')
       dispose?.()
+      if (scene === cover) games.visit(false, false)
     }
   },
 })
+scenes.forEach(idle)

@@ -32,9 +32,13 @@ async function sample(page, deltas) {
     observer.observe(root,{attributes:true,childList:true,subtree:true,
       attributeFilter:['style','data-busy','data-ready']})
     const initial = now()
-    for (let i = 0; i < deltas.length || !painted; ++i) {
+    // Reading unlocks at chapter arrival. Keep sampling until the settled
+    // case starts its screen, or the short preview closes without booting.
+    for (let i = 0; ; ++i) {
       if (now() > 6000) throw Error('Chapter or device failed to settle')
-      if (i >= deltas.length && saturated == null && now() - changes.at(-1) > 250) break
+      if (i >= deltas.length && (saturated == null
+        ? document.querySelector('main').dataset.navigation === 'settled'
+        : unlocked != null && painted != null)) break
       if (i < deltas.length) {
         const deltaY = deltas[i]
         total += deltaY
@@ -45,10 +49,11 @@ async function sample(page, deltas) {
     }
     observer.disconnect()
     if (changes.length < 2) throw Error('Missing timing samples')
-    if (saturated == null && (!page.style.clipPath || location.hash || painted)) {
-      throw Error('A partial scroll did not hold its position')
+    if (saturated == null && (page.style.clipPath || location.hash || painted != null || unlocked != null)) {
+      throw Error('A small preview failed to return')
     }
     if (saturated != null && !unlocked) throw Error('The chapter did not become interactive')
+    if (painted < unlocked) throw Error('The screen started during the turn')
     const intervals = frames.slice(1).map((t,i) => t-frames[i])
     const gaps = [...intervals].sort((a,b)=>a-b)
     const before = intervals.filter((_,i) => unlocked == null || frames[i+1]-start <= unlocked)
@@ -57,7 +62,7 @@ async function sample(page, deltas) {
     const ms = n => Math.round(n * 10) / 10
     return {
       firstChange:ms(changes[0]-initial), firstGap:ms(changes[1]-changes[0]),
-      held: saturated == null, usable:unlocked == null ? null : ms(unlocked-initial),
+      returned: saturated == null, usable:unlocked == null ? null : ms(unlocked-initial),
       afterFullInput:saturated == null ? null : ms(unlocked-saturated),
       devicePaint:painted == null ? null : ms(painted-initial), countWrites:writes,
       worstBeforeArrival:before.length ? ms(Math.max(...before)) : null,

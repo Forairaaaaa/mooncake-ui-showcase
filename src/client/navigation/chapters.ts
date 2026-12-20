@@ -1,4 +1,5 @@
 import { gsap } from 'gsap'
+import { panelMotion } from '../motion/panel'
 import { reduced } from '../motion/preferences'
 import type { Scene, Transition } from '../scenes'
 import { Travel } from './travel'
@@ -6,12 +7,12 @@ import { gestures } from './gestures'
 import { reading } from './reading'
 
 interface ChapterControls {
-  activate(scene: Scene, resume: boolean): void
+  mount(scene: Scene, resume: boolean): () => void
   resetInput(): void
   transition(from: Scene, to: Scene, count: HTMLElement): Transition
 }
 
-type Phase = 'settled' | 'scrubbing' | 'held' | 'jumping'
+type Phase = 'settled' | 'preview' | 'scrubbing' | 'held' | 'jumping'
 
 export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterControls) {
   const pages = scenes.map(scene => scene.root)
@@ -24,7 +25,9 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   const valid = (i: number) => i >= 0 && i < pages.length
   const label = (i: number) => (i + 1) + '/' + pages.length
   const travel = new Travel(pages.length)
-  let index = fromURL(), mounted = -1, scrollTimer = 0
+  const panels = scenes.map(panelMotion)
+  const mounted = new Map<number, () => void>()
+  let index = fromURL(), displayed = -1, scrollTimer = 0
   const readers = scenes.map(scene => reading(scene, () => {
     if (scene.index !== index) return
     clearTimeout(scrollTimer)
@@ -32,35 +35,61 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   }))
   let turn: {from: number, to: number, progress: number, transition: Transition} | undefined
   let jump: gsap.core.Tween | undefined
-  let touching = false, reducedDistance = 0
+  let touching = false, reducedDistance = 0, wheelTimer = 0
   history.scrollRestoration = 'manual'
 
   function save() {
     history.replaceState({offset: readers[index].offset}, '')
   }
 
-  function setCount(i: number) {
-    const text = label(i)
+  // Keep the two visible chapter indicators in sync. Focus and history
+  // still belong to the committed chapter until the animation completes.
+  function showLabel(next: number) {
+    if (displayed === next) return
+    displayed = next
+    const text = label(next)
     if (count.textContent !== text) count.textContent = text
+    menu.style.setProperty('--paper', pages[next].style.getPropertyValue('--paper') || 'white')
+    titles.forEach((title, i) => {
+      title.classList.toggle('current', i === next)
+      title.ariaHidden = String(i !== next)
+      if (i === next) links[i].setAttribute('aria-current', 'page')
+      else links[i].removeAttribute('aria-current')
+    })
   }
 
-  // A stopped ticker can still be halfway through the timeline. Keep both
-  // scenes out of hit testing and focus until the entire turn has ended.
+  // A small wheel preview retains real click targets (including the iframe).
+  // Once the gesture commits to scrubbing, neither page can receive input.
+  const active = () => main.dataset.navigation !== 'settled'
   function phase(next: Phase) {
     if (main.dataset.navigation === next) return
-    if (!main.inert && next !== 'settled') {
+    if (!active() && next !== 'settled') {
       menu.open = false
       controls.resetInput()
     }
     main.dataset.navigation = next
-    main.inert = next !== 'settled'
+    main.inert = next !== 'settled' && next !== 'preview'
     root.toggleAttribute('data-busy', main.inert)
   }
 
-  function mount(next: number) {
-    if (mounted === next) return
-    controls.activate(scenes[next], next === index && mounted !== -1)
-    mounted = next
+  function mount(i: number) {
+    if (!mounted.has(i)) mounted.set(i, controls.mount(scenes[i], i === index))
+  }
+
+  // A neighbouring turn keeps the shared scene intact. Only leaving the
+  // visible pair can release a renderer, never a change of direction.
+  function show(first: number, second?: number) {
+    pages.forEach((page, i) => {
+      const visible = i === first || i === second
+      if (!visible) panels[i]?.reset()
+      const entering = visible && page.hidden
+      if (page.hidden === visible) page.hidden = !visible
+      if (entering) readers[i].restore()
+      if (!visible && mounted.has(i)) {
+        mounted.get(i)!()
+        mounted.delete(i)
+      }
+    })
   }
 
   function settle(next: number, mode: 'init'|'history'|'user' = 'user') {
@@ -75,20 +104,20 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     turn?.transition.reset()
     turn = undefined
     menu.open = false
-    pages.forEach((page, i) => {
-      page.inert = page.hidden = i !== next
-      if (i === next) links[i].setAttribute('aria-current', 'page')
-      else links[i].removeAttribute('aria-current')
-    })
-    menu.style.setProperty('--paper', pages[next].style.getPropertyValue('--paper') || 'white')
-    titles.forEach((title, i) => {
-      title.classList.toggle('current', i === next)
-      title.ariaHidden = String(i !== next)
-    })
+    show(next)
+    const panel = panels[next]
+    if (panel && mode === 'user' && !reduced.matches && !document.hidden) {
+      panel.land(() => {
+        if (!turn && !pages[next].hidden) mount(next)
+      })
+    } else {
+      panel?.reset()
+      mount(next)
+    }
+    pages.forEach((page, i) => { page.inert = i !== next })
     readers[next].restore(mode === 'user' ? undefined : history.state?.offset ?? 0)
-    setCount(next)
+    showLabel(next)
     phase('settled')
-    mount(next)
     index = next
     if (mode !== 'init' && (changed || mode === 'history')) {
       const page = pages[index]
@@ -97,41 +126,48 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
   }
 
+  function nearest() {
+    return turn ? (turn.progress < .5 ? turn.from : turn.to) : index
+  }
+
   function draw(from: number, to: number, progress: number) {
     if (!turn || turn.from !== from || turn.to !== to) {
+      const returning = nearest() >= to
       turn?.transition.reset()
-      pages.forEach((page, i) => {
-        const visible = i === from || i === to
-        const entering = visible && page.hidden
-        page.hidden = !visible
-        if (entering) readers[i].restore()
-      })
+      show(from, to)
+      panels[from]?.reveal(true)
+      panels[to]?.prepare(returning)
       turn = {from, to, progress, transition: controls.transition(scenes[from], scenes[to], count)}
     }
+    // Only expose the case here. A slow drag must not spend the boot sequence.
     turn.progress = progress
     turn.transition.draw(progress)
-    setCount(progress < .5 ? from : to)
+    panels[to]?.reveal(progress >= (turn.transition.entry ?? 1))
+    showLabel(progress < .5 ? from : to)
   }
 
   function frame(_time: number, delta: number) {
     travel.advance(Math.min(40, delta))
-    if (!travel.moving) gsap.ticker.remove(frame)
     const page = travel.position
     if (Number.isInteger(page) && !touching && page === travel.destination) {
-      if (turn) turn.transition.draw(page === turn.from ? 0 : 1)
-      if (main.inert || page !== index) settle(page)
+      if (turn) draw(turn.from, turn.to, page === turn.from ? 0 : 1)
+      // The circle can finish well before the independent panel animation.
+      // Keep input with the turn until the visible device has landed.
+      if (panels[page]?.approaching) return
+      if (!travel.moving) gsap.ticker.remove(frame)
+      if (active() || page !== index) settle(page)
       return
     }
-    if (!main.inert) return
-    const from = Math.min(Math.floor(page), pages.length - 2)
+    if (!travel.moving) gsap.ticker.remove(frame)
+    if (!active()) return
+    const from = turn && (page === turn.from || page === turn.to)
+      ? turn.from : Math.min(Math.floor(page), pages.length - 2)
     draw(from, from + 1, page - from)
-    if (!travel.moving && !touching) {
-      phase('held')
-      mount(Math.round(page))
-    }
+    if (!travel.moving && !touching) phase('held')
   }
 
   function stop() {
+    clearTimeout(wheelTimer)
     gsap.ticker.remove(frame)
     jump?.kill()
     jump = undefined
@@ -149,27 +185,45 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     // the chosen pair without starting intermediate devices.
     phase('jumping')
     if (!inTurn) {
-      const start = turn ? (turn.progress < .5 ? turn.from : turn.to) : index
+      const start = nearest()
       draw(Math.min(start, next), Math.max(start, next), start < next ? 0 : 1)
     }
     const {from, to, progress, transition} = turn!
     const end = next === to ? 1 : 0
-    if (end === progress) return settle(next)
+    if (end === progress) {
+      gsap.ticker.add(frame)
+      return
+    }
     const state = {progress}
     jump = gsap.to(state, {
-      progress: end, duration: transition.duration * Math.abs(end - progress), ease: 'power1.out',
+      // Only drive the paper. The panel has its own reversible clock.
+      progress: end, duration: transition.duration * Math.abs(end - progress), ease: 'none',
       onUpdate: () => draw(from, to, state.progress),
       onComplete: () => {
         jump = undefined
-        settle(next)
+        gsap.ticker.add(frame)
       },
     })
   }
 
+  function release() {
+    clearTimeout(wheelTimer)
+    if (!active()) return
+    travel.release()
+    if (travel.previewing(index)) phase('preview')
+    gsap.ticker.add(frame)
+  }
+
   const input = gestures(main, {
-    canRead: dy => readers[index].canRead(dy),
+    canRead: dy => !active() && readers[index].canRead(dy),
+    dismiss() {
+      if (main.dataset.navigation !== 'preview') return
+      input.consume()
+      release()
+    },
     move(dy, source, fresh) {
       if (jump) return
+      clearTimeout(wheelTimer)
       touching = source === 'touch'
       if (reduced.matches) {
         reducedDistance = (fresh ? 0 : reducedDistance) + dy
@@ -177,7 +231,10 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
         return
       }
       travel.input(dy, innerHeight, source, fresh)
-      if (turn || travel.destination !== index) phase('scrubbing')
+      if (turn || travel.destination !== index) {
+        phase(!touching && travel.previewing(index) ? 'preview' : 'scrubbing')
+      }
+      if (!touching && active()) wheelTimer = window.setTimeout(release, 140)
       gsap.ticker.add(frame)
     },
     release(cancel) {
@@ -187,7 +244,8 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
         if (!cancel && Math.abs(reducedDistance) >= 75) go(index + Math.sign(reducedDistance))
         return
       }
-      if (cancel) travel.cancel()
+      if (!cancel) return release()
+      travel.cancel()
       gsap.ticker.add(frame)
     },
   })
@@ -216,7 +274,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (!dir || document.querySelector('[data-moving]')) return
     if (!main.inert && target.closest('article') && readers[index].canRead(dir)) return
     e.preventDefault()
-    if (!e.repeat) go(turn && !jump ? (dir > 0 ? turn.to : turn.from) : index + dir)
+    if (!e.repeat) go(turn ? (dir > 0 ? turn.to : turn.from) : index + dir)
   })
   addEventListener('popstate', () => go(fromURL(), 'history'))
   addEventListener('hashchange', () => {
@@ -225,14 +283,18 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
   })
   addEventListener('resize', () => {
-    readers.forEach(reader => reader.resize())
     turn?.transition.measure()
+    if (turn) draw(turn.from, turn.to, turn.progress)
   })
   reduced.addEventListener('change', () => {
-    if (turn) go(turn.progress < .5 ? turn.from : turn.to)
+    if (turn) go(nearest())
+    else if (reduced.matches) {
+      panels[index]?.reset()
+      mount(index)
+    }
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && (main.inert || travel.moving)) {
+    if (document.hidden && (active() || travel.moving)) {
       stop()
       travel.seek(index)
       settle(index)

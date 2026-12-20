@@ -1,5 +1,6 @@
 import { bindPlayer } from './player'
 import { bindWatch } from './watch'
+import { loading } from './loading'
 
 type Display = {
   HEAPU8: Uint8Array
@@ -14,13 +15,20 @@ function screen(device: HTMLElement, api: Display, signal: AbortSignal, useGL: b
   const {width,height} = original
   let canvas = original.cloneNode(false) as HTMLCanvasElement
   original.replaceWith(canvas)
-  canvas.id = 'showcase-display'
   signal.addEventListener('abort',()=>{
     api._display_stop()
     canvas.replaceWith(original)
     delete device.dataset.renderer
   },{once:true})
-  const mode = api._display_init(width,height,Number(useGL))
+  // The native renderer resolves this selector synchronously at init. Scope
+  // it to that call so two visible WebGL devices never bind the same canvas.
+  let mode: number
+  canvas.id = 'showcase-display'
+  try {
+    mode = api._display_init(width,height,Number(useGL))
+  } finally {
+    canvas.removeAttribute('id')
+  }
   if (mode < 0) throw Error('Display initialization failed')
   if (mode) {
     const present = () => {
@@ -68,10 +76,10 @@ export function attachHandheld(device: HTMLElement) {
       message.textContent = 'Could not start.'
       status.hidden = retry.hidden = false
     }
-    const timer = window.setTimeout(fail,15000)
+    const finishLoading = loading(status, fail)
     stop = () => {
       controller.abort()
-      clearTimeout(timer)
+      finishLoading()
       cancelAnimationFrame(frame)
       delete device.dataset.ready
       delete device.dataset.off
@@ -93,12 +101,12 @@ export function attachHandheld(device: HTMLElement) {
       function animate(now:number) {
         if (signal.aborted) return
         try {
-          if (!document.hidden && !document.documentElement.hasAttribute('data-busy')) draw(now)
+          if (!document.hidden) draw(now)
           frame = requestAnimationFrame(animate)
         } catch { fail() }
       }
       draw(performance.now())
-      clearTimeout(timer)
+      finishLoading()
       status.hidden = true
       device.dataset.ready = ''
       frame = requestAnimationFrame(animate)

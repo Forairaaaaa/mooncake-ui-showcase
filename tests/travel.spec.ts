@@ -119,3 +119,37 @@ test('cancelling a second drag returns to the first partial position', () => {
   for (let i=0;i<60;i++) travel.advance(16)
   expect(travel.position).toBe(.4)
 })
+
+test('release attracts near arrivals, returns accidental nudges and preserves the middle', () => {
+  for (const source of ['wheel','touch'] as const) {
+    const span = source === 'wheel' ? 800 : 600
+    for (const sign of [-1,1]) {
+      for (const [fraction,end] of [[.035,0],[.18,0],[.29,0],[.45,.45],[.7,1],[.746,1],[.85,1],[1,1]]) {
+        const travel = new Travel(4)
+        travel.seek(1)
+        travel.input(sign * fraction * span,1000,source,true)
+        travel.advance(125)
+        const visible = travel.position
+        travel.release()
+        expect(travel.position).toBe(visible)
+        expect(travel.destination).toBeCloseTo(1 + sign * end)
+        for (let i=0; i<120; i++) travel.advance(16)
+        expect(travel.position).toBeCloseTo(1 + sign * end)
+        expect(travel.moving).toBe(false)
+      }
+    }
+  }
+})
+
+test('a fresh reversal can pull the page away during automatic arrival', () => {
+  const travel = new Travel(4)
+  travel.input(690,1000,'wheel',true)
+  travel.advance(140)
+  travel.release()
+  travel.advance(120)
+  const before = travel.position
+  travel.input(-160,1000,'wheel',true)
+  expect(travel.position).toBe(before)
+  travel.advance(16)
+  expect(travel.position).toBeLessThan(before)
+})

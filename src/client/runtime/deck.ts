@@ -32,9 +32,9 @@ export function deck(root: HTMLElement, src: string) {
   let manualUntil = 0, pulse = 0, flash = 0, intro = -1
   let previousScore = 0, burst = 0
   let hintFade: Animation | undefined
-  const visible = () => active && !document.hidden && !document.documentElement.hasAttribute('data-busy')
+  const visible = () => active && !document.hidden
   const motion = cardMotion(root, cards, swap, tap)
-  const enabled = () => visible() && motion.canPlay()
+  const enabled = () => visible() && !root.closest('[inert]') && motion.canPlay()
 
   function releaseKeys() {
     held.clear()
@@ -92,7 +92,7 @@ export function deck(root: HTMLElement, src: string) {
     releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
     game.restart(blocks())
-    if (reduced.matches) endIntro()
+    if (reduced.matches || document.documentElement.hasAttribute('data-busy')) endIntro()
     else {
       intro = 0
       root.dataset.starting = ''
@@ -281,7 +281,6 @@ export function deck(root: HTMLElement, src: string) {
   function resetInput() {
     motion.cancel()
     releaseKeys()
-    elapsed = 0
   }
   reduced.addEventListener('change', () => {
     if (!reduced.matches) return

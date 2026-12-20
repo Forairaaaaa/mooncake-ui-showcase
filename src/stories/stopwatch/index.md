@@ -15,6 +15,6 @@ Press the **blue button** to start. Tap the **yellow button** each time you fini
 
 ### One more lap
 
-Try timing the gaps between a few beats of a song. Drag the list to look back at the first split, then tap **STOP** to hold the final time.
+Try timing the gaps between a few beats of a song. Tap **STOP** to hold the final time. With a mouse, drag the list to look back at the first split.
 
 The two buttons on the glass follow the ones on the case. The left one changes to **RESET** when the clock stops. You can also use **A** and **B** with the watch in focus.

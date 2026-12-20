@@ -9,7 +9,7 @@
 .cards {
   position: relative;
   aspect-ratio: 1;
-  touch-action: pinch-zoom;
+  touch-action: pan-y pinch-zoom;
   cursor: grab;
   border-radius: 5.55%;
   container-type: inline-size;
@@ -29,6 +29,7 @@
   transform: translateX(var(--x)) rotate(var(--roll));
   background: #e8f0ff;
 }
+.deck:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
 .playfield {
   position: absolute;
   inset: 3.125%;

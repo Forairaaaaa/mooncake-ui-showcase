@@ -61,20 +61,6 @@ export function bindPlayer({device,canvas,present,signal}:Panel, api:CoverFlow) 
       if (!e.repeat || keys[e.key] <= 4) key(keys[e.key])
     }
   },{signal})
-  let distance=0, previous=0
-  device.addEventListener('wheel',e=>{
-    if (e.ctrlKey || e.metaKey || e.altKey) return
-    e.preventDefault()
-    const delta = Math.abs(e.deltaX)>Math.abs(e.deltaY) ? e.deltaX : e.deltaY
-    if (e.timeStamp-previous>140 || delta*distance<0) distance=0
-    previous=e.timeStamp
-    distance+=delta*(e.deltaMode===1?16:e.deltaMode===2?80:1)
-    const steps=Math.trunc(distance/60)
-    if (steps) {
-      distance%=60
-      api._player_input(5,Math.max(-3,Math.min(3,steps)),0)
-    }
-  },{passive:false,signal})
   key(keys.Escape)
   let last = 0
   return (now:number) => {

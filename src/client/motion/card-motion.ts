@@ -112,7 +112,7 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.card) {
       if (Math.hypot(dx,dy) < 5) return
-      if (settle) {
+      if (e.pointerType === 'touch' || settle) {
         drag = undefined
         cards.releasePointerCapture(e.pointerId)
         return

@@ -43,7 +43,7 @@ export function Deck() {
         </div>
       </div>
       <button class="switch" aria-label="Switch game"></button>
-      <span id="hint" class="sr">Tap the card to take over. Steer with the arrow keys, WASD or a tap near an edge. Drag sideways or press Enter to switch games.</span>
+      <span id="hint" class="sr">Tap the card to take over. Steer with the arrow keys, WASD or a tap near an edge. Drag sideways with a mouse or press Enter to switch games.</span>
       <button class="retry" hidden>Retry</button>
       <span class="sr" role="status"></span>
     </div>

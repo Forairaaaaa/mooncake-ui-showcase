@@ -152,7 +152,8 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 }
 .paged section::-webkit-scrollbar { display: none }
 .paged section[hidden], html:not(.paged) :is(.deck,.count,.device-anchor) { display: none }
-.enhanced main[inert] section { overflow-y: hidden; pointer-events: none }
+.enhanced main:not([data-navigation=settled]) section { overflow-y: hidden }
+.enhanced main[inert] section { pointer-events: none }
 @media (width < 900px) and (aspect-ratio < 6/5) {
   :where(#cover) { display: block }
   .composition {

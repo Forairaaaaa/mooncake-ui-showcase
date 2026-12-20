@@ -4,6 +4,8 @@ export type Input = 'wheel' | 'touch'
 // a wheel impulse has a longer acceleration and deceleration.
 const followTime = {wheel: 150, touch: 48}
 
+const snapDistance = .30
+
 // Alternate one span of reveal with one span of fully visible paper. A long
 // scroll can cross several chapters without having to land on an exact pixel.
 function chapter(distance: number) {
@@ -17,6 +19,7 @@ export class Travel {
   private visible = 0
   private origin = 0
   private source: Input = 'wheel'
+  private settling = false
 
   constructor(private readonly count: number) {}
 
@@ -25,6 +28,7 @@ export class Travel {
   get moving() { return this.visible !== this.aim }
 
   seek(index: number) {
+    this.settling = false
     this.scroll = this.visible = this.aim = this.origin = 2 * index
   }
 
@@ -36,6 +40,11 @@ export class Travel {
   }
 
   input(delta: number, height: number, source: Input, fresh: boolean) {
+    if (this.settling && delta * (this.aim - this.visible) < 0 && !Number.isInteger(this.position)) {
+      // A new gesture can pull straight back from the paper on screen.
+      this.aim = this.scroll = this.visible
+    }
+    this.settling = false
     this.source = source
     if (fresh) {
       // Skip any remaining blank travel when starting on a resting chapter.
@@ -52,14 +61,38 @@ export class Travel {
 
   cancel() { this.target(this.origin) }
 
+  // A shallow peek still belongs to the current page. Check the visible
+  // position as well as intent so a fast flick cannot be mistaken for a peek.
+  previewing(index: number) {
+    return Math.abs(this.position - index) <= snapDistance &&
+      Math.abs(this.destination - index) <= snapDistance
+  }
+
+  release() {
+    if (this.settling) return
+    const page = this.destination
+    if (Math.abs(page - Math.round(page)) > snapDistance + 1e-8) return
+    if (!Number.isInteger(page)) this.target(Math.round(this.aim))
+    // Carry the current velocity into the shorter final approach.
+    const ratio = this.timeConstant(true) / this.timeConstant(false)
+    this.scroll = this.visible + (this.scroll - this.visible) * ratio
+    this.settling = true
+  }
+
+  private timeConstant(settling: boolean) {
+    return settling ? Math.min(followTime[this.source], 62) : followTime[this.source]
+  }
+
   advance(ms: number) {
     // Scroll follows input, then the reveal follows scroll. Integrate both
     // exponential filters together so 60 and 120 Hz trace the same curve.
-    const t = ms / followTime[this.source]
+    const t = ms / this.timeConstant(this.settling)
     const decay = Math.exp(-t)
     const lag = this.scroll - this.aim
     this.scroll = this.aim + lag * decay
     this.visible = this.aim + (this.visible - this.aim + t * lag) * decay
-    if (Math.abs(this.aim - this.visible) < .0005) this.visible = this.scroll = this.aim
+    if (Math.abs(this.aim - this.visible) < (this.settling ? .004 : .0005)) {
+      this.visible = this.scroll = this.aim
+    }
   }
 }

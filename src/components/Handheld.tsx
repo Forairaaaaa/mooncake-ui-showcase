@@ -1,13 +1,15 @@
 /** @jsxImportSource preact */
 import { demos } from '../catalog.ts'
 
-interface Props { kind: 'ipod' | 'stopwatch', src: string }
+interface Props { kind: 'ipod' | 'stopwatch', base: string, src: string }
 
-export function Handheld({ kind, src }: Props) {
+export function Handheld({ kind, base, src }: Props) {
   const player = kind === 'ipod'
+  // Vite adds the project base to img URLs. Runtime data attributes need it explicitly.
+  const poster = '/' + src.replace(/\.js$/, '.webp')
   return (
     <div class="device-anchor" data-layer="panel">
-      <div class="device handheld" data-kind={kind} data-src={src} role="group" aria-label={demos[kind].label}>
+      <div class="device handheld" data-kind={kind} data-src={base + src} role="group" aria-label={demos[kind].label}>
         <div class="shadow" aria-hidden="true"></div>
         <div class="housing">
           {player ? <>
@@ -73,6 +75,7 @@ export function Handheld({ kind, src }: Props) {
               aria-label="Stopwatch. B to start or stop. A to record a lap or reset."></canvas>
           </>}
           <div class="load-status" role="status">
+            <img class="first-frame" alt="" src={poster} loading="lazy"/>
             <span>Loading…</span>
             <button hidden>Retry</button>
           </div>

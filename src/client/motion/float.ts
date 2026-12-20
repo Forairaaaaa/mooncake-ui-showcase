@@ -5,17 +5,33 @@ export class Spring {
   value: number
   constructor(value: number) { this.value = value }
 
-  advance(seconds: number, target: number, rate: number) {
+  // Exact damped spring step. Zero angular frequency is critical damping.
+  // A positive frequency lets the mass cross equilibrium with momentum.
+  advance(seconds: number, target: number, rate: number, frequency = 0) {
     const delta = this.value - target
     const v = this.speed + delta * rate
     const decay = Math.exp(-rate * seconds)
-    this.speed = (this.speed - rate * v * seconds) * decay
-    this.value = target + (delta + v * seconds) * decay
+    const cos = Math.cos(frequency * seconds)
+    const sin = frequency ? Math.sin(frequency * seconds) / frequency : seconds
+    const offset = delta * cos + v * sin
+    this.speed = (v * cos - delta * frequency * frequency * sin - rate * offset) * decay
+    this.value = target + offset * decay
     if (Math.abs(this.value - target) < .0002 && Math.abs(this.speed) < .005) {
       this.value = target
       this.speed = 0
     }
     return this.value
+  }
+}
+
+export class PanelSpring extends Spring {
+  step(seconds: number, target: number) {
+    // A low crest at ~350 ms, then cut the subpixel tail on the way back.
+    this.advance(seconds, target, 8.6, 9)
+    if (Math.abs(this.value - target) < .004 && Math.abs(this.speed) < .14) {
+      this.value = target
+      this.speed = 0
+    }
   }
 }
 
@@ -41,7 +57,8 @@ export function createMotion(random = Math.random) {
   const pitch = wander(4, random)
   const yaw = wander(5, random)
   const roll = wander(3.6, random)
-  const drift = new Spring(1)
+  // Let late-loading screens join the current movement without a pose jump.
+  const drift = new Spring(0)
   return (seconds: number, steady: boolean) => {
     const amount = drift.advance(seconds, steady ? 0 : 1, steady ? 27 : 11)
     if (!amount) return null

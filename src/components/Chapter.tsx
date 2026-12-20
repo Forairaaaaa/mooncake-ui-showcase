@@ -7,10 +7,11 @@ import { Tab5 } from './Tab5.tsx'
 interface Props {
   story: Story
   body: string
+  base: string
   src: string
 }
 
-export function Chapter({story, body, src}: Props) {
+export function Chapter({story, body, base, src}: Props) {
   const {slug, title, demo, side, lang, heading, theme, titleAlign, titleScale} = story
   const [paper, tint] = themes[theme]
   const headingId = slug + '-heading'
@@ -25,7 +26,7 @@ export function Chapter({story, body, src}: Props) {
           style={{'--title-scale': titleScale}}>
           <span>{title}</span>
         </div>
-        {demo === 'tab5' ? <Tab5 src={src}/> : <Handheld kind={demo} src={src}/>}
+        {demo === 'tab5' ? <Tab5 src={base + src}/> : <Handheld kind={demo} base={base} src={src}/>}
         <article data-layer="body" aria-labelledby={headingId} tabIndex={0}
           dangerouslySetInnerHTML={{__html: article}}/>
       </div>

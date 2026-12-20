@@ -81,9 +81,10 @@ run('.', 'bash', '-ec', [
   '  "$python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: --target "$PYTHONPATH" Pillow==11.3.0',
   'fi',
   'emcmake cmake -S devices -B build/devices -G Ninja -DCMAKE_BUILD_TYPE=Release -DMCUI_COVER_FLOW_PYTHON="$(command -v "$python")"',
-  'cmake --build build/devices'
+  'cmake --build build/devices',
+  'node tools/render-screens.mjs "$python"'
 ].join('\n'), 'build-showcase', sdk)
-for (const ext of ['js','wasm']) {
+for (const ext of ['js','wasm','webp']) {
   cpSync('build/devices/cover/mcui_example.' + ext, root + 'ipod-' + versions.moon + '/mcui_example.' + ext)
   cpSync('build/devices/stopwatch.' + ext, root + 'stopwatch-' + versions.stopwatch + '/stopwatch.' + ext)
 }

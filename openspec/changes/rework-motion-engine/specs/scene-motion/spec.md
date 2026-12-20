@@ -12,20 +12,29 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 
 #### Scenario: Single step or nudge
 
-- **WHEN** a visitor sends a deliberate 100 CSS pixel wheel step on the cover
-- **THEN** the disc advances on consecutive frames and holds the requested partial position without further chapter ticks
-- **AND** further input resumes from that position without an intermediate history entry
+- **WHEN** a visitor opens the circle less than 30% of the way and stops
+- **THEN** the disc moves on consecutive frames and retracts without adding a history entry
+- **AND** pressing a key or clicking during the preview starts its return and delivers the original action to the current page
 
 #### Scenario: Reverse before completion
 
 - **WHEN** a visitor reverses a partial turn or cancels a touch
 - **THEN** motion returns from the visible position without a jump, a stale clip or a new address
 
-#### Scenario: A delayed layer remains on the timeline
+#### Scenario: A device lands after the wipe
 
-- **WHEN** the first track has finished and another track is still running or paused
-- **THEN** neither scene accepts reading or device input and further scrolling over the article controls the timeline
-- **AND** a resize or reversal keeps every track on the same playhead until the full transition ends
+- **WHEN** the wipe enters the final fifth of its radius
+- **THEN** the upper device rises from below and grows into view, then settles gently from a single crest even if scrolling stops or the wipe finishes
+- **AND** crossing the threshold in reverse changes the spring target while preserving position and velocity
+- **AND** resizing preserves the positions of both the wipe and the device
+- **AND** neither scene accepts reading or device input until the requested chapter and its visible device have arrived
+
+#### Scenario: A gesture ends just short of the chapter
+
+- **WHEN** scrolling stops or a finger lifts close to the destination
+- **THEN** the chapter completes the remaining distance and restores interaction without a second gesture
+- **AND** a reversal can interrupt the automatic arrival from the displayed position
+- **AND** a deliberate pause in the middle keeps the two chapters on screen
 
 ### Requirement: Ready on arrival
 
@@ -37,6 +46,12 @@ A completed transition SHALL expose the destination immediately. The interval be
 - **THEN** the next page is usable before the final delta, with one history entry and one active chapter
 - **AND** the device can begin loading independently of the remaining deltas
 
+#### Scenario: Reading a long article
+
+- **WHEN** a note extends beyond the viewport
+- **THEN** the article scrolls natively by wheel, touch or keyboard without a visible scrollbar
+- **AND** the fixed title changes contrast gradually during scrolling, or immediately with reduced motion
+
 #### Scenario: Fresh input after the tail
 
 - **WHEN** a new gesture starts in a scrollable article
@@ -44,7 +59,12 @@ A completed transition SHALL expose the destination immediately. The interval be
 
 ### Requirement: Interruptible scenes
 
-During a turn the circular clip SHALL move while idle motion and cover simulation are suspended. Only the active chapter SHALL run idle effects at rest. Interruptions SHALL leave one usable chapter, correct game ownership and no stranded frames or hidden controls.
+During a turn the outgoing screen SHALL remain live and both visible cases SHALL keep floating while navigation owns input. A new screen SHALL begin its startup sequence only after commitment and panel rest. The moving device SHALL keep its floating pose through the handoff. Only the active chapter SHALL run idle effects at rest. Interruptions SHALL leave one usable chapter, correct game ownership and no stranded frames or hidden controls.
+
+#### Scenario: A reader pauses before landing
+
+- **WHEN** the reader holds the wipe with a new case already in position
+- **THEN** its screen remains off and releasing into the destination starts the display from the beginning
 
 #### Scenario: Change motion preferences while switching
 

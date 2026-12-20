@@ -7,7 +7,7 @@ test('chapters, offsets and focus', async ({page}) => {
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#tab5$/)
   await expect(page.locator('.count')).toHaveText('2/4')
-  const reader = page.locator('#tab5 article')
+  const reader = page.locator('#tab5')
   await reader.evaluate(el => el.scrollTop = 130)
   await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(130)
   await page.locator('.brand').click()
@@ -43,11 +43,13 @@ for (const compact of [false, true]) {
     await page.goto('./#tab5')
     await page.waitForSelector('.enhanced')
     const section = page.locator('#tab5')
-    const reader = compact ? section : section.locator('article')
-    const offset = () => reader.evaluate(el => el.scrollTop)
-    const max = await reader.evaluate(el => el.scrollHeight - el.clientHeight)
+    const offset = () => section.evaluate(el => el.scrollTop)
+    const max = await section.evaluate(el => el.scrollHeight - el.clientHeight)
     expect(max).toBeGreaterThan(100)
-    const titleY = (await section.locator('.display').boundingBox())!.y
+    const title = section.locator('.display')
+    const titleY = (await title.boundingBox())!.y
+    const note = section.locator('article')
+    const noteY = (await note.boundingBox())!.y
     await page.mouse.move(compact ? 75 : 1010, compact ? 510 : 420)
     for (const dy of [1050,-1050,1050]) {
       await page.mouse.wheel(0,dy)
@@ -55,11 +57,21 @@ for (const compact of [false, true]) {
       await page.waitForTimeout(210)
       await expect(page).toHaveURL(/#tab5$/)
       await expect(page.locator('section:not([hidden])')).toHaveCount(1)
-      if (!compact) expect((await section.locator('.display').boundingBox())!.y).toBe(titleY)
+      expect((await title.boundingBox())!.y).toBeCloseTo(titleY, 0)
+      expect((await note.boundingBox())!.y).toBeCloseTo(noteY - await offset(), 0)
+      const opacity = await title.evaluate(el => Number(getComputedStyle(el).opacity))
+      if (dy > 0) {
+        expect(opacity).toBeGreaterThan(0)
+        expect(opacity).toBeLessThan(1)
+      } else await expect(title).toHaveCSS('opacity','1')
     }
     await page.mouse.wheel(0,650)
     await expect(page).toHaveURL(/#stopwatch$/)
     await page.goBack()
+    // The restored scrollTop is readable before WebKit has painted the
+    // scrolling layer that receives the next native wheel event.
+    await expect(section).toBeFocused()
+    await expect(section.locator('article')).toBeInViewport()
     await expect.poll(offset).toBe(max)
     await page.mouse.wheel(0,-1050)
     await expect.poll(offset).toBe(0)
@@ -71,20 +83,61 @@ for (const compact of [false, true]) {
   })
 }
 
+test('a long article scrolls by keyboard without a visible scrollbar', async ({page}) => {
+  await page.goto('./#tab5')
+  await page.waitForSelector('.enhanced')
+  const section = page.locator('#tab5')
+  const note = section.locator('article')
+  const offset = () => section.evaluate(el => el.scrollTop)
+  for (const size of [{width:1280,height:720}, {width:390,height:844}]) {
+    await page.setViewportSize(size)
+    await expect(section.getByRole('scrollbar', {includeHidden:true})).toHaveCount(0)
+    await expect(section).toHaveCSS('scrollbar-width','none')
+    await note.evaluate(el => el.focus({preventScroll:true}))
+    // WebKit samples held arrow keys on a frame. A zero-duration press
+    // can release the key before native scrolling sees it.
+    await page.keyboard.press('ArrowDown', {delay:85})
+    await expect.poll(offset).toBeGreaterThan(0)
+    await page.keyboard.press('Home')
+    await expect.poll(offset).toBe(0)
+    await expect(page).toHaveURL(/#tab5$/)
+  }
+})
+
+test('a large reading step fades the fixed title over multiple frames', async ({page}) => {
+  await page.goto('./#tab5')
+  await page.waitForSelector('.enhanced')
+  const values = await page.locator('#tab5').evaluate(async section => {
+    const title = section.querySelector('.display')!
+    section.scrollTop = 145
+    const samples = []
+    for (let i=0; i<12; i++) {
+      await new Promise(requestAnimationFrame)
+      samples.push(Number(getComputedStyle(title).opacity))
+    }
+    return samples
+  })
+  expect(new Set(values).size).toBeGreaterThan(5)
+  expect(values.at(-1)!).toBeLessThan(values[0])
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#tab5').evaluate(el => el.scrollTop=0)
+  await expect(page.locator('#tab5 .display')).toHaveCSS('opacity','1')
+})
+
 test('a note keeps the wheel tail at its boundary and releases a fresh navigation key', async ({page}) => {
   await page.goto('./#tab5')
   await page.waitForSelector('.enhanced')
-  const reader = page.locator('#tab5 article')
+  const reader = page.locator('#tab5')
   const events = await reader.evaluate(el => {
     const wheel = (target: Element) => target.dispatchEvent(
       new WheelEvent('wheel', {deltaY:700,cancelable:true,bubbles:true}))
     const first = wheel(el.querySelector('h2')!)
     el.scrollTop = el.scrollHeight
-    return [first,wheel(el),wheel(document.body)]
+    return [first,wheel(el.querySelector('article')!),wheel(document.body)]
   })
   expect(events).toEqual([true,true,false])
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
-  await reader.focus()
+  await reader.locator('article').focus()
   await page.keyboard.press('PageUp')
   await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBe(0)
   await expect(page.locator('section:not([hidden])')).toHaveCount(1)
@@ -98,7 +151,7 @@ test('a short note sends the first wheel gesture directly to the page', async ({
   await page.waitForSelector('.enhanced')
   const note = page.locator('#stopwatch article')
   await note.evaluate(el => el.replaceChildren(el.querySelector('h2')!))
-  expect(await note.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+  expect(await page.locator('#stopwatch').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
   await note.locator('h2').hover()
   await page.mouse.wheel(0,680)
   await expect(page).toHaveURL(/#ipod$/)
@@ -130,21 +183,20 @@ test('a held transition keeps the wheel over the incoming note and reverses with
   await page.keyboard.press('d')
   const entries = await page.evaluate(() => history.length)
   await page.mouse.move(35,420)
-  await page.mouse.wheel(0,440)
+  await page.mouse.wheel(0,300)
   await expect(page.locator('#tab5')).toHaveCSS('clip-path',/circle/)
   const main = page.locator('main')
   await expect(main).toHaveAttribute('data-navigation','held')
   await expect(main).toHaveJSProperty('inert',true)
-  await expect(page.locator('#tab5 .device[data-ready]')).toBeVisible()
+  await expect(page.locator('#tab5 iframe')).toHaveCount(0)
   const clip = () => page.locator('#tab5').evaluate(el => el.style.clipPath)
   const before = await clip()
   await page.mouse.move(950,420)
   await page.mouse.wheel(0,90)
   await expect.poll(clip).not.toBe(before)
-  const article = page.locator('#tab5 article')
   await expect(main).toHaveAttribute('data-navigation','held')
-  expect(await article.evaluate(el => el.scrollTop)).toBe(0)
-  await page.mouse.wheel(0,-530)
+  expect(await page.locator('#tab5').evaluate(el => el.scrollTop)).toBe(0)
+  await page.mouse.wheel(0,-390)
   await expect(page.locator('#tab5')).toBeHidden()
   await expect(main).toHaveAttribute('data-navigation','settled')
   await expect(main).toHaveJSProperty('inert',false)
@@ -153,25 +205,58 @@ test('a held transition keeps the wheel over the incoming note and reverses with
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })
 
+test('near misses in both directions settle and restore input without another gesture', async ({page}) => {
+  await page.setViewportSize({width:1280,height:750})
+  await page.goto('./#stopwatch')
+  const main = page.locator('main')
+  await expect(main).toHaveAttribute('data-navigation','settled')
+  await page.mouse.move(10,430)
+  // Include the narrow strip where the device was fully visible but inert.
+  for (const dy of [520,-520,448,-448]) {
+    await page.mouse.wheel(0,dy)
+    await expect(page).toHaveURL(dy > 0 ? /#ipod$/ : /#stopwatch$/)
+    await expect(main).toHaveJSProperty('inert',false)
+    await expect(page.locator('section:not([hidden])')).toHaveCount(1)
+    await expect(page.locator('section:not([hidden])')).toBeFocused()
+  }
+})
+
+test('small reverse notches keep the device interactive until they add up',async ({page})=>{
+  await page.setViewportSize({width:1280,height:720})
+  await page.goto('./#ipod')
+  await page.waitForSelector('#ipod .device[data-ready]')
+  const states = await page.evaluate(()=>{
+    const main = document.querySelector('main')!
+    return [-35,-10,-25].map(deltaY=>{
+      document.body.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true,bubbles:true}))
+      return [main.dataset.navigation,main.inert]
+    })
+  })
+  expect(states).toEqual([['settled',false],['settled',false],['preview',false]])
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  await expect(page).toHaveURL(/#ipod$/)
+})
+
 test('a wheel above the outgoing note drives the whole transition until landing', async ({page}) => {
   await page.goto('./#tab5')
-  const article = page.locator('#tab5 article')
-  await article.evaluate(el => el.scrollTop = 85)
+  const section = page.locator('#tab5')
+  await section.evaluate(el => el.scrollTop = 85)
   await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(85)
   await page.mouse.move(20,420)
-  await page.mouse.wheel(0,120)
+  await page.mouse.wheel(0,195)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','scrubbing')
   await page.mouse.move(950,420)
   await page.waitForTimeout(240)
   await page.mouse.wheel(0,140)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
-  expect(await article.evaluate(el => el.scrollTop)).toBe(85)
+  expect(await section.evaluate(el => el.scrollTop)).toBe(85)
   await page.mouse.wheel(0,400)
   await expect(page).toHaveURL(/#stopwatch$/)
   await page.goBack()
-  await expect.poll(() => article.evaluate(el => el.scrollTop)).toBe(85)
+  await expect(section.locator('article')).toBeInViewport()
+  await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(85)
   await page.mouse.wheel(0,-95)
-  await expect.poll(() => article.evaluate(el => el.scrollTop)).toBe(0)
+  await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(0)
 })
 
 test('touch uses the initial direction and requires another swipe to leave a note', async ({page}) => {
@@ -217,7 +302,7 @@ test('short notches accumulate across pauses and menu links jump directly',async
     await page.waitForTimeout(210)
   }
   await pulse([-120])
-  await pulse([6,5,1])
+  await pulse([35,25,16])
   await expect(page.locator('#tab5')).toHaveCSS('clip-path',/circle/)
   await pulse([100,100,100,100,100,100])
   await expect(page).toHaveURL(/#tab5$/)
@@ -236,6 +321,25 @@ test('short notches accumulate across pauses and menu links jump directly',async
   await page.locator('nav a[href="#ipod"]').click()
   await expect(page).toHaveURL(/#ipod$/)
   await expect(page.locator('#ipod')).toBeFocused()
+})
+
+test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.locator('.cards').hover()
+  await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.locator('#tab5 iframe').hover()
+  await page.waitForTimeout(180)
+  await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#stopwatch$/)
+  await page.locator('#stopwatch canvas').hover()
+  await page.waitForTimeout(180)
+  await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#ipod$/)
+  for (const id of ['tab5','stopwatch','ipod']) {
+    await expect(page.locator('#'+id)).toHaveJSProperty('scrollTop',0)
+  }
 })
 
 test('vertical touch can reverse and complete a chapter without moving the deck',async ({page})=>{
@@ -257,7 +361,7 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   }
   await swipe(620,280,true)
   await expect(page.locator('#tab5')).toBeHidden()
-  await swipe(620,390,false)
+  await swipe(620,390,false,'.cards')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
   await expect(page.locator('#tab5')).toHaveCSS('clip-path',/circle/)
   await swipe(620,280,false,'#tab5 article p')
@@ -404,6 +508,7 @@ test('the masthead and browser title stay fixed through page changes',async ({pa
   await expect(page.locator('.current')).toHaveCSS('transition-duration','0s')
   await expect(page).toHaveTitle('MooncakeUI showcase')
   expect(await layout()).toEqual(start)
+  await expect(page).toHaveURL(/#tab5$/)
   await page.goBack()
   await expect(page.locator('.current')).toHaveText('Cover')
   await expect(page).toHaveTitle('MooncakeUI showcase')

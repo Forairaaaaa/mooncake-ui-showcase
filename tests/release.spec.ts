@@ -62,6 +62,38 @@ test('abandoned startup cannot reactivate the previous chapter',async ({page}) =
   await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
 })
 
+test('a cold chapter displays the initial LCD until its renderer paints',async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.waitForSelector('.deck[data-state=auto]')
+  for (const id of ['tab5','stopwatch','ipod']) {
+    let release!: () => void
+    const gate = new Promise<void>(resolve => release = resolve)
+    await page.route('**/*.wasm*',async route => { await gate; await route.continue() })
+    await page.keyboard.press('PageDown')
+    const device = page.locator('#'+id+' .device')
+    const status = device.locator('[role=status]')
+    try {
+      await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+      if (id === 'tab5') {
+        await expect(device.locator('.lcd')).toHaveCSS('background-color','rgb(255, 255, 255)')
+      } else {
+        const frame = status.locator('img')
+        await expect(frame).toBeVisible()
+        expect(await frame.evaluate((img: HTMLImageElement) =>
+          img.naturalWidth === img.closest('.device')!.querySelector('canvas')!.width)).toBe(true)
+      }
+      await expect(status.locator('span')).toHaveCSS('opacity','1')
+      await expect(status).toHaveAttribute('data-slow','')
+    } finally {
+      release()
+    }
+    await expect(device).toHaveAttribute('data-ready','')
+    await expect(status).toBeHidden()
+    await page.unroute('**/*.wasm*')
+  }
+})
+
 for (const mode of ['touch','mouse','fallback']) {
   test('Tab5 opens a real panel with '+mode,async ({browser,baseURL}) => {
     const touch = mode === 'touch'
@@ -98,6 +130,22 @@ for (const mode of ['touch','mouse','fallback']) {
     await page.close()
   })
 }
+
+test('a shallow wheel preview yields the first click to the live LCD',async ({page})=>{
+  await page.goto('./#tab5')
+  const screen = await homeScreen(page)
+  const box = (await screen.boundingBox())!
+  const x = box.x + box.width*1062/1280, y = box.y + box.height*132/720
+  await page.mouse.move(x,y)
+  await expect(page.locator('#tab5 .tablet')).toHaveCSS('transform','none')
+  await page.mouse.wheel(0,115)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
+  await page.mouse.click(x,y)
+  await expect.poll(async ()=>Math.max(...await pixel(screen,644,240))).toBeLessThan(55)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  await expect(page.locator('#stopwatch')).toBeHidden()
+  await expect(page).toHaveURL(/#tab5$/)
+})
 
 test('device steadies, releases outside, gives up focus and restarts cleanly',async ({page})=>{
   await page.goto('./#tab5')

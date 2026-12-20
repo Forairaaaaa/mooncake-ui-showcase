@@ -94,10 +94,13 @@ test('Click Wheel and keyboard browse the real track list and return to the shel
   await page.mouse.up()
   await expect.poll(selectedRow).toBe(2)
   await page.mouse.wheel(0,-60)
-  await expect.poll(selectedRow).toBe(1)
+  await page.waitForTimeout(180)
+  expect(await selectedRow()).toBe(2)
   await wheel.locator('.menu-key').click()
   await expect.poll(selectedRow).toBe(-1)
   await expect(page).toHaveURL(/#ipod$/)
+  await page.mouse.wheel(0,-530)
+  await expect(page).toHaveURL(/#stopwatch$/)
 })
 
 test('the watch touchscreen, pushers and keyboard share a timer and split list', async ({page}) => {

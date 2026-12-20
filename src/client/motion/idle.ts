@@ -1,5 +1,6 @@
 import { gsap } from 'gsap'
 import { createMotion, Spring } from './float'
+import type { Scene } from '../scenes'
 import { reduced } from './preferences'
 
 function floatCards(deck: HTMLElement) {
@@ -44,38 +45,53 @@ function floatCards(deck: HTMLElement) {
   }
 }
 
-function floatDevice(device: HTMLElement) {
+function floatDevice(panel: HTMLElement, device: HTMLElement) {
   const face = device.querySelector<HTMLElement>('.tablet,.housing')!
   const shade = device.querySelector<HTMLElement>('.shadow')!
-  const frame = device.querySelector('iframe')
+  const retry = device.querySelector<HTMLButtonElement>('[role=status] button')!
+  const light = new Spring(panel.hasAttribute('data-started') ? 1 : 0)
+  if (!light.value) device.style.setProperty('--backlight', '0')
   const motion = createMotion()
   const orientation = {pitch:0, yaw:0}
-  // The LCD projection and the emulated accelerometer use the same angles.
-  if (frame) Object.assign(frame, {tab5Pose: orientation})
-  let width = device.getBoundingClientRect().width
+  let width = device.offsetWidth
   const observer = new ResizeObserver(([entry]) => { width = entry.contentRect.width })
   observer.observe(device)
-  const lcd = frame?.contentWindow
+  let lcd: Window | null = null
   const events = new AbortController()
   const {signal} = events
   let hover = device.matches(':hover'), pressed = false
   function enter(e: PointerEvent) { if (e.pointerType !== 'touch') hover = true }
   function leave(e: PointerEvent) { if (e.pointerType !== 'touch') hover = false }
   function release(e: PointerEvent) {
-    if (!pressed && !lcd) return
+    if (!pressed && e.currentTarget !== lcd) return
     pressed = false
     // Capture can leave :hover stuck on the iframe after an off-screen release.
-    hover = e.pointerType === 'touch' || (lcd ? (e.clientX >= 0 && e.clientX < lcd.innerWidth &&
+    hover = e.pointerType === 'touch' || (lcd && e.currentTarget === lcd ? (e.clientX >= 0 && e.clientX < lcd.innerWidth &&
       e.clientY >= 0 && e.clientY < lcd.innerHeight) : device.matches(':hover'))
   }
   device.addEventListener('pointerenter',enter,{signal})
   device.addEventListener('pointerleave',leave,{signal})
-  const panel = lcd ?? device
-  const host = lcd ?? window
-  panel.addEventListener('pointerdown',() => { pressed = true },{signal})
-  host.addEventListener('pointerup',release,{signal})
-  host.addEventListener('pointercancel',release,{signal})
-  host.addEventListener('blur',() => { pressed = hover = false },{signal})
+  // A slow turn may leave the case floating long before the LCD is created.
+  // Bind the new screen to the current pose without resetting the case.
+  function press() { pressed = true }
+  function blur() { pressed = hover = false }
+  function connect(frame: HTMLIFrameElement) {
+    lcd = frame.contentWindow
+    Object.assign(frame, {tab5Pose: orientation})
+    lcd?.addEventListener('pointerdown',press,{signal})
+    lcd?.addEventListener('pointerup',release,{signal})
+    lcd?.addEventListener('pointercancel',release,{signal})
+    lcd?.addEventListener('blur',blur,{signal})
+  }
+  const frame = device.querySelector('iframe')
+  if (frame) connect(frame)
+  device.addEventListener('load',e=>{
+    if (e.target instanceof HTMLIFrameElement) connect(e.target)
+  },{signal,capture:true})
+  device.addEventListener('pointerdown',press,{signal})
+  window.addEventListener('pointerup',release,{signal})
+  window.addEventListener('pointercancel',release,{signal})
+  window.addEventListener('blur',blur,{signal})
   window.addEventListener('pointerdown',e => {
     if (e.pointerType === 'touch') hover = device.contains(e.target as Node)
   },{signal})
@@ -85,8 +101,14 @@ function floatDevice(device: HTMLElement) {
   }
   return {
     tick(dt: number) {
+      if (light.value < 1 && panel.hasAttribute('data-started')) {
+        const level = light.advance(dt,1,32)
+        if (level === 1) device.style.removeProperty('--backlight')
+        else device.style.setProperty('--backlight',String(level))
+      }
       // The stationary outer box and projected face both count as hover.
-      const pose = motion(dt,hover || pressed || (!lcd && device.matches(':has(:focus-visible)')))
+      const steady = hover || pressed || !retry.hidden || device.matches(':has(:focus-visible)')
+      const pose = motion(dt,steady)
       if (!pose) {
         if (face.style.transform) reset()
         return
@@ -101,18 +123,20 @@ function floatDevice(device: HTMLElement) {
     stop() {
       observer.disconnect()
       events.abort()
+      device.style.removeProperty('--backlight')
       reset()
     },
   }
 }
 
-export function idle(panel: HTMLElement, device: HTMLElement | null) {
+export function idle({root, panel}: Scene) {
+  const device = panel.querySelector<HTMLElement>('.device')
   const deck = panel.matches('.deck') ? panel : null
-  if (!deck && !device) return () => {}
+  if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {
     if (reduced.matches) return stop()
-    effect?.tick(delta / 1000)
+    effect?.tick(Math.min(delta, 40) / 1000)
   }
   function stop() {
     gsap.ticker.remove(tick)
@@ -120,22 +144,16 @@ export function idle(panel: HTMLElement, device: HTMLElement | null) {
     effect = undefined
   }
   function sync() {
-    if (reduced.matches || (device && !device.hasAttribute('data-ready'))) return stop()
+    if (reduced.matches || root.hidden) return stop()
     gsap.ticker.remove(tick)
-    if (document.hidden || document.documentElement.hasAttribute('data-busy')) return
-    effect ??= deck ? floatCards(deck) : floatDevice(device!)
+    // Keep the visible shells floating independently of the simulators.
+    if (document.hidden) return
+    effect ??= deck ? floatCards(deck) : floatDevice(panel, device!)
     gsap.ticker.add(tick)
   }
   const observer = new MutationObserver(sync)
-  if (device) observer.observe(device,{attributes:true,attributeFilter:['data-ready']})
-  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-busy']})
+  observer.observe(root,{attributes:true,attributeFilter:['hidden']})
   reduced.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   sync()
-  return () => {
-    observer.disconnect()
-    reduced.removeEventListener('change',sync)
-    document.removeEventListener('visibilitychange',sync)
-    stop()
-  }
 }

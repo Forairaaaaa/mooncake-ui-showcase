@@ -5,10 +5,16 @@ export type Panel = {
   signal: AbortSignal
 }
 
+export function moved(start: PointerEvent, event: PointerEvent) {
+  return Math.hypot(event.clientX-start.clientX, event.clientY-start.clientY) >= 8
+}
+
+// Wait for a confirmed tap before sending touch input to a simulator.
 // Use capture on the physical control, including when a drag leaves the case.
 export function contact(el: HTMLElement, signal: AbortSignal,
                         send: (phase: 'down'|'move'|'up'|'cancel', x:number, y:number) => void) {
   let pointer: number | undefined
+  let touch: PointerEvent | undefined
   function sample(e: PointerEvent, phase: 'down'|'move'|'up') {
     const box = el.getBoundingClientRect()
     send(phase, (e.clientX-box.left)/box.width, (e.clientY-box.top)/box.height)
@@ -18,20 +24,30 @@ export function contact(el: HTMLElement, signal: AbortSignal,
     const id = pointer
     pointer = undefined
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
-    send('cancel',0,0)
+    if (!touch) send('cancel',0,0)
+    touch = undefined
   }
   el.addEventListener('pointerdown',e=>{
     if (!e.isPrimary || e.button !== 0 || pointer !== undefined) return
     pointer = e.pointerId
     el.setPointerCapture(pointer)
-    sample(e,'down')
+    if (e.pointerType === 'touch') touch = e
+    else sample(e,'down')
   },{signal})
   el.addEventListener('pointermove',e=>{
-    if (pointer === e.pointerId) sample(e,'move')
+    if (pointer !== e.pointerId) return
+    if (!touch) sample(e,'move')
+    else if (moved(touch,e)) cancel()
   },{signal})
   el.addEventListener('pointerup',e=>{
     if (pointer !== e.pointerId) return
     pointer = undefined
+    if (touch) {
+      const start = touch
+      touch = undefined
+      if (moved(start,e)) return
+      sample(start,'down')
+    }
     sample(e,'up')
   },{signal})
   for (const event of ['pointercancel','lostpointercapture'] as const) {

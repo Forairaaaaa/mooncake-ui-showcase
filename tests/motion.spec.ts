@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('one notch holds a partial reveal until further input, without duplicated text',async ({page})=>{
+test('one notch previews then returns without starting the next screen',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.deck[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
@@ -14,12 +14,10 @@ test('one notch holds a partial reveal until further input, without duplicated t
     return clips
   })
   expect(new Set(clips).size).toBeGreaterThan(3)
-  await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
-  const radius = () => page.locator('#tab5').evaluate(el => el.style.clipPath)
-  const held = await radius()
-  expect(held).toContain('circle(')
-  await page.waitForTimeout(300)
-  expect(await radius()).toBe(held)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  await expect(page.locator('#tab5')).toBeHidden()
+  await expect(page.locator('#tab5')).toHaveCSS('clip-path','none')
+  await expect(page.locator('iframe')).toHaveCount(0)
   await expect(page.locator('.current')).toHaveText('Cover')
   await page.mouse.wheel(0,510)
   await expect(page).toHaveURL(/#tab5$/)
@@ -37,14 +35,17 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
     const steps = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
     const chapter = document.querySelector<HTMLElement>('#tab5')!
     let arrived = false, consumed = true
-    for (const deltaY of steps) {
+    // Keep sending the inertia tail through the independent landing.
+    for (let i = 0; i < 150; i++) {
+      const deltaY = steps[i] ?? 1
       await new Promise(requestAnimationFrame)
       if (!chapter.inert && location.hash === '#tab5') arrived = true
       const handled = !document.body.dispatchEvent(
         new WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true}))
       if (arrived && !handled) consumed = false
+      if (arrived && i >= steps.length) break
     }
-    return {arrived,consumed,entries:history.length-previous,offset:chapter.querySelector('article')!.scrollTop}
+    return {arrived,consumed,entries:history.length-previous,offset:chapter.scrollTop}
   })
   expect(data).toEqual({arrived:true,consumed:true,entries:1,offset:0})
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
@@ -52,7 +53,7 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
   await page.waitForTimeout(200)
   await page.mouse.move(1260,560)
   await page.mouse.wheel(0,160)
-  await expect.poll(()=>page.locator('#tab5 article').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  await expect.poll(()=>page.locator('#tab5').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
 })
 
 test('motion preference can finish one card throw and clear idle effects',async ({page})=>{
@@ -99,13 +100,13 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
 })
 
-test('only the page circle changes during a partial reveal',async ({page})=>{
+test('the page and panel tracks leave the copy and cover game alone',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.deck[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
     const page = document.querySelector<HTMLElement>('#tab5')!
-    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.device,.display,h2,article,article > *')]
+    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.display,h2,article,article > *')]
     for (let i = 0; i < 6; i++) {
       await new Promise(requestAnimationFrame)
       if (!page.style.clipPath.startsWith('circle(')) return false
@@ -114,6 +115,145 @@ test('only the page circle changes during a partial reveal',async ({page})=>{
     return true
   })
   expect(isolated).toBe(true)
+})
+
+for (const forward of [true,false]) {
+  test('the same spread and panel retrace a turn starting '+(forward?'below':'above'),async ({page})=>{
+    await page.setViewportSize({width:1280,height:750})
+    await page.goto(forward ? './#stopwatch' : './#ipod')
+    const base = page.locator('#stopwatch')
+    const overlay = page.locator('#ipod')
+    const main = page.locator('main')
+    await expect(page.locator('section:not([hidden]) .housing')).not.toHaveCSS('transform','none')
+    const scrub = async (deltaY:number) => {
+      await page.evaluate(deltaY => document.body.dispatchEvent(
+        new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY})),deltaY)
+      await expect(main).toHaveAttribute('data-navigation','held')
+    }
+    const pose = () => overlay.locator('.device').evaluate(device => {
+      const m = new DOMMatrix(getComputedStyle(device).transform)
+      return {x:m.m41, y:m.m42, scale:m.m11}
+    })
+    const shift = () => base.locator('.device-anchor').evaluate(spread => {
+      const m = new DOMMatrix(getComputedStyle(spread).transform)
+      return {x:m.m41,y:m.m42}
+    })
+    // A full turn spans 600 wheel pixels. Approach the same midpoint from
+    // either end. Only the upper page ever owns a scaling device.
+    await scrub(forward ? 300 : -300)
+    await expect(page.locator('.handheld[data-ready]')).toHaveCount(1)
+    const incoming = forward ? overlay : base
+    const outgoing = forward ? base : overlay
+    await expect(incoming.locator('.first-frame')).toBeHidden()
+    await expect(outgoing.locator('.device')).toHaveAttribute('data-ready','')
+    const watch = await base.locator('canvas').elementHandle()
+    const player = await overlay.locator('canvas').elementHandle()
+    const behind = await pose()
+    const paper = await shift()
+    expect(paper.x).toBeLessThan(0)
+    expect(paper.y).toBeLessThan(0)
+    expect(Math.abs(paper.x)).toBeLessThan(32)
+    expect(Math.abs(paper.y)).toBeLessThan(20)
+    expect(behind.x).toBe(0)
+    expect(behind.y).toBeGreaterThan(0)
+    expect(behind.scale).toBeLessThan(.95)
+    await expect(overlay.locator('.device')).toHaveCSS('opacity','0')
+    await expect(base.locator('.device')).toHaveCSS('transform','none')
+    await expect(overlay.locator('.spread')).toHaveCSS('transform','none')
+    await scrub(110)
+    expect(await pose()).toEqual(behind)
+    // Hold a finger just past the threshold. The case can land while the
+    // paper stays under the finger. Cancelling restores the earlier hold.
+    await page.evaluate(() => {
+      for (const [type,clientY] of [['touchstart',300],['touchmove',270]] as const) {
+        const event = new Event(type,{bubbles:true,cancelable:true})
+        Object.defineProperty(event,'touches',{value:[{clientX:10,clientY}]})
+        document.body.dispatchEvent(event)
+      }
+    })
+    await expect.poll(pose).toEqual({x:0,y:0,scale:1})
+    await expect(overlay.locator('.device')).toHaveCSS('opacity','1')
+    await expect(incoming.locator('.housing')).not.toHaveCSS('transform','none')
+    await expect(incoming.locator('.device-anchor')).not.toHaveAttribute('data-started','')
+    await expect(outgoing.locator('.housing')).not.toHaveCSS('transform','none')
+    expect((await shift()).x).toBeLessThan(paper.x)
+    await expect(main).toHaveJSProperty('inert',true)
+    await page.evaluate(()=>document.body.dispatchEvent(new Event('touchcancel',{bubbles:true})))
+    await expect(main).toHaveAttribute('data-navigation','held')
+    await scrub(-110)
+    expect(await pose()).toEqual(behind)
+    expect(await shift()).toEqual(paper)
+    await page.setViewportSize({width:390,height:844})
+    expect(await pose()).toMatchObject({x:0,scale:behind.scale})
+    expect((await pose()).y).toBeGreaterThan(0)
+    await page.setViewportSize({width:1280,height:750})
+    await expect.poll(pose).toEqual(behind)
+    for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(true)
+    await page.keyboard.press(forward ? 'PageDown' : 'PageUp')
+    await expect(main).toHaveAttribute('data-navigation','settled')
+    await expect(incoming.locator('.device')).toHaveAttribute('data-ready','')
+    for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(false)
+    await expect(overlay.locator('.device')).toHaveCSS('transform','none')
+    await expect(overlay.locator('.device-anchor')).toHaveCSS('clip-path','none')
+    await expect(base.locator('.device-anchor')).toHaveCSS('transform','none')
+  })
+}
+
+test('the panel rises past rest and settles once after a fast wipe',async ({page})=>{
+  await page.setViewportSize({width:1280,height:750})
+  await page.goto('./#stopwatch')
+  await page.waitForSelector('#stopwatch .device[data-ready]')
+  const frames = await page.evaluate(async () => {
+    const paper = document.querySelector<HTMLElement>('#ipod')!
+    const panel = paper.querySelector('.device')!
+    const main = document.querySelector('main')!
+    const watch = document.querySelector<HTMLElement>('#stopwatch .housing')!
+    const frames = []
+    document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:1150}))
+    for (let i=0; i<240; i++) {
+      await new Promise(requestAnimationFrame)
+      const m = new DOMMatrix(getComputedStyle(panel).transform)
+      frames.push({clip:paper.style.clipPath,x:m.m41,y:m.m42,roll:m.m12,busy:main.inert,watch:watch.style.transform,
+        alpha:Number(getComputedStyle(panel).opacity),scale:Math.hypot(m.m11,m.m12),
+        started:!!paper.querySelector('[data-started]')})
+      if (frames.at(-1)!.started) break
+    }
+    return frames
+  })
+  const last = frames.filter(f => f.busy).at(-1)!
+  const landing = frames.filter(f => f.busy && f.clip === last.clip && f.scale < 1)
+  expect(new Set(landing.map(f=>f.scale)).size).toBeGreaterThan(5)
+  expect(frames.some(f=>f.started && f.busy)).toBe(false)
+  expect(frames.some(f=>f.alpha > .1 && f.alpha < .9 && f.scale < .99)).toBe(true)
+  expect(frames.every(f=>f.x === 0 && f.roll === 0)).toBe(true)
+  expect(frames.some(f=>f.alpha > .4 && f.y > 10)).toBe(true)
+  const crest = Math.min(...frames.map(f=>f.y))
+  expect(crest).toBeLessThan(-2)
+  expect(crest).toBeGreaterThan(-4)
+  const apex = frames.findIndex(f=>f.y === crest)
+  expect(frames[apex].scale).toBeGreaterThan(1.005)
+  expect(frames.slice(apex).every(f=>f.y <= .25 && f.scale <= 1.01)).toBe(true)
+  expect(frames.at(-1)).toMatchObject({started:true,scale:1,y:0})
+  expect(new Set(frames.filter(f=>f.busy).map(f=>f.watch)).size).toBeGreaterThan(5)
+  await expect(page).toHaveURL(/#ipod$/)
+  await expect(page.locator('#ipod canvas')).toHaveCSS('opacity','1')
+})
+
+test('reversing a keyboard turn keeps the current pair and the live Tab5',async ({page})=>{
+  await page.goto('./#tab5')
+  await page.waitForSelector('#tab5 .device[data-ready]')
+  const screen = await page.locator('#tab5 iframe').elementHandle()
+  const entries = await page.evaluate(() => history.length)
+  await page.keyboard.press('PageDown')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '3/4')
+  await expect(page.locator('.current')).toHaveText('Stopwatch')
+  await page.keyboard.press('PageUp')
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page.locator('.current')).toHaveText('Tab5')
+  await expect(page.locator('#stopwatch')).toBeHidden()
+  expect(await screen.evaluate(el => el.isConnected)).toBe(true)
+  expect(await page.evaluate(() => history.length)).toBe(entries)
 })
 
 test('the deck tilts toward the pointer and settles on leave or reduced motion',async ({page})=>{

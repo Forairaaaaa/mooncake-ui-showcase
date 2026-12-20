@@ -14,9 +14,9 @@ export function renderShowcase(base: string) {
   const demos = {
     games: base + 'demos/games-' + revisions.moon + '/games.js',
     // Vite dev resolves a directory URL to the showcase rather than the public iframe.
-    tab5: base + 'demos/tab5-' + revisions.tab5 + '/index.html',
-    ipod: base + 'demos/ipod-' + revisions.moon + '/mcui_example.js',
-    stopwatch: base + 'demos/stopwatch-' + revisions.stopwatch + '/stopwatch.js',
+    tab5: 'demos/tab5-' + revisions.tab5 + '/index.html',
+    ipod: 'demos/ipod-' + revisions.moon + '/mcui_example.js',
+    stopwatch: 'demos/stopwatch-' + revisions.stopwatch + '/stopwatch.js',
   }
 
   const markup = renderToString(
@@ -29,7 +29,7 @@ export function renderShowcase(base: string) {
             <Deck />
           </div>
         </section>
-        {stories.map(({data, body}) => <Chapter story={data} body={body} src={demos[data.demo]} />)}
+        {stories.map(({data, body}) => <Chapter story={data} body={body} base={base} src={demos[data.demo]} />)}
       </main>
     </>
   )
