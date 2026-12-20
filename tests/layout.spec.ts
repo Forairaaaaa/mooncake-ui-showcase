@@ -10,6 +10,14 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     await page.evaluate(() => document.fonts.ready)
     const save = (name: string) => page.screenshot({path:testInfo.outputPath(name+'.png')})
     await save('cover')
+    if (width === 1920) {
+      const deck = (await page.locator('.cards').boundingBox())!
+      expect(deck.width).toBeCloseTo(320,0)
+      expect(deck.x + deck.width/2).toBeCloseTo(503,0)
+      expect(deck.y + deck.height/2).toBeCloseTo(715,0)
+      await expect(page.locator('.cards canvas')).toHaveAttribute('width','360')
+      await expect(page.locator('.count')).toHaveCSS('font-size','14px')
+    }
     await expect(page.locator('h1')).toBeInViewport({ratio:.99})
     await expect(page.locator('.cards')).toBeInViewport({ratio:.99})
     const cover = page.locator('#cover')
@@ -30,7 +38,23 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
       expect(edge[1]).toContain('linear-gradient')
       expect(edge[2]).toBe('none')
     }
+    const demo = section.locator('.demo-link')
+    const canClick = (link = demo) => link.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2) === el
+    })
+    if (width >= 1280) {
+      expect(await canClick(section.locator('article a').first())).toBe(true)
+      expect(await canClick()).toBe(false)
+      const edge = await section.evaluate(el => innerHeight-parseFloat(getComputedStyle(el,'::after').height))
+      const paragraph = section.locator('article > p').nth(2)
+      await expect(paragraph).toHaveText(/on the glass[.]$/)
+      const box = (await paragraph.boundingBox())!
+      expect(edge).toBeGreaterThan(box.y + box.height)
+      expect(edge - box.y - box.height).toBeLessThan(32)
+    }
     await section.evaluate(el => el.scrollTop = el.scrollHeight)
+    expect(await canClick()).toBe(true)
     const end = (await section.locator('.demo-link').boundingBox())!
     const inset = await section.evaluate(el => parseFloat(getComputedStyle(el,'::after').height))
     expect(end.y+end.height).toBeLessThan(height-inset)
@@ -143,7 +167,12 @@ test('device proportions and reading space follow the viewport', async ({page}) 
       } else {
         expect(device.x+device.width).toBeLessThan(article.x)
         expect(device.y + device.height/2).toBeCloseTo(height/2,0)
-        // Compare both columns and the breathing space to the design, not a fixed type size.
+        if (width >= 1280 && height >= 720) {
+          const edge = await section.evaluate(el => parseFloat(getComputedStyle(el,'::after').height))
+          expect(edge / height).toBeGreaterThanOrEqual(.24)
+          expect(edge / height).toBeLessThanOrEqual(.29)
+          expect((await box('.demo-link')).y).toBeGreaterThan(height-edge)
+        }
         const spread = Math.min(width*.875,height*1.6,2032)
         const slot = spread * .503
         expect(Math.abs(device.width - slot * 1.07)).toBeLessThan(1)

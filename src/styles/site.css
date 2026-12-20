@@ -37,7 +37,6 @@ header, .count {
   color: #2e2c31;
 }
 header {
-  --stack-red: #f56e6e;
   display: flex;
   gap: 14px;
   align-items: center;
@@ -71,11 +70,13 @@ summary {
   opacity: 0;
 }
 .chapter-label .current { opacity: 1 }
-.brand, summary { transition: color .14s ease-out }
+.brand, summary { transition: opacity .14s ease-out }
 summary::-webkit-details-marker { display: none }
-.brand:hover, summary:hover, details[open] summary { color: var(--stack-red) }
+.brand:hover, summary:hover, details[open] summary { opacity: .65 }
 details[open] svg { transform: rotate(180deg) }
 nav {
+  --menu-paper: var(--paper, white);
+  --stack-red: #f56e6e;
   position: absolute;
   inset: 100% auto auto 50%;
   transform: translateX(-50%);
@@ -83,7 +84,9 @@ nav {
   width: min(11rem, 60vw);
   font-size: .9rem;
   overflow-wrap: anywhere;
-  background: var(--paper, white);
+  background: var(--menu-paper);
+  border: 1px solid color-mix(in srgb, var(--menu-paper) 91%, currentColor);
+  border-color: color-mix(in srgb, var(--menu-paper) 91%, contrast-color(var(--menu-paper)));
   box-shadow: 0 9px 32px -6px rgb(37 50 86 / 6%), 0 2px 9px rgb(37 50 86 / 2%);
   border-radius: 12px;
   max-height: 74dvh;
@@ -99,7 +102,7 @@ nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
   bottom: max(var(--foot), 3.89dvh - 24px);
   width: 48px;
   height: 48px;
-  font: bold 1rem 'Libre Baskerville', Georgia, serif;
+  font: bold .875rem 'Libre Baskerville', Georgia, serif;
   color: #505054;
   display: grid;
   place-items: center;
@@ -165,7 +168,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   }
   h1 { position: static; width: 100%; font-size: min(17cqw, 7.5rem); align-self: center }
   .system-type h1 { font-size: min(13cqw, 6rem) }
-  .count { bottom: var(--foot); right: 3vw; font-size: .875rem }
+  .count { bottom: var(--foot); right: 3vw; font-size: .8125rem }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }

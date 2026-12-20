@@ -53,8 +53,9 @@ const src = import.meta.env.BASE_URL + 'demos/' + bundle
         <svg class="watch-face" viewBox="-26 -26 52 52" aria-hidden="true">
           {[-45,45].map(angle => (
             <g transform={`rotate(${angle})`}>
-              <path class={angle < 0 ? 'cap-a' : 'cap-b'} fill={angle < 0 ? '#ffd453' : '#689bf0'}
-                stroke={angle < 0 ? '#e8bf43' : '#5689dc'} stroke-width=".14" stroke-linejoin="round"
+              <path class={angle < 0 ? 'cap-a' : 'cap-b'} color={angle < 0 ? '#ffd453' : '#689bf0'}
+                fill="currentColor" stroke="color-mix(in srgb, currentColor 95%, black)"
+                stroke-width=".14" stroke-linejoin="round"
                 d="M-4.33 -25.72 L-3.6 -27.06 Q-3.33 -27.52 -2.835 -27.55
                    Q0 -27.85 2.835 -27.55 Q3.33 -27.52 3.6 -27.06 L4.33 -25.72 V-24 H-4.33Z"/>
             </g>

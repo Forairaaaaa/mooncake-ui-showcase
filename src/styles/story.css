@@ -2,7 +2,9 @@ section[data-side] {
   --margin: max(var(--mast), 3.5rem, 5.5dvh);
   --fade: clamp(1.25rem, 4dvh, 3rem);
   --edge: calc(var(--margin) + var(--fade));
-  scroll-padding-block: var(--edge);
+  --bottom-edge: clamp(24.5dvh, 48.5dvh - min(14vw, 17rem), 28.5dvh);
+  --bottom-fade: clamp(1.5rem, 6dvh, 4rem);
+  scroll-padding-block: var(--edge) var(--bottom-edge);
 }
 
 /* Leave the masthead and page number clear while the note scrolls. */
@@ -10,13 +12,25 @@ section[data-side] {
   content: '';
   position: fixed;
   inset-inline: 0;
-  height: var(--edge);
-  pointer-events: none;
   z-index: 1;
-  background: linear-gradient(var(--direction), var(--paper) var(--margin), transparent);
+  pointer-events: none;
 }
-.paged section[data-side]::before { top: 0; --direction: to bottom }
-.paged section[data-side]::after { bottom: 0; --direction: to top }
+.paged section[data-side]::before {
+  top: 0;
+  height: var(--edge);
+  background: linear-gradient(to top, transparent, var(--paper) var(--fade));
+}
+.paged section[data-side]::after {
+  bottom: 0;
+  height: var(--bottom-edge);
+  background: linear-gradient(transparent, var(--paper) var(--bottom-fade));
+}
+.paged article::after {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  height: calc(var(--bottom-edge) - var(--bottom-fade));
+}
 
 .spread {
   /* The 1920 wide draft sets aside 120 on each side and 105 between columns. */
@@ -67,21 +81,27 @@ section[data-side] {
 article {
   grid-area: note;
   min-width: 0;
-  padding-bottom: calc(var(--edge) + 2rem);
-  font-size: clamp(1rem, 1.190476cqw, 1.5rem);
-  line-height: 1.32;
+  padding-bottom: calc(var(--bottom-edge) + 1em);
+  font-size: clamp(.875rem, 1.07143cqw, 1.25rem);
+  line-height: 1.5;
   text-rendering: geometricPrecision;
-  color: #0f0f0f;
   -webkit-font-smoothing: antialiased;
 }
 article h2 {
-  font: italic 700 clamp(1.1875rem, 1.90476cqw, 2.25rem)/1.29 var(--reading);
+  font: italic 700 clamp(1.1875rem, 1.66667cqw, 2rem)/1.22 var(--reading);
   color: black;
   text-wrap: balance;
 }
-article h3 { font-size: 1em; margin: 1.4em 0 .35em }
-article p { margin: 1.22em 0; text-wrap: pretty; max-width: 72ch }
-article h3 + p { margin-top: .6em }
+article h3 {
+  margin: 1.8em 0 .6em;
+  font-size: max(.75rem, .78em);
+  line-height: 1.35;
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+article p { margin: 1.15em 0; text-wrap: pretty; max-width: 58ch }
+article h3 + p { margin-top: 0 }
 article figure { margin-block: 1.35em }
 figure button {
   display: block;
@@ -105,7 +125,10 @@ figure:has(button[aria-expanded=false]) figcaption { margin: 0 }
   background: #dce8f2;
 }
 .illustration img { position: absolute; inset: 0; width: 100%; height: 100% }
-figcaption, .demo-link { font-size: .8em; color: #48586a }
+figcaption, .demo-link {
+  font-size: max(.8125rem, .82em);
+  color: color-mix(in srgb, currentColor 78%, var(--paper));
+}
 figcaption { margin-top: .6rem }
 article a { text-decoration-thickness: 1px; text-underline-offset: .2em }
 article a:hover { color: #275b98 }
@@ -115,6 +138,7 @@ article a:hover { color: #275b98 }
   grid-area: device;
   align-self: start;
   position: sticky;
+  z-index: 2;
   top: 0;
   height: 100dvh;
   display: grid;
@@ -186,13 +210,19 @@ article a:hover { color: #275b98 }
 html:not(.paged) article { padding-top: 1rem }
 .enhanced[data-busy] .screen-status { visibility: hidden }
 
+@media (540px <= height <= 800px) and (orientation: landscape) {
+  article { line-height: 1.35 }
+  article p { margin-block: 1em }
+  article h3 { margin-top: 1.2em }
+}
 @media (height < 540px) {
-  section[data-side] { --margin: 3rem; --fade: 1rem }
+  section[data-side] { --margin: 3rem; --fade: 1rem; --bottom-edge: var(--edge); --bottom-fade: 1.5rem }
   .display { --title-size: min(16.8cqw, 27dvh) }
   article { font-size: .9375rem; line-height: 1.38 }
   article h2 { font-size: 1.125rem }
 }
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
+  section[data-side] { --bottom-edge: var(--edge); --bottom-fade: clamp(1.5rem, 5.25dvh, 3rem) }
   .spread, [data-side=right] .spread {
     display: flex;
     flex-direction: column;
@@ -207,6 +237,7 @@ html:not(.paged) article { padding-top: 1rem }
   }
   .device-anchor, [data-side=left] .device-anchor:has(.tablet) {
     position: static;
+    z-index: auto;
     height: auto;
     width: min(100%, 90dvh);
     margin-inline: auto;

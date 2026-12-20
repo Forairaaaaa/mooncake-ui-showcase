@@ -15,8 +15,9 @@ export function deck() {
   const root = document.querySelector<HTMLElement>('.deck')!
   const cards = root.querySelector<HTMLElement>('.cards')!
   const boards = cards.querySelectorAll<HTMLElement>('.board')
-  const canvas = cards.querySelector('canvas')!
-  const score = root.querySelector<HTMLElement>('.score')!
+  const playfield = cards.querySelector<HTMLElement>('.playfield')!
+  const canvas = playfield.querySelector('canvas')!
+  const score = playfield.querySelector<HTMLElement>('.score')!
   const hint = root.querySelector<HTMLElement>('.key-hint')!
   const cue = hint.querySelector<HTMLElement>('.takeover')!
   const rays = hint.querySelector<SVGSVGElement>('.hint-rays')!
@@ -207,7 +208,7 @@ export function deck() {
     automatic()
     face = 1-face
     root.dataset.face = String(face)
-    boards[face].append(canvas,score,hint)
+    boards[face].append(playfield,hint)
     announce.textContent = names[face] + (blocks() ? '. Up rotates. Down drops.' : '. Steer to the dot.')
     newRound()
   }

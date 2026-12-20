@@ -201,9 +201,19 @@ test('the chapter menu is anchored to its own label and uses the current paper',
   const summary = page.locator('summary')
   const menu = page.locator('nav')
   const red = 'rgb(245, 110, 110)'
+  const borders = new Set<string>()
+  const brand = page.locator('.brand')
+  await brand.hover()
+  await expect(brand).toHaveCSS('opacity','0.65')
+  await expect(brand).not.toHaveCSS('color',red)
+  await expect(brand).toHaveCSS('text-decoration-line','none')
   for (const id of ['cover','tab5']) {
     await expect(page.locator('header')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
     await expect(page.locator('header')).toHaveCSS('box-shadow','none')
+    await summary.hover()
+    await expect(summary).toHaveCSS('opacity','0.65')
+    await expect(summary.locator('.current')).not.toHaveCSS('color',red)
+    await expect(summary.locator('.current')).toHaveCSS('text-decoration-line','none')
     await summary.click()
     const button = (await summary.boundingBox())!
     const rect = (await menu.boundingBox())!
@@ -211,12 +221,18 @@ test('the chapter menu is anchored to its own label and uses the current paper',
     expect(rect.x + rect.width).toBeLessThan(390)
     const paper = await page.locator('#'+id).evaluate(el=>getComputedStyle(el).backgroundColor)
     await expect(menu).toHaveCSS('background-color',paper)
+    await expect(menu).toHaveCSS('border-top-width','1px')
+    await expect(menu).toHaveCSS('border-top-style','solid')
+    borders.add(await menu.evaluate(el=>getComputedStyle(el).borderTopColor))
     await expect(menu.locator('[aria-current]')).toHaveCSS('color',red)
     const other = menu.locator(id==='cover' ? 'a[href="#tab5"]' : 'a[href="#cover"]')
     await other.hover()
     await expect(other).toHaveCSS('color',red)
+    await expect(other.locator('small')).toHaveCSS('color',red)
+    await expect(other).toHaveCSS('text-decoration-line','none')
     await other.click()
   }
+  expect(borders.size).toBe(2)
 })
 
 test('the masthead and browser title stay fixed through page changes',async ({page})=>{

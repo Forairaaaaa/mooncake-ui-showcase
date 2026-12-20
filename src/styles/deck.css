@@ -1,8 +1,8 @@
 .deck {
   position: absolute;
-  top: 49.54%;
-  left: 16.83%;
-  width: 18.75%;
+  top: 51.39%;
+  left: 17.87%;
+  width: 16.667%;
   font-size: clamp(.75rem, .82cqw, 1rem);
   text-align: center;
 }
@@ -29,7 +29,12 @@
   transform: translateX(var(--x)) rotate(var(--roll));
   background: #e8f0ff;
 }
-.board canvas { display: block; width: 100%; border-radius: inherit }
+.playfield {
+  position: absolute;
+  inset: 3.125%;
+  container-type: inline-size;
+}
+.playfield canvas { display: block; width: 100%; height: 100% }
 .board + .board {
   background: #e8e2fc;
   --roll: .06deg;
@@ -66,7 +71,7 @@
   position: absolute;
   right: 105%;
   bottom: 3%;
-  width: clamp(min(2.8rem, 13vw, 13dvh), 19.5cqw, 4rem);
+  width: max(2rem, 17.778cqw);
   color: var(--ink);
   opacity: 0;
 }
@@ -76,7 +81,7 @@
   right: .65em;
   bottom: calc(100% + 1.3em);
   width: max-content;
-  font: italic 700 clamp(.875rem, 6cqw, 1.25rem)/1.1 var(--reading);
+  font: italic 700 max(.6875rem, 5.556cqw)/1.1 var(--reading);
 }
 .hint-rays {
   position: absolute;
@@ -92,7 +97,6 @@
     translate: 50% 0;
     width: 3.75em;
     text-wrap: balance;
-    font-size: min(.875rem, 3.5vw, 3.9dvh);
   }
   .hint-rays { right: 110%; width: 22% }
 }
@@ -123,8 +127,8 @@
   text-decoration: underline;
 }
 @media (height < 540px) and (aspect-ratio >= 6/5) {
-  .deck { width: 22%; left: 12.5% }
+  .deck { width: 20%; left: 13.5% }
 }
 @media (width < 900px) and (aspect-ratio < 6/5) {
-  .deck { position: relative; top: auto; left: auto; width: min(58vw, 36dvh, 20rem); min-width: 182px }
+  .deck { position: relative; top: auto; left: auto; width: min(52vw, 32dvh, 18rem); min-width: 182px }
 }

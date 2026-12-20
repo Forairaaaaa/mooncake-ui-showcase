@@ -10,8 +10,10 @@ const keycaps = [
   <div class="cards" role="group" aria-label="Stack" aria-describedby="hint" tabindex="0">
     <div class="faces" aria-hidden="true">
       <div class="board">
-        <canvas width="360" height="360"></canvas>
-        <strong class="score">000</strong>
+        <div class="playfield">
+          <canvas width="360" height="360"></canvas>
+          <strong class="score">000</strong>
+        </div>
         <div class="key-hint">
           <span class="takeover">Over to You!</span>
           <svg class="hint-rays" viewBox="0 0 18 56" stroke="currentColor" stroke-width="3" stroke-linecap="round">

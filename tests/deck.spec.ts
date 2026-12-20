@@ -32,6 +32,29 @@ test('each card keeps its paper colour when it moves to the front',async ({page}
   }
 })
 
+test('the game, score and key guide scale with the card',async ({page}) => {
+  await page.goto('./')
+  const cards = page.locator('.cards')
+  await expect(cards).toHaveAttribute('data-game','Stack')
+  for (const [width,height] of [[1920,1080],[1440,900],[390,844]]) {
+    await page.setViewportSize({width,height})
+    const sizes = await cards.evaluate(el => {
+      const size = (selector:string) => getComputedStyle(el.querySelector(selector)!)
+      return {
+        card: parseFloat(getComputedStyle(el).width),
+        game: parseFloat(size('canvas').width),
+        score: parseFloat(size('.score').fontSize),
+        keys: parseFloat(size('.key-map').width),
+        caption: parseFloat(size('.takeover').fontSize),
+      }
+    })
+    expect(sizes.game / sizes.card).toBeCloseTo(300/320,3)
+    expect(sizes.score / sizes.game).toBeCloseTo(.07,3)
+    expect(sizes.keys / sizes.card).toBeCloseTo(64/360,3)
+    expect(sizes.caption / sizes.card).toBeCloseTo(20/360,3)
+  }
+})
+
 test('one canvas, a fresh opening on every swap and a single takeover cue',async ({page}) => {
   await page.goto('./')
   const deck = page.locator('.deck')
@@ -75,7 +98,7 @@ test('one canvas, a fresh opening on every swap and a single takeover cue',async
     await expect(deck).toHaveAttribute('data-state','auto')
     await expect(hint).toHaveCSS('opacity','0')
     await expect(deck.locator('.board').nth(face).locator('.key-map')).toHaveCount(1)
-    expect(await canvas!.evaluate((c,i)=>c.parentElement === document.querySelectorAll('.board')[i],face)).toBe(true)
+    expect(await canvas!.evaluate((c,i)=>c.closest('.board') === document.querySelectorAll('.board')[i],face)).toBe(true)
     await expect(deck).not.toHaveAttribute('data-moving',/.+/)
     await page.waitForSelector('.deck:not([data-starting])')
     if (face === 1) {
