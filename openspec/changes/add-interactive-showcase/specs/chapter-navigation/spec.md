@@ -62,7 +62,15 @@ A pointer sequence SHALL retain its initial owner until release or cancellation.
 
 ### Requirement: Addressable and accessible navigation
 
-Each settled chapter SHALL have a stable fragment address. Direct links, Back and Forward, the chapter menu, the home wordmark and Page Up/Down SHALL work without dragging or using the wheel. The page count SHALL be a passive label. Only the current chapter SHALL expose interactive controls in the enhanced view.
+Each settled chapter SHALL have a stable fragment address. Direct links, Back and Forward, the chapter menu and Page Up/Down SHALL work without dragging or using the wheel. The page count SHALL be a passive label. Only the current chapter SHALL expose interactive controls in the enhanced view.
+
+#### Scenario: Open a repository
+
+- **WHEN** a visitor follows the MooncakeUI wordmark or the GitHub icon on the settled cover
+- **THEN** the wordmark opens [MooncakeUI](https://github.com/Forairaaaaa/mooncake-ui) and the GitHub link opens [the showcase](https://github.com/Forairaaaaa/mooncake-ui-showcase) in a new tab
+- **AND** the original tab stays on the cover
+- **WHEN** a visitor selects the wordmark on another chapter or during a page turn
+- **THEN** the site returns to the cover in the same tab
 
 #### Scenario: Stable first paint and navigation
 

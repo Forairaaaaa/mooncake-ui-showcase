@@ -26,10 +26,6 @@
   border-radius: 5% / 6%;
   --shadow-ink: 24%;
 }
-.device-anchor .board {
-  outline: 1px solid rgb(28 50 45 / 5%);
-  outline-offset: -1px;
-}
 .cards, .switch { -webkit-tap-highlight-color: transparent }
 .cards:focus, .switch:focus { outline: none }
 .faces, .board {
@@ -43,6 +39,8 @@
   --x: 0%;
   transform: translateX(var(--x)) rotate(var(--roll));
   background: #e8f0ff;
+  outline: 1px solid rgb(28 50 45 / 5%);
+  outline-offset: -1px;
 }
 [data-layer=panel]:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
 .playfield {
@@ -53,11 +51,15 @@
 .playfield canvas { display: block; width: 100%; height: 100% }
 .board:nth-child(2) { background: #e8e2fc }
 .board:nth-child(3) { background: #dff5e8 }
+[data-mono] .board {
+  background: white;
+  outline-color: #d5d5d5;
+}
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
 [data-moving=drag] .board[data-depth="0"] {
-  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / calc(7% * var(--shadow-strength, 1)));
+  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(var(--drag-ink, 61 53 104) / calc(7% * var(--shadow-strength, 1)));
 }
 /* The score shares the preview's centerline at 315 on the 360px board. */
 [data-face="1"] .score, .deck:not([data-state=auto],[data-state=manual]) .score { display: none }
@@ -69,7 +71,7 @@
   transform: translateY(-50%);
   font: 700 7cqw/1 var(--reading);
   font-variant-numeric: tabular-nums;
-  color: #6282b6;
+  color: var(--ink);
 }
 [data-started] [data-starting] .score, .deck[data-started][data-starting] .score {
   animation: score-in .4s .4s both;
@@ -84,7 +86,8 @@
 .deck[data-face="0"] { --ink: #6282b6 }
 .deck[data-face="1"] { --ink: #816cbe }
 .deck[data-face="2"] { --ink: #498f73 }
-[data-face="2"] .score { top: 5%; color: var(--ink) }
+.deck[data-mono] { --ink: #414141; --drag-ink: 0 0 0 }
+[data-face="2"] .score { top: 5% }
 .key-hint {
   position: absolute;
   right: 105%;
@@ -150,6 +153,7 @@
   color: #554297;
   text-decoration: underline;
 }
+[data-mono] .retry { color: var(--ink); outline-color: currentColor }
 @media (height < 540px) and (aspect-ratio >= 6/5) {
   .deck { width: 18%; left: 14.5% }
 }

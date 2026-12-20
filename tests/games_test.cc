@@ -274,13 +274,20 @@ void TestStack() {
   const auto before = game.piece;
   assert(!game.Press(Direction::kUp) && !game.Press(Direction::kLeft));
   assert(game.piece == before);
-  game.Press(Direction::kDown);
-  assert(game.piece.y == 8);
-  for (int i = 0; i < 30; ++i) game.Step();
-  assert(game.piece.y == 9);
+  for (int i = 0; i < 29; ++i) assert(!game.Step());
+  assert(game.Step() && game.piece.y == 8);
+  // Drop onto the existing base and give the preview a full gravity interval.
+  for (int i = 0; i < 29; ++i) assert(!game.Step());
+  const auto incoming = game.next;
+  assert(game.Press(Direction::kDown));
+  assert(game.piece == incoming && game.rows[19] == 0x0f && game.rows[14] == 0);
+  for (int i = 15; i <= 18; ++i) assert(game.rows[i] == 1);
+  for (int i = 0; i < 29; ++i) assert(!game.Step());
+  assert(game.Step() && game.piece.y == incoming.y + 1);
+  game = {};
   game.rows[17] = 8;
   game.rows[18] = game.rows[19] = Stack::kFull - 3;
-  game.piece = {3, 0, 0, 18};
+  game.piece = {3, 0, 0, 4};
   const Piece preview = game.next;
   game.Press(Direction::kDown);
   assert(game.piece == preview && game.score == 20 && game.rows[19] == 8);
@@ -315,7 +322,8 @@ void TestOpenings() {
     assert(count == 4);
     shapes |= 1u << stack.piece.shape;
     previews |= 1u << stack.next.shape;
-    assert(stack.Step(true));
+    const int y = stack.piece.y;
+    assert(stack.Step(true) && stack.piece.y == y + 1);
 
     trail.Start(seed);
     directions |= 1u << static_cast<int>(trail.direction);
@@ -343,11 +351,27 @@ void TestAutoplay() {
     return p.x > 0 && p.x < Trail::kWidth - 1 && p.y > 0 && p.y < Trail::kWidth - 1;
   };
   assert(trail.Step(true) && trail.body[0] != (Cell{9, 8}));
-  const auto before = stack.piece;
-  assert(stack.Step(true) && stack.piece != before);
+  int turns = 0, slides = 0, locks = 0;
   for (int i = 0; i < 360; ++i) {
     trail.Step(true);
-    stack.Step(true);
+    const auto before = stack.piece, preview = stack.next;
+    const auto rows = stack.rows;
+    assert(stack.Step(true));
+    if (rows == stack.rows) {
+      const auto after = stack.piece;
+      assert(stack.Fits(after) && after.shape == before.shape && after.y == before.y + 1);
+      const int dx = std::abs(after.x - before.x);
+      if (before.turn != after.turn) {
+        assert(dx == 0 && after.turn == (before.turn + 1) % 4);
+        ++turns;
+      } else {
+        assert(dx <= 1);
+        slides += dx;
+      }
+    } else {
+      assert(stack.piece == preview);
+      ++locks;
+    }
     assert(inside(trail.pickup));
     for (int j = 0; j < trail.length; ++j) assert(inside(trail.body[j]));
   }
@@ -355,7 +379,7 @@ void TestAutoplay() {
   for (int i = 0; i < 64; ++i) manual.Step();
   assert(manual.body[0].y == 0 && manual.state == State::kPlaying);
   assert(trail.length >= 9);
-  assert(stack.score >= 10);
+  assert(turns && slides && locks && stack.score >= 10);
   assert(allocations == initial);
 }
 

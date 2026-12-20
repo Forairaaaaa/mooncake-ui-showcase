@@ -14,12 +14,43 @@ async function expectHintFade(hint:Locator) {
   await expect(hint).toHaveCSS('opacity','0')
 }
 
-test('each card keeps its paper colour when it moves to the front',async ({page}) => {
+test('all three cover games use white paper, charcoal ink and Stack red',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   const deck = page.locator('#cover .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
+  for (const board of await deck.locator('.board').all()) {
+    await expect(board).toHaveCSS('background-color','rgb(255, 255, 255)')
+    await expect(board).toHaveCSS('outline-width','1px')
+    await expect(board).toHaveCSS('outline-offset','-1px')
+  }
+  for (const face of [0,1,2]) {
+    if (face) await deck.locator('.switch').click()
+    await expect(deck).toHaveAttribute('data-face',String(face))
+    await expect(deck.locator('.score')).toHaveCSS('color','rgb(65, 65, 65)')
+    await expect(deck.locator('.key-hint')).toHaveCSS('color','rgb(65, 65, 65)')
+    const colors = await deck.locator('canvas').evaluate((c:HTMLCanvasElement)=>{
+      const pixels = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data
+      let ink = false, accent = false
+      for (let i=0;i<pixels.length;i+=4) {
+        const r=pixels[i], g=pixels[i+1], b=pixels[i+2]
+        if (r===65 && g===65 && b===65) ink = true
+        if (r===245 && g===110 && b===110) accent = true
+        // The antialiased edges of the red shapes blend into the white card.
+        if (g!==b || r<g) throw Error('Unexpected colour on the cover')
+      }
+      return {paper:Array.from(pixels.slice(0,4)), ink, accent}
+    })
+    expect(colors).toEqual({paper:[255,255,255,255],ink:true,accent:true})
+  }
+})
+
+test('each Games chapter card keeps its own paper colour when it moves to the front',async ({page}) => {
+  await page.goto('./#games')
+  const deck = page.locator('#games .deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
   const paper = [[232,240,255], [232,226,252], [223,245,232]]
-  for (const [step,face] of [0,1,2,0].entries()) {
+  for (const [step,face] of [2,0,1,2].entries()) {
     if (step) await deck.locator('.switch').click()
     await expect(deck).toHaveAttribute('data-face',String(face))
     for (const [i,rgb] of paper.entries()) {
@@ -278,7 +309,7 @@ test('long inactivity is measured from the last input',async ({page})=>{
 
 test('keyboard focus does not outline the card or its exposed edge',async ({page})=>{
   await page.goto('./')
-  await page.locator('summary').focus()
+  await page.locator('#cover .github').focus()
   await page.keyboard.press('Tab')
   await expect(page.locator('#cover .cards')).toBeFocused()
   await expect(page.locator('#cover .cards')).toHaveCSS('outline-style','none')
@@ -488,6 +519,41 @@ test('playing keeps the card slant without an outline or pause controls',async (
   await expect(page.locator('.game-status')).toHaveCount(0)
 })
 
+test('Stack drops once per Down, S or bottom tap, even when a key is held',async ({browser,baseURL})=>{
+  const page = await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'})
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.clock.pauseAt(new Date(+start+1000))
+  await page.goto(baseURL!)
+  const cards = page.locator('#cover .cards')
+  await expect(cards).toHaveAttribute('data-game','Stack')
+  // Sample the 14 × 20 cell centres, excluding the preview and divider.
+  const occupied = () => cards.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>{
+    const pixels = canvas.getContext('2d')!.getImageData(0,0,360,360).data
+    const rows:number[] = []
+    for (let y=0;y<20;y++) for (let x=0;x<14;x++) {
+      if (pixels[((28+16*y)*360+31+16*x)*4]<160) rows.push(y)
+    }
+    return rows
+  })
+  expect(await occupied()).toHaveLength(8)
+  for (const [i,key] of ['ArrowDown','s'].entries()) {
+    await page.keyboard.down(key)
+    const landing = await occupied()
+    expect(landing).toHaveLength(12+i*4)
+    expect(landing.filter(y=>y<3)).toHaveLength(4)
+    await page.clock.runFor(250)
+    await page.keyboard.down(key)
+    await page.clock.runFor(250)
+    expect(await occupied()).toEqual(landing)
+    await page.keyboard.up(key)
+  }
+  const box = (await cards.boundingBox())!
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height*.85)
+  expect(await occupied()).toHaveLength(20)
+  await page.close()
+})
+
 test('Stack and Trail paint one full move per second in autoplay',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
@@ -616,7 +682,6 @@ test('Games opens on Bricks and keeps its own deck when jumping to the cover',as
     await expect(board).toHaveCSS('outline-width','1px')
     await expect(board).toHaveCSS('outline-offset','-1px')
   }
-  await expect(page.locator('#cover .board').first()).toHaveCSS('outline-style','none')
   await expect(games.locator('canvas')).toHaveCount(1)
   await expect(page.locator('#games .display')).toHaveCSS('text-align','right')
   const deckBox = (await cards.boundingBox())!

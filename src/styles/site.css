@@ -5,13 +5,14 @@
   --reading: 'Lora', Georgia, serif;
   --mast: max(2.75rem, calc(1.8rem + env(safe-area-inset-top)));
   --foot: max(1rem, env(safe-area-inset-bottom));
+  --corner-x: max(27px, 3.333vw);
   font-family: var(--reading);
 }
 body, h1, h2, figure { margin: 0 }
 body { background: white; -webkit-user-select: none; user-select: none }
 article { -webkit-user-select: text; user-select: text }
 article ::selection { background: var(--tint); color: #16161b }
-img, header a { -webkit-user-drag: none }
+img, header a, .github { -webkit-user-drag: none }
 img { -webkit-user-select: none; user-select: none }
 button, a, summary { color: inherit; touch-action: manipulation; cursor: pointer }
 button {
@@ -34,18 +35,38 @@ button {
 header, .count {
   position: fixed;
   z-index: 5;
+}
+header, .github {
+  top: max(3px, env(safe-area-inset-top));
   color: #2e2c31;
 }
 header {
   display: flex;
-  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 112px);
+  font-size: min(1rem, 6vw);
+  gap: clamp(8px, 3.5vw, 14px);
   align-items: center;
-  top: max(3px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
 }
-.brand { text-decoration: none; font: 700 1rem var(--display); line-height: 44px }
-details { position: relative }
+.brand, .github {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.brand { font: 700 1em var(--display) }
+.github {
+  position: absolute;
+  z-index: 1;
+  right: max(env(safe-area-inset-right), var(--corner-x) - 22px);
+  width: 44px;
+  justify-content: center;
+  opacity: .7;
+}
+header svg { flex: none }
+details { position: relative; min-width: 0 }
 summary {
   display: flex;
   align-items: center;
@@ -54,11 +75,12 @@ summary {
   min-height: 44px;
   min-width: 44px;
   list-style: none;
-  font-size: .8125rem;
+  font-size: .8125em;
 }
 /* All titles occupy one grid cell so the widest label sets a stable width. */
 .chapter-label {
   display: grid;
+  min-width: 0;
   max-width: min(35vw, 12rem);
   text-align: center;
   white-space: nowrap;
@@ -70,9 +92,10 @@ summary {
   opacity: 0;
 }
 .chapter-label .current { opacity: 1 }
-.brand, summary { transition: opacity .14s ease-out }
+.brand, .github, summary { transition: opacity .14s ease-out }
 summary::-webkit-details-marker { display: none }
 .brand:hover, summary:hover, details[open] summary { opacity: .65 }
+.github:is(:hover, :focus-visible) { opacity: 1 }
 details[open] svg { transform: rotate(180deg) }
 nav {
   --menu-paper: var(--paper, white);
@@ -98,7 +121,7 @@ nav a[aria-current] { font-weight: bold }
 nav a:is(:hover,:focus-visible,[aria-current]),
 nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
 .count {
-  right: max(3px, 3.333vw - 24px);
+  right: calc(var(--corner-x) - 24px);
   bottom: max(var(--foot), 3.89dvh - 24px);
   width: 48px;
   height: 48px;
@@ -114,7 +137,7 @@ section {
   overflow-wrap: anywhere;
   outline: none !important;
 }
-:where(#cover) { display: grid; place-items: center }
+:where(#cover) { position: relative; display: grid; place-items: center }
 .composition {
   width: min(100%, 177.778dvh);
   aspect-ratio: 16/9;
@@ -152,7 +175,7 @@ h1 span + span { text-align: right; margin-top: -.246em }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.count,h1,.display,article) { visibility: hidden }
+.typesetting :is(header,.github,.count,h1,.display,article) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;
@@ -178,6 +201,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 }
 .enhanced main[inert] section { pointer-events: none }
 @media (width < 900px) and (aspect-ratio < 6/5) {
+  :root { --corner-x: calc(3vw + 24px) }
   :where(#cover) { display: block }
   .composition {
     aspect-ratio: auto;
@@ -192,7 +216,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   }
   h1 { position: static; width: 100%; font-size: min(17cqw, 7.5rem); align-self: center }
   .system-type h1 { font-size: min(13cqw, 6rem) }
-  .count { bottom: var(--foot); right: 3vw; font-size: .8125rem }
+  .count { bottom: var(--foot); font-size: .8125rem }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }

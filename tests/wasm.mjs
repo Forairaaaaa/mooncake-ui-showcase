@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import factory from '../build/web/games.js'
 const api = await factory()
-assert.equal(api._Create(3), 0)
+assert.equal(api._Create(3,0), 0)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
 const papers = [[0xe8,0xe2,0xfc,255], [0xe8,0xf0,0xff,255], [0xdf,0xf5,0xe8,255]]
 for (const [face,paper] of papers.entries()) {
-  const handle = api._Create(face)
+  const handle = api._Create(face,0)
   assert.ok(handle)
   const seed = 123456789
   api._Restart(handle,face,seed)

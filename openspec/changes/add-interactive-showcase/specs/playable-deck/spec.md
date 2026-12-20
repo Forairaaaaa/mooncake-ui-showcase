@@ -13,13 +13,15 @@ Each deck SHALL run one game at a time on a single 360 × 360 canvas rendered by
 #### Scenario: First visit
 
 - **WHEN** the game module loads on the cover
-- **THEN** blue Stack starts in front with a grounded piece, a falling piece, a preview and a score, with violet Trail and mint Bricks peeking out behind it
+- **THEN** Stack starts in front with a grounded piece, a falling piece, a preview and a score, with Trail and Bricks peeking out behind it
+- **AND** the three white cards have thin grey outlines and charcoal graphics. The preview, pickup and ball share Stack's red (`#f56e6e`).
 
 #### Scenario: Switch and switch back
 
 - **WHEN** the visitor cycles from Stack through Trail and Bricks back to Stack
 - **THEN** each swap moves the same canvas, score element and hint to the incoming card, clears prior input and starts that game in autoplay
-- **AND** the visible numeric score appears on Stack and Bricks, and each card keeps its own paper colour
+- **AND** the visible numeric score appears on Stack and Bricks
+- **AND** the cover keeps its white cards while the Games chapter keeps blue Stack, violet Trail and mint Bricks
 
 ### Requirement: Direct card manipulation
 
@@ -93,7 +95,19 @@ Trail SHALL steer a four-cell starting trail on a 20 × 20 board, queue at most 
 
 ### Requirement: Stack rules
 
-Stack SHALL move left and right, rotate clockwise on up and soft-drop on down. Manual gravity SHALL advance every 600 ms. Blocked descent SHALL lock the piece, clear full rows together, award ten points per row up to 999999 and promote the previewed piece.
+Stack SHALL move left and right, rotate clockwise on up and hard-drop on down. Manual gravity SHALL advance every 600 ms. Blocked descent SHALL lock the piece, clear full rows together, award ten points per row up to 999999 and promote the previewed piece.
+
+#### Scenario: Drop a single piece
+
+- **WHEN** a visitor presses Down or S or taps near the bottom of the card
+- **THEN** the piece drops to the first obstruction and locks immediately
+- **AND** holding the key leaves the next piece under normal gravity
+
+#### Scenario: Steer during autoplay
+
+- **WHEN** the automatic player chooses a move
+- **THEN** it may slide one column or rotate once while descending one row on the same beat
+- **AND** a piece that cannot descend locks and gives way to the preview
 
 #### Scenario: Rotate, land and clear
 

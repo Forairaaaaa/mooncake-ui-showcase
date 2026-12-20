@@ -5,7 +5,8 @@ export function Masthead({ chapters }: Props) {
   return (
     <>
       <header>
-        <a class="brand" href="#cover">MooncakeUI</a>
+        <a class="brand" href="#cover" data-repository="https://github.com/Forairaaaaa/mooncake-ui"
+          rel="noopener noreferrer">MooncakeUI</a>
         <details>
           <summary>
             <span class="sr">Switch page, </span>

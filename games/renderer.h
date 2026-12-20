@@ -19,7 +19,7 @@ using Board = std::variant<Trail, Stack, Bricks>;
 
 class Renderer final : private mcui::render::IDisplayBackend {
  public:
-  Renderer();
+  explicit Renderer(bool mono = false);
   bool Paint(const Board& board,
              float pop = 0, bool dim = false, int intro_ms = -1, float burst = 0);
   const uint8_t* pixels() const { return rgba_.data(); }
@@ -30,6 +30,7 @@ class Renderer final : private mcui::render::IDisplayBackend {
   mcui::render::DisplayCaps Caps() const override;
   void Present(const mcui::render::Rect& area, const mcui::render::Surface& src) override;
 
+  const bool mono_;
   std::array<uint32_t, kSide * kSide> surface_{};
   std::array<uint8_t, kSide * kSide * 4> rgba_{};
   mcui::render::StaticDisplayList<420> current_;

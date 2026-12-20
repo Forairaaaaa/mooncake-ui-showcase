@@ -111,13 +111,34 @@ void ClearMarks(Canvas& canvas, Rect band, float progress, Color ink) {
 
 constexpr int kDotSize = 16;
 constexpr auto kDotRed = Color::FromHex(0xfa474b);
+constexpr auto kStackRed = Color::FromHex(0xf56e6e);
 
-void Draw(Canvas& canvas, const Trail& trail, float pop, bool dim, int intro_ms, float burst) {
-  canvas.Clear(1, Color::FromHex(0xe8e2fc));
-  constexpr auto violet = Color::FromHex(0x816cbe);
+struct Palette {
+  Color paper, ink, dim, accent;
+  Color divider{};
+};
+
+constexpr Palette kMono{Color::FromHex(0xffffff), Color::FromHex(0x414141),
+                        Color::FromHex(0xcccccc), kStackRed, Color::FromHex(0xdddddd)};
+
+constexpr Palette Colors(const Trail&) {
+  return {Color::FromHex(0xe8e2fc), Color::FromHex(0x816cbe), Color::FromHex(0xcfc5ed), kDotRed};
+}
+
+constexpr Palette Colors(const Stack&) {
+  return {Color::FromHex(0xe8f0ff), Color::FromHex(0x6282b6), Color::FromHex(0xc3d4ef),
+          kStackRed, Color::FromHex(0xc9dcfa)};
+}
+
+constexpr Palette Colors(const Bricks&) {
+  return {Color::FromHex(0xdff5e8), Color::FromHex(0x498f73), Color::FromHex(0xbadfce), kDotRed};
+}
+
+void Draw(Canvas& canvas, const Trail& trail, const Palette& palette,
+          float pop, bool dim, int intro_ms, float burst) {
   if (burst > 0 && trail.eaten.x >= 0) {
     const Cell center{trail.eaten.x * 18 + 9, trail.eaten.y * 18 + 9};
-    HitMarks(canvas, center, trail.bite_direction, burst, violet);
+    HitMarks(canvas, center, trail.bite_direction, burst, palette.ink);
   }
   const auto cell = [](Cell p) {
     return Rect{int16_t(p.x * 18 + 1), int16_t(p.y * 18 + 1), kDotSize, kDotSize};
@@ -130,11 +151,11 @@ void Draw(Canvas& canvas, const Trail& trail, float pop, bool dim, int intro_ms,
     // Taper the effect down the body even when a long trail doubles back.
     const auto tile = Tile(x * 18 + 1, y * 18 + 1, head.x * 18 + 9, head.y * 18 + 9, 16,
                            pop * std::max(0.f, 1.f - i / 6.f));
-    body.Draw(canvas, 2 + i, tile, dim ? Color::FromHex(0xcfc5ed) : violet);
+    body.Draw(canvas, 2 + i, tile, dim ? palette.dim : palette.ink);
   }
   if (trail.state != State::kWon) {
     const auto dot = cell(trail.pickup);
-    Entrance(intro_ms, 210, dot).Draw(canvas, 402, dot, kDotRed, true);
+    Entrance(intro_ms, 210, dot).Draw(canvas, 402, dot, palette.accent, true);
   }
 }
 
@@ -142,10 +163,9 @@ void Draw(Canvas& canvas, const Trail& trail, float pop, bool dim, int intro_ms,
 constexpr int kPitch = Bricks::kPitch, kTile = kPitch - 2;
 static_assert(Bricks::kRadius * 2 == kDotSize);
 
-void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms, float burst) {
-  canvas.Clear(1, Color::FromHex(0xe8f0ff));
-  const auto blue = Color::FromHex(dim ? 0xc3d4ef : 0x6282b6);
-  constexpr auto red = Color::FromHex(0xf56e6e);
+void Draw(Canvas& canvas, const Stack& stack, const Palette& palette,
+          float pop, bool dim, int intro_ms, float burst) {
+  const auto ink = dim ? palette.dim : palette.ink;
   constexpr int kDivider = 270, kCenter = (360 + kDivider) / 2;
   constexpr int kLeft = (kDivider - kPitch * Stack::kWidth) / 2 + 1;
   constexpr int kTop = (360 - kPitch * Stack::kHeight) / 2 + 1;
@@ -155,7 +175,7 @@ void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms,
   const float grow = intro_ms < 0 ? 1.f : std::clamp((intro_ms - 90) / 230.f, 0.f, 1.f);
   const int half = int(146 * grow * (2 - grow));
   if (half) canvas.FillRect(2, {kDivider - 1, int16_t(180 - half), 2, int16_t(2 * half)},
-                            Color::FromHex(0xc9dcfa));
+                            palette.divider);
   uint32_t id = 3;
   Rect base{};
   if (intro_ms >= 0) {
@@ -168,7 +188,7 @@ void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms,
   const Entrance grounded(intro_ms, 0, base);
   for (int y = 0; y < Stack::kHeight; ++y) {
     for (int x = 0; x < Stack::kWidth; ++x) {
-      if (stack.rows[y] & (1u << x)) grounded.Draw(canvas, id++, cell(x, y), blue);
+      if (stack.rows[y] & (1u << x)) grounded.Draw(canvas, id++, cell(x, y), ink);
     }
   }
   const auto& piece = stack.piece;
@@ -180,7 +200,7 @@ void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms,
     const auto tile = Tile(kLeft + kPitch * x, kTop + kPitch * y,
                            kLeft + piece.x * kPitch + kTile / 2,
                            kTop + piece.y * kPitch + kTile / 2, kTile, pop);
-    falling.Draw(canvas, id++, tile, blue);
+    falling.Draw(canvas, id++, tile, ink);
   }
   // Center the occupied bounds, including asymmetric shapes and the long bar.
   const auto preview = stack.next.Cells();
@@ -192,17 +212,16 @@ void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms,
   for (auto [x, y] : preview) {
     const auto px = kCenter - kTile / 2 + kPitch * (2 * x - left->x - right->x) / 2;
     const auto py = 66 - kTile / 2 + kPitch * (2 * y - top->y - bottom->y) / 2;
-    upcoming.Draw(canvas, id++, {int16_t(px), int16_t(py), kTile, kTile}, red);
+    upcoming.Draw(canvas, id++, {int16_t(px), int16_t(py), kTile, kTile}, palette.accent);
   }
   if (burst > 0 && stack.clear_bottom >= 0) {
     const auto band = cell(0, stack.clear_top).Union(cell(Stack::kWidth - 1, stack.clear_bottom));
-    ClearMarks(canvas, band, burst, blue);
+    ClearMarks(canvas, band, burst, ink);
   }
 }
 
-void Draw(Canvas& canvas, const Bricks& game, float pop, bool dim, int intro_ms, float burst) {
-  canvas.Clear(1, Color::FromHex(0xdff5e8));
-  constexpr auto green = Color::FromHex(0x498f73);
+void Draw(Canvas& canvas, const Bricks& game, const Palette& palette,
+          float pop, bool dim, int intro_ms, float burst) {
   uint32_t id = 2;
 
   constexpr int paddleY = Bricks::kPaddleY;
@@ -212,7 +231,7 @@ void Draw(Canvas& canvas, const Bricks& game, float pop, bool dim, int intro_ms,
   for (int i = 0; i < Bricks::kPaddleWidth; ++i) {
     const auto tile = Tile(paddleX + i * kPitch + 1, paddleY - kTile / 2,
                            paddleX + paddle.width / 2, paddleY, kTile, pop);
-    bar.Draw(canvas, id++, tile, dim ? Color::FromHex(0xbadfce) : green);
+    bar.Draw(canvas, id++, tile, dim ? palette.dim : palette.ink);
   }
 
   // Scale the gaps and the bricks about one pivot, as in Stack's opening.
@@ -224,26 +243,26 @@ void Draw(Canvas& canvas, const Bricks& game, float pop, bool dim, int intro_ms,
   const Entrance wall(intro_ms, 110, brick(0, 0).Union(brick(Bricks::kColumns - 1, Bricks::kRows - 1)));
   for (int y = 0; y < Bricks::kRows; ++y) {
     for (int x = 0; x < Bricks::kColumns; ++x) {
-      if (game.wall[y][x]) wall.DrawCell(canvas, id, brick(x, y), green);
+      if (game.wall[y][x]) wall.DrawCell(canvas, id, brick(x, y), palette.ink);
       ++id;
     }
   }
   if (burst > 0 && game.hit.x >= 0) {
     // Two pairs flare back from the face, leaving the ball clear in the middle.
-    Flick(canvas, 403, game.hit, game.normal, {3, -20, 6, -10, .06f}, green, burst);
-    Flick(canvas, 404, game.hit, game.normal, {5, -14, 11, -5, 0}, green, burst);
-    Flick(canvas, 405, game.hit, game.normal, {4, 14, 11, 5, .03f}, green, burst);
-    Flick(canvas, 406, game.hit, game.normal, {3, 20, 6, 10, .08f}, green, burst);
+    Flick(canvas, 403, game.hit, game.normal, {3, -20, 6, -10, .06f}, palette.ink, burst);
+    Flick(canvas, 404, game.hit, game.normal, {5, -14, 11, -5, 0}, palette.ink, burst);
+    Flick(canvas, 405, game.hit, game.normal, {4, 14, 11, 5, .03f}, palette.ink, burst);
+    Flick(canvas, 406, game.hit, game.normal, {3, 20, 6, 10, .08f}, palette.ink, burst);
   }
   const Rect ball{int16_t(game.ball.x - Bricks::kRadius), int16_t(game.ball.y - Bricks::kRadius),
                   kDotSize, kDotSize};
-  Entrance(intro_ms, 260, ball).Draw(canvas, id, ball, kDotRed, true);
+  Entrance(intro_ms, 260, ball).Draw(canvas, id, ball, palette.accent, true);
 }
 
 }
 
-Renderer::Renderer()
-    : compositor_(*this, rasterizer_,
+Renderer::Renderer(bool mono)
+    : mono_(mono), compositor_(*this, rasterizer_,
                   {.primary_surface = mcui::render::Surface::FromArgb8888(surface_.data(), kSide, kSide, kSide),
                    .prev_cmd_storage = history_.List().MutableData(),
                    .prev_cmd_capacity = history_.List().Capacity()}) {}
@@ -273,7 +292,11 @@ bool Renderer::Paint(const Board& board,
   auto& list = current_.List();
   list.Clear();
   Canvas canvas(list, {0, 0, kSide, kSide});
-  std::visit([&](const auto& game) { Draw(canvas, game, pop, dim, intro_ms, burst); }, board);
+  std::visit([&](const auto& game) {
+    const auto palette = mono_ ? kMono : Colors(game);
+    canvas.Clear(1, palette.paper);
+    Draw(canvas, game, palette, pop, dim, intro_ms, burst);
+  }, board);
   return compositor_.RenderFrame(list).status == mcui::render::RenderStatus::kOk;
 }
 

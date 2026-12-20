@@ -2,7 +2,7 @@
 
 Play Stack, Trail and Bricks on the cover, then explore how [MooncakeUI](https://github.com/Forairaaaaa/mooncake-ui) handles touch on Tab5, StopWatch and an iPod classic.
 
-Tap the centre of the front card to take over without steering. Steer with WASD, the arrow keys or a tap near an edge. Drag sideways with a mouse, tap the exposed rear edge or press Enter on the focused card to switch to the next game. Use the chapter menu or Page Down to continue.
+Tap the centre of the front card to take over without steering. Steer with WASD, the arrow keys or a tap near an edge. In Stack, press Down or S, or tap the bottom of the card, to drop the current piece straight into place. Drag sideways with a mouse, tap the exposed rear edge or press Enter on the focused card to switch to the next game. Use the chapter menu or Page Down to continue.
 
 Scroll or swipe vertically in the margins, on a game card or over a device to move between chapters. Light strokes add up across pauses. A click during a small preview closes it and reaches the current page. Farther into a turn, a click briefly expands the circle and leaves both chapters in place. Scroll anywhere on the spread to continue or reverse, or press Escape to return to the last full chapter. Near the destination, the page finishes turning on its own.
 

@@ -17,6 +17,7 @@ type Phase = 'settled' | 'preview' | 'scrubbing' | 'held' | 'jumping'
 export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterControls) {
   const pages = scenes.map(scene => scene.root)
   const count = document.querySelector<HTMLElement>('.count')!
+  const brand = document.querySelector<HTMLAnchorElement>('.brand')!
   const menu = document.querySelector('details')!
   const links = [...menu.querySelectorAll('a')]
   const titles = menu.querySelectorAll<HTMLElement>('.chapter-label span')
@@ -41,6 +42,13 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
 
   function save() {
     history.replaceState({offset: readers[index].offset}, '')
+  }
+
+  // A click during a turn should always take the visitor back to the cover.
+  function setBrandLink(onCover: boolean) {
+    brand.href = onCover ? brand.dataset.repository! : '#cover'
+    brand.target = onCover ? '_blank' : '_self'
+    brand.title = onCover ? 'Open the MooncakeUI repository in a new tab' : 'Back to cover'
   }
 
   // Keep the two visible chapter indicators in sync. Focus and history
@@ -72,6 +80,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     resetEdge()
     if (!active() && next !== 'settled') {
       menu.open = false
+      setBrandLink(false)
       controls.resetInput()
     }
     main.dataset.navigation = next
@@ -126,6 +135,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     pages.forEach((page, i) => { page.inert = i !== next })
     readers[next].restore(mode === 'user' ? undefined : history.state?.offset ?? 0)
     showLabel(next)
+    setBrandLink(next === 0)
     phase('settled')
     index = next
     if (mode !== 'init' && (changed || mode === 'history')) {
@@ -264,7 +274,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
 
   document.querySelectorAll<HTMLAnchorElement>('header a').forEach(link => {
     link.onclick = e => {
-      if (e.metaKey || e.shiftKey || e.ctrlKey || e.altKey) return
+      if (!link.hash || e.metaKey || e.shiftKey || e.ctrlKey || e.altKey) return
       e.preventDefault()
       go(pages.findIndex(p => '#' + p.id === link.hash))
     }

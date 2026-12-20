@@ -7,6 +7,8 @@
 namespace showcase {
 
 struct GameHost {
+  explicit GameHost(bool mono) : renderer(mono) {}
+
   Board board;
   Renderer renderer;
   bool dirty = true;
@@ -28,8 +30,8 @@ static bool Select(Board& board, int kind) {
 
 extern "C" {
 
-EMSCRIPTEN_KEEPALIVE GameHost* Create(int board) {
-  auto* host = new (std::nothrow) GameHost;
+EMSCRIPTEN_KEEPALIVE GameHost* Create(int board, int mono) {
+  auto* host = new (std::nothrow) GameHost(mono != 0);
   if (host && !Select(host->board, board)) {
     delete host;
     return nullptr;

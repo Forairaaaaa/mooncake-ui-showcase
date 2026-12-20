@@ -1,7 +1,7 @@
 type Handle = number
 type BoardModule = {
   HEAPU8: Uint8Array
-  _Create(board: number): Handle
+  _Create(board: number, mono: number): Handle
   _Destroy(h: Handle): void
   _Restart(h: Handle, board: number, seed: number): void
   _Input(h: Handle, direction: number): void
@@ -26,12 +26,12 @@ async function loadModule(src: string): Promise<BoardModule> {
 // a failed or timed-out request never prevents a new attempt.
 let engine: BoardModule | undefined
 
-export async function createGame(src: string, canvas: HTMLCanvasElement) {
+export async function createGame(src: string, canvas: HTMLCanvasElement, mono: boolean) {
   const api = engine ??= await loadModule(src)
   const image = new ImageData(360,360)
   const context = canvas.getContext('2d')
   if (!context) throw Error('Missing canvas context')
-  const handle = api._Create(1)
+  const handle = api._Create(1, Number(mono))
   if (!handle) throw Error('Game initialization failed')
   const bytes = image.data.byteLength
   if (api._Length(handle) !== bytes) {

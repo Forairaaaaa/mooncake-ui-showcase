@@ -50,7 +50,8 @@ export function Deck({first = 'Stack', chapter}: Props) {
   const hint = chapter ? chapter + '-hint' : 'hint'
   const front = games.findIndex(game => game.name === first)
   return (
-    <div class="deck" data-layer={chapter ? undefined : 'panel'} data-face={front} data-state="loading">
+    <div class="deck" data-layer={chapter ? undefined : 'panel'} data-mono={chapter ? undefined : ''}
+      data-face={front} data-state="loading">
       <div class="cards" role="group" aria-label={first} aria-describedby={hint} tabIndex={0}>
         {chapter && <div class="deck-shadow" aria-hidden="true"><div class="shadow"/></div>}
         <div class="faces" aria-hidden="true">
@@ -60,7 +61,7 @@ export function Deck({first = 'Stack', chapter}: Props) {
         </div>
       </div>
       <button class="switch" aria-label="Switch game"></button>
-      <span id={hint} class="sr">Tap the card to take over. Steer with the arrow keys, WASD or a tap near an edge. In Bricks, use A and D, the left and right arrows or tap either side. Drag sideways with a mouse or press Enter to switch games.</span>
+      <span id={hint} class="sr">Tap the card to take over. Steer with the arrow keys, WASD or a tap near an edge. In Stack, press Down or S or tap near the bottom to drop the piece into place. In Bricks, use A and D, the left and right arrows or tap either side. Drag sideways with a mouse or press Enter to switch games.</span>
       <button class="retry" hidden>Retry</button>
       <span class="sr" role="status"></span>
     </div>

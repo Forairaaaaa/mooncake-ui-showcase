@@ -639,6 +639,70 @@ test('the chapter menu is anchored to its own label and uses the current paper',
   expect(borders.size).toBe(2)
 })
 
+test('the masthead and cover open the library and showcase repositories without turning a page',async ({page,context})=>{
+  await context.route('https://github.com/**', route=>route.fulfill({contentType:'text/html',body:'GitHub'}))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:320,height:740})
+  await page.goto('./#stopwatch')
+  await page.waitForSelector('.enhanced')
+  await page.evaluate(()=>document.fonts.ready)
+  const header = page.locator('header')
+  await expect(header).toBeInViewport({ratio:1})
+  const summary = header.locator('summary')
+  await expect(summary).toBeInViewport({ratio:1})
+  await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+  const label = summary.locator('.current')
+  expect(await label.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true)
+  const github = page.locator('#cover .github')
+  await expect(github).toBeHidden()
+  const brand = header.locator('.brand')
+  await expect(brand).toHaveAttribute('href','#cover')
+  await brand.click()
+  await expect(page).toHaveURL(/#cover$/)
+  await expect(github).toBeVisible()
+  const menu = (await summary.boundingBox())!
+  const icon = (await github.boundingBox())!
+  expect(icon.x).toBeGreaterThan(menu.x + menu.width)
+  expect(icon.y).toBeCloseTo(menu.y, 0)
+  for (const [name,repo] of [['MooncakeUI','mooncake-ui'],['GitHub','mooncake-ui-showcase']]) {
+    const link = page.getByRole('link',{name,exact:true})
+    const url = 'https://github.com/Forairaaaaa/' + repo
+    await expect(link).toHaveAttribute('href',url)
+    await expect(link).toBeInViewport({ratio:1})
+    const opened = context.waitForEvent('page')
+    await link.click()
+    const tab = await opened
+    await expect(tab).toHaveURL(url)
+    await tab.close()
+    await expect(page).toHaveURL(/#cover$/)
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  }
+})
+
+test('the circle covers the GitHub icon independently of the chapter label',async ({page})=>{
+  // The circle reaches the top right before halfway on wide screens and after it on phones.
+  for (const [width,height,progress,covered] of [[1920,800,.48,true],[390,844,.54,false]] as const) {
+    await page.setViewportSize({width,height})
+    await page.goto('./')
+    const link = page.locator('.github')
+    await expect(link).toBeVisible()
+    const clip = (await link.boundingBox())!
+    await page.mouse.move(18,400)
+    await page.mouse.wheel(0, Math.round(height * .8 * progress))
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
+    await expect(page.locator('.current')).toHaveText(covered ? 'Cover' : 'Tab5')
+    const corner = await page.screenshot({clip})
+    const withoutIcon = await page.screenshot({clip,style:'.github { visibility: hidden }'})
+    expect(corner.equals(withoutIcon)).toBe(covered)
+    const brand = page.locator('.brand')
+    await expect(brand).toHaveAttribute('href','#cover')
+    await brand.click()
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+    await expect(brand).toHaveAttribute('href','https://github.com/Forairaaaaa/mooncake-ui')
+    await expect(link).toBeVisible()
+  }
+})
+
 test('the masthead and browser title stay fixed through page changes',async ({page})=>{
   await page.goto('./')
   await page.evaluate(()=>document.fonts.ready)
@@ -647,15 +711,23 @@ test('the masthead and browser title stay fixed through page changes',async ({pa
     return [x,y,width,height]
   }))
   const start = await layout()
+  const [brand,menu] = start
+  const icon = page.locator('.github')
+  const github = (await icon.boundingBox())!
+  const count = (await page.locator('.count').boundingBox())!
+  expect((brand[0] + menu[0] + menu[2]) / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0)
+  expect(github.x + github.width / 2).toBeCloseTo(count.x + count.width / 2, 0)
   await expect(page).toHaveTitle('MooncakeUI showcase')
   await page.keyboard.press('PageDown')
   await expect(page.locator('.current')).toHaveText('Tab5')
+  await expect(icon).toBeHidden()
   await expect(page.locator('.current')).toHaveCSS('transition-duration','0s')
   await expect(page).toHaveTitle('MooncakeUI showcase')
   expect(await layout()).toEqual(start)
   await expect(page).toHaveURL(/#tab5$/)
   await page.goBack()
   await expect(page.locator('.current')).toHaveText('Cover')
+  await expect(icon).toBeVisible()
   await expect(page).toHaveTitle('MooncakeUI showcase')
   expect(await layout()).toEqual(start)
 })

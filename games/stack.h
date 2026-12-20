@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "trail.h"
 
@@ -39,7 +40,9 @@ struct Stack {
   bool Press(Direction key);
   void Start(uint32_t round_seed);
   bool Step(bool automatic = false);
-  Direction Plan() const;
+  std::optional<Direction> Plan() const;
+  bool Fall();
+  void Drop();
   void Lock();
 };
 

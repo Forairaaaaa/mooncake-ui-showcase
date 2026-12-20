@@ -48,7 +48,21 @@ bool Stack::Fits(const Piece& candidate) const {
   return true;
 }
 
+bool Stack::Fall() {
+  Piece below = piece;
+  ++below.y;
+  if (!Fits(below)) return false;
+  piece = below;
+  return true;
+}
+
+void Stack::Drop() {
+  while (Fall()) {}
+  Lock();
+}
+
 void Stack::Lock() {
+  ticks = 0;
   for (const auto& [x, y] : piece.Cells()) rows[y] |= 1u << x;
   clear_top = kHeight;
   clear_bottom = -1;
@@ -75,15 +89,10 @@ bool Stack::Press(Direction key) {
     case Direction::kUp: candidate.turn = (candidate.turn + 1) % 4; break;
     case Direction::kRight: ++candidate.x; break;
     case Direction::kLeft: --candidate.x; break;
-    case Direction::kDown: ++candidate.y; ticks = 0; break;
+    case Direction::kDown: Drop(); return true;
   }
-  if (Fits(candidate)) {
-    piece = candidate;
-  } else if (key == Direction::kDown) {
-    Lock();
-  } else {
-    return false;
-  }
+  if (!Fits(candidate)) return false;
+  piece = candidate;
   return true;
 }
 
@@ -109,33 +118,33 @@ int Cost(const Stack& field) {
 }
 }
 
-Direction Stack::Plan() const {
-  // Try only placements reachable by turning, sliding and then dropping.
-  // Execute one input per beat so a player can take over anywhere in the move.
+std::optional<Direction> Stack::Plan() const {
+  // Each turn or slide costs one row of travel. Only score paths that
+  // can descend after every adjustment, including the last one.
   int best = std::numeric_limits<int>::max();
-  Direction action = Direction::kDown;
-  Piece rotated = piece;
-  for (int turns = 0; turns < 4 && Fits(rotated); ++turns) {
-    for (int step : {-1, 1}) {
-      Piece slide = rotated;
-      if (step == 1) ++slide.x;
-      for (; Fits(slide); slide.x += step) {
-        Stack trial = *this;
-        trial.piece = slide;
-        while (trial.Fits(trial.piece)) ++trial.piece.y;
-        --trial.piece.y;
-        trial.Lock();
-        const int cost = Cost(trial) - (trial.score - score) + turns +
-                         std::abs(slide.x - piece.x) + (trial.state == State::kLost ? 10000 : 0);
-        if (cost >= best) continue;
-        best = cost;
-        if (turns) action = Direction::kUp;
-        else if (slide.x == piece.x) action = Direction::kDown;
-        else action = step < 0 ? Direction::kLeft : Direction::kRight;
+  std::optional<Direction> action;
+  const auto consider = [&](Stack trial, int moves, std::optional<Direction> first) {
+    trial.Drop();
+    const int cost = Cost(trial) - (trial.score - score) + moves +
+                     (trial.state == State::kLost ? 10000 : 0);
+    if (cost < best) {
+      best = cost;
+      action = first;
+    }
+  };
+
+  Stack rotated = *this;
+  for (int turns = 0; turns < 4; ++turns) {
+    if (turns && (!rotated.Press(Direction::kUp) || !rotated.Fall())) break;
+    consider(rotated, turns, turns ? std::optional{Direction::kUp} : std::nullopt);
+    for (auto dir : {Direction::kLeft, Direction::kRight}) {
+      Stack slide = rotated;
+      int moves = turns;
+      while (slide.Press(dir) && slide.Fall()) {
+        consider(slide, ++moves, turns ? Direction::kUp : dir);
       }
     }
     if (piece.shape == 3) break;
-    rotated.turn = (rotated.turn + 1) % 4;
   }
   return action;
 }
@@ -143,7 +152,11 @@ Direction Stack::Plan() const {
 bool Stack::Step(bool automatic) {
   if (state != State::kPlaying || (!automatic && ++ticks < 30)) return false;
   ticks = 0;
-  return Press(automatic ? Plan() : Direction::kDown);
+  if (automatic) {
+    if (const auto steer = Plan()) Press(*steer);
+  }
+  if (!Fall()) Lock();
+  return true;
 }
 
 }

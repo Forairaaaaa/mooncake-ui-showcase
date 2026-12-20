@@ -190,9 +190,7 @@ export function deck(root: HTMLElement, src: string) {
           const ms = age + step
           held.set(dir, ms)
           const repeat = ms >= 200 && (ms - 200) % 80 === 0
-          if ((dir % 2 && repeat) || (blocks() && dir === 2 && ms % 60 === 0)) {
-            game.input(dir)
-          }
+          if (dir % 2 && repeat) game.input(dir)
         }
       }
       game.step(!manualUntil)
@@ -268,7 +266,7 @@ export function deck(root: HTMLElement, src: string) {
       failed()
     }, 15000)
     try {
-      const instance = await createGame(src + '?attempt=' + current, canvas)
+      const instance = await createGame(src + '?attempt=' + current, canvas, root.hasAttribute('data-mono'))
       if (current !== generation || !active) return instance.destroy()
       game = instance
       automatic()

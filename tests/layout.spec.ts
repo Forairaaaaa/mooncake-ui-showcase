@@ -294,8 +294,13 @@ test('the three Page 123 titles share a baseline and the watch overlaps the last
     for (const [width,height] of [[1920,1080],[1440,900]]) {
       await page.setViewportSize({width,height})
       const scale = width/1920
-      const title = chapter.locator('.display span')
-      const box = (await title.boundingBox())!
+      // The mask extends beyond the word. Measure the line without its paint padding.
+      const box = await chapter.locator('.display span').evaluate(el => {
+        const {x,y,width,height} = el.getBoundingClientRect()
+        const style = getComputedStyle(el)
+        const top = parseFloat(style.paddingTop)
+        return {x, y:y + top, width, height:height - top - parseFloat(style.paddingBottom)}
+      })
       const heading = (await chapter.locator('h2').boundingBox())!
       expect(box.height).toBeCloseTo(300*scale,0)
       expect(box.y).toBeCloseTo(height/2 - 437*scale,0)
