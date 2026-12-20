@@ -38,7 +38,9 @@
           label.ariaHidden = String(i !== index)
         })
         document.querySelector('.count').textContent = (index + 1) + '/' + pages.length
-        page.scrollTop = history.state?.offset ?? 0
+        const body = page.querySelector('article')
+        const reader = body && getComputedStyle(body).overflowY === 'auto' ? body : page
+        reader.scrollTop = history.state?.offset ?? 0
 
         // Let the device and cards paint immediately. Reveal type in its final metrics.
         const timeout = setTimeout(() => {

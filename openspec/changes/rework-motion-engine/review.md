@@ -2,13 +2,30 @@
 
 ## Reproduction
 
-Run `node tools/measure-motion.mjs` against the [local preview](../../../README.md) with Playwright Chromium and WebKit. This run used `SHOWCASE_PORT=4322` and the client from `f30e9d4`. The probe waits for cover autoplay and font readiness. Each replay uses a fresh context at 1920 × 1080 with a device scale factor of 2.
+Run `node tools/measure-motion.mjs` against the [local preview](../../../README.md) with Playwright Chromium and WebKit. The probe waits for cover autoplay and font readiness. Each replay uses a fresh context at 1920 × 1080 with a device scale factor of 2.
 
 The step sends 100 CSS pixels. The quick turn sends five large deltas. The inertia trace extends those five to 33 events with a decaying tail. The probe dispatches one event per observed frame.
 
 ## Local measurements
 
 Times are milliseconds. First change measures the first nonzero chapter clip after dispatch. First gap measures the time to the next distinct clip. Usable means the URL has changed and the turn has released input. After full input measures from reaching 80% of viewport height to usability. Device paint measures from dispatch to the Tab5 ready signal. Frame gaps above 1.5 times the median count as long frames.
+
+### Continuous scrolling
+
+The production preview on port 4334 held the 100 px step at a partial reveal in both engines. The count and URL stayed on the cover. The quick and inertia replays each advanced the count once. The two worst-gap columns separate intervals fully before and after the chapter became usable.
+
+| Engine | Input | First change | First gap | Usable | After full input | Device paint | Median gap | p95 | Worst before | Worst after | Long frames |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | step | 40.2 | 1.7 | — | — | — | 16.7 | 16.8 | 16.8 | — | 0 |
+| Chromium | quick | 36.3 | 1.6 | 822.1 | 754.6 | 1082 | 16.7 | 33.4 | 66.7 | 16.7 | 5 |
+| Chromium | inertia | 37.9 | 1.9 | 414.1 | 347.5 | 590.8 | 16.7 | 66.6 | 49.9 | 683.3 | 7 |
+| WebKit | step | 74 | 117 | — | — | — | 17 | 17 | 150 | — | 1 |
+| WebKit | quick | 46 | 90 | 889 | 723 | 1118 | 17 | 71 | 118 | 71 | 3 |
+| WebKit | inertia | 51 | 94 | 508 | 341 | 714 | 17 | 99 | 129 | 94 | 5 |
+
+With two 150 ms filters, input stays on the timeline until the visible chapter arrives. The former 220 ms target after full input is exceeded in both engines. WebKit also exceeded the first-gap target. The Chromium inertia trace included a long frame after navigation unlocked. The probe measures the remaining input and device initialization together. It cannot isolate the cause of that frame.
+
+### Earlier automatic turns at `f30e9d4`
 
 | Engine | Input | First change | First gap | Usable | After full input | Device paint | Median gap | p95 | Worst | Long frames |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

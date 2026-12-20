@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('one notch advances between samples and settles without duplicated text',async ({page})=>{
+test('one notch holds a partial reveal until further input, without duplicated text',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.deck[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
@@ -14,6 +14,14 @@ test('one notch advances between samples and settles without duplicated text',as
     return clips
   })
   expect(new Set(clips).size).toBeGreaterThan(3)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
+  const radius = () => page.locator('#tab5').evaluate(el => el.style.clipPath)
+  const held = await radius()
+  expect(held).toContain('circle(')
+  await page.waitForTimeout(300)
+  expect(await radius()).toBe(held)
+  await expect(page.locator('.current')).toHaveText('Cover')
+  await page.mouse.wheel(0,510)
   await expect(page).toHaveURL(/#tab5$/)
   await expect(page.locator('#tab5 article h2')).toHaveCount(1)
   await expect(page.locator('#tab5 article p').first()).toHaveCSS('clip-path','none')
@@ -21,6 +29,7 @@ test('one notch advances between samples and settles without duplicated text',as
 })
 
 test('a long wheel tail is consumed while the destination is usable',async ({page})=>{
+  await page.setViewportSize({width:1920,height:1080})
   await page.goto('./')
   await page.waitForSelector('.deck[data-state=auto]')
   const data = await page.evaluate(async ()=>{
@@ -35,15 +44,15 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
         new WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true}))
       if (arrived && !handled) consumed = false
     }
-    return {arrived,consumed,entries:history.length-previous,offset:chapter.scrollTop}
+    return {arrived,consumed,entries:history.length-previous,offset:chapter.querySelector('article')!.scrollTop}
   })
   expect(data).toEqual({arrived:true,consumed:true,entries:1,offset:0})
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
   await expect(page.locator('iframe')).toHaveCount(1)
   await page.waitForTimeout(200)
-  await page.mouse.move(1100,560)
+  await page.mouse.move(1260,560)
   await page.mouse.wheel(0,160)
-  await expect.poll(()=>page.locator('#tab5').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  await expect.poll(()=>page.locator('#tab5 article').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
 })
 
 test('motion preference can finish one card throw and clear idle effects',async ({page})=>{

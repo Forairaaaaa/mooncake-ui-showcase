@@ -1,63 +1,81 @@
-import { WheelBurst, type Input } from './travel'
+import type { Input } from './travel'
 
-export function gestures(current: () => HTMLElement, move: (dy: number, source: Input) => void,
-                         release: (flick: boolean, cancel: boolean) => void) {
-  function canRead(dy: number) {
-    const el = current()
-    return dy < 0 ? el.scrollTop > 1 : el.scrollHeight - el.clientHeight - el.scrollTop > 1
-  }
+interface Handlers {
+  canRead(dy: number): boolean
+  move(dy: number, source: Input, fresh: boolean): void
+  release(cancel: boolean): void
+}
 
-  const wheel = new WheelBurst()
+function startsInNote(target: Element) {
+  if (target.closest('article')) return true
+  // On short stacked screens the device can push the first paragraph below
+  // the fold. Let a drag on the lead-in bring it into view.
+  const note = target.closest('.spread')?.querySelector('article')
+  return !!note && note.getBoundingClientRect().top > innerHeight * .75
+}
+
+export function gestures(main: HTMLElement, handlers: Handlers) {
   const excluded = 'nav,.device,input,textarea,select,[contenteditable]'
-  let touch: 'pending' | 'chapter' | undefined
+  let owner: 'reading' | 'chapter' | 'spent' | undefined
+  let lastWheel = -Infinity
+  let touch: 'pending' | 'note' | 'chapter' | undefined
+
   addEventListener('wheel', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)
-        || touch || (e.target as Element).closest(excluded) || document.querySelector('[data-moving]')) return
-    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
-    const owner = wheel.begin(e.timeStamp, () => canRead(dy))
-    if (owner === 'article') return
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !e.deltaY ||
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) || touch || document.querySelector('[data-moving]')) return
+    const target = e.target as Element
+    if (target.closest(excluded)) return
+    const fresh = e.timeStamp - lastWheel >= 160
+    lastWheel = e.timeStamp
+    // Resolve direction once. The tail of a gesture that reached the last
+    // line still belongs to the note. A new outward gesture can turn the page.
+    if (fresh) {
+      owner = !main.inert && startsInNote(target) && handlers.canRead(e.deltaY) ? 'reading' : 'chapter'
+    }
+    if (owner === 'reading' && !main.inert && (fresh || startsInNote(target))) return
     e.preventDefault()
-    if (owner === 'chapter') move(dy, 'wheel')
+    if (owner !== 'chapter') return
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1
+    handlers.move(e.deltaY * unit, 'wheel', fresh)
   }, {passive:false})
 
-  let startX = 0, startY = 0, startTime = 0, last = 0, direction = 0
+  let startX = 0, lastY = 0
   function finishTouch(cancel: boolean) {
-    if (touch === 'chapter') {
-      const distance = (startY - last) * direction
-      const velocity = distance / Math.max(1, performance.now() - startTime)
-      release(velocity > .45 && distance > 36, cancel)
-    }
+    if (touch === 'chapter') handlers.release(cancel)
     touch = undefined
   }
   addEventListener('touchstart', e => {
     if (touch) finishTouch(true)
-    if (e.touches.length !== 1 || (e.target as Element).closest('button,a,summary,.cards,' + excluded)) return
-    touch = 'pending'
-    last = startY = e.touches[0].clientY
+    const target = e.target as Element
+    if (e.touches.length !== 1 || target.closest('summary,.cards,' + excluded) ||
+        document.querySelector('[data-moving]')) return
+    const note = !main.inert && startsInNote(target)
+    if (!note && target.closest('button,a')) return
+    touch = note ? 'note' : 'pending'
+    lastY = e.touches[0].clientY
     startX = e.touches[0].clientX
-    startTime = performance.now()
   }, {passive:true})
   addEventListener('touchmove', e => {
     if (!touch || e.touches.length !== 1 || !e.cancelable) return
     const {clientX, clientY} = e.touches[0]
-    if (touch === 'pending') {
-      if (Math.abs(clientY-startY) < Math.abs(clientX-startX) || canRead(startY-clientY)) {
-        touch = undefined
-        return
-      }
-      direction = Math.sign(startY-clientY)
-      touch = 'chapter'
+    const dy = lastY - clientY
+    const fresh = touch !== 'chapter'
+    if ((fresh && Math.abs(dy) < Math.abs(clientX-startX)) ||
+        (touch === 'note' && dy && !main.inert && handlers.canRead(dy))) {
+      touch = undefined
+      return
     }
+    if (!dy) return
+    touch = 'chapter'
     e.preventDefault()
-    move(last - clientY,'touch')
-    last = clientY
+    handlers.move(dy, 'touch', fresh)
+    lastY = clientY
   }, {passive:false})
   addEventListener('touchend', () => finishTouch(false))
   addEventListener('touchcancel', () => finishTouch(true))
   return {
-    canRead,
     consume() {
-      wheel.consume()
+      if (owner) owner = 'spent'
       touch = undefined
     },
   }

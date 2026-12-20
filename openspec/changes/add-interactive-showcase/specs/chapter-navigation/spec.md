@@ -36,7 +36,7 @@ An eligible vertical wheel or touch gesture SHALL drive a single circular clip o
 
 ### Requirement: One owner for each interaction
 
-A pointer sequence SHALL retain its initial owner until release or cancellation. Game keys, device input, text selection, links, browser shortcuts and page navigation SHALL remain independent. A single wheel or touch gesture SHALL commit at most one adjacent chapter, including inertial events.
+A pointer sequence SHALL retain its initial owner until release or cancellation. Game keys, device input, text selection, links, browser shortcuts and page navigation SHALL remain independent. Page input SHALL support continuous travel across chapters with an interval of fully visible content between reveals.
 
 #### Scenario: Captured gesture crosses a boundary
 
@@ -45,8 +45,15 @@ A pointer sequence SHALL retain its initial owner until release or cancellation.
 
 #### Scenario: Read through the last paragraph
 
-- **WHEN** a long article can scroll in the requested direction
-- **THEN** the article consumes the gesture, including its momentum at the edge, while a subsequent outward gesture at that edge can navigate to the adjacent chapter
+- **WHEN** wheel or touch input begins in a settled chapter's article with room to scroll in that direction
+- **THEN** the article retains that gesture through its inertial tail, including when it reaches an edge
+- **AND** a fresh outward gesture at the edge or a gesture on a note that fits controls the chapter transition immediately
+- **AND** a new gesture in the margins controls chapter progress independently of the reading offset
+
+#### Scenario: Cross the article during a turn
+
+- **WHEN** the pointer or a new swipe lands over either article during an active or paused transition
+- **THEN** the chapter timeline retains control and both reading offsets remain unchanged until the destination settles or the turn is cancelled
 
 #### Scenario: Reach the outer limits
 

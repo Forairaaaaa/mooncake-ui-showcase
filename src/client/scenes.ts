@@ -7,6 +7,7 @@ export interface Scene {
 }
 
 export interface Transition {
+  readonly duration: number
   measure(): void
   draw(progress: number): void
   reset(): void

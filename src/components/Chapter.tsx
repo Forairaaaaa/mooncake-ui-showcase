@@ -26,7 +26,8 @@ export function Chapter({story, body, src}: Props) {
           <span>{title}</span>
         </div>
         {demo === 'tab5' ? <Tab5 src={src}/> : <Handheld kind={demo} src={src}/>}
-        <article data-layer="body" dangerouslySetInnerHTML={{__html: article}}/>
+        <article data-layer="body" aria-labelledby={headingId} tabIndex={0}
+          dangerouslySetInnerHTML={{__html: article}}/>
       </div>
     </section>
   )

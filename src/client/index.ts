@@ -2,7 +2,7 @@ import { activateFigures } from './figures'
 import { readScenes } from './scenes'
 import { chapters } from './navigation/chapters'
 import { idle } from './motion/idle'
-import { reveal } from './motion/transition'
+import { sceneTransition } from './motion/transition'
 import { deck } from './runtime/deck'
 import { attachDevice } from './runtime/tab5'
 import { attachHandheld } from './runtime/handheld'
@@ -13,14 +13,14 @@ const cover = scenes[0]
 const games = deck(cover.panel, main.dataset.games!)
 activateFigures()
 
-// Only a committed change of scene transfers input and starts a new runtime.
+// A held transition can show the device while navigation still owns input.
 let leave = () => {}
-chapters(scenes, {
-  transition: reveal,
+chapters(main, scenes, {
+  transition: sceneTransition,
   resetInput: games.resetInput,
-  activate(scene) {
+  activate(scene, resume) {
     leave()
-    games.visit(scene === cover)
+    games.visit(scene === cover, resume)
     const device = scene.panel.querySelector<HTMLElement>('.device')
     const attach = device?.dataset.kind ? attachHandheld : attachDevice
     const dispose = device && attach(device)

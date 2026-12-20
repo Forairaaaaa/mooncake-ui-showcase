@@ -13,17 +13,23 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 #### Scenario: Single step or nudge
 
 - **WHEN** a visitor sends a deliberate 100 CSS pixel wheel step on the cover
-- **THEN** the disc advances on consecutive frames without waiting for a quiet interval and reaches the next chapter
-- **AND** a separate small 12 pixel nudge returns to the source with no new history entry
+- **THEN** the disc advances on consecutive frames and holds the requested partial position without further chapter ticks
+- **AND** further input resumes from that position without an intermediate history entry
 
 #### Scenario: Reverse before completion
 
 - **WHEN** a visitor reverses a partial turn or cancels a touch
 - **THEN** motion returns from the visible position without a jump, a stale clip or a new address
 
+#### Scenario: A delayed layer remains on the timeline
+
+- **WHEN** the first track has finished and another track is still running or paused
+- **THEN** neither scene accepts reading or device input and further scrolling over the article controls the timeline
+- **AND** a resize or reversal keeps every track on the same playhead until the full transition ends
+
 ### Requirement: Ready on arrival
 
-A completed transition SHALL expose the destination immediately and consume subsequent momentum from the same gesture without changing the chapter or its reading offset.
+A completed transition SHALL expose the destination immediately. The interval between reveals SHALL absorb residual movement without affecting the reading offset. Sustained scrolling SHALL continue into the next reveal.
 
 #### Scenario: Inertia after a fast turn
 
@@ -34,7 +40,7 @@ A completed transition SHALL expose the destination immediately and consume subs
 #### Scenario: Fresh input after the tail
 
 - **WHEN** a new gesture starts in a scrollable article
-- **THEN** it scrolls the article normally and a later outward gesture at its edge may turn a page
+- **THEN** the article keeps the gesture until its tail ends, and a fresh gesture switches chapters only if the note has no remaining space in that direction
 
 ### Requirement: Interruptible scenes
 

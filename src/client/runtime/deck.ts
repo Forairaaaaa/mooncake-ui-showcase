@@ -298,19 +298,21 @@ export function deck(root: HTMLElement, src: string) {
   })
   return {
     resetInput,
-    visit(show:boolean) {
+    visit(show:boolean, resume: boolean) {
       active = show
       gsap.ticker.remove(frame)
       if (show) {
         if (game) {
-          newRound()
+          if (!resume) {
+            automatic()
+            newRound()
+          }
           gsap.ticker.add(frame)
         } else void load()
       } else {
         ++generation
         loading = false
         resetInput()
-        automatic()
       }
     },
   }

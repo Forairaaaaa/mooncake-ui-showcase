@@ -25,13 +25,6 @@ section[data-side] {
   height: var(--bottom-edge);
   background: linear-gradient(transparent, var(--paper) var(--bottom-fade));
 }
-.paged article::after {
-  content: '';
-  position: fixed;
-  inset: auto 0 0;
-  height: calc(var(--bottom-edge) - var(--bottom-fade));
-}
-
 .spread {
   /* The 1920 wide draft sets aside 120 on each side and 105 between columns. */
   --note-width: 43.45%;
@@ -45,6 +38,23 @@ section[data-side] {
   grid-template-rows: auto 1fr;
   grid-template-areas: "device title" "device note";
 }
+/* A note has its own scrollport. Keep the faded tail inside it and the
+   blank space below the fade available for page gestures. */
+.paged .spread { height: 100dvh; grid-template-rows: auto minmax(0, 1fr) }
+.paged article {
+  --clearance: calc(2.6cqw + 1.25em);
+  --top: min(var(--clearance), var(--read-offset, 0px));
+  min-height: 0;
+  overflow-y: var(--reading-overflow, auto);
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  scroll-padding-block: var(--clearance) var(--bottom-fade);
+  mask-image: linear-gradient(transparent calc(var(--top) - 1.25em), black var(--top));
+  margin-bottom: calc(var(--bottom-edge) - var(--bottom-fade));
+  padding-bottom: calc(var(--bottom-fade) + 1em);
+}
+.paged article::-webkit-scrollbar { display: none }
+.paged main[inert] { --reading-overflow: hidden }
 [data-side=right] .spread {
   grid-template-columns: var(--note-width) minmax(0, 1fr);
   grid-template-areas: "title device" "note device";
@@ -245,4 +255,22 @@ html:not(.paged) article { padding-top: 1rem }
   [data-side=right] article { padding-inline-start: 0 }
   article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.45 }
   article h2 { font-size: 1.3em }
+}
+
+/* A stacked spread or a very short window needs the full screen to read.
+   Scroll the note and its lead-in together, with no nested scrollport. */
+@media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait), (height < 19rem) {
+  .paged .spread { height: auto }
+  .paged article {
+    overflow: visible;
+    mask-image: none;
+    margin-bottom: 0;
+    padding-bottom: calc(var(--bottom-edge) + 1em);
+  }
+  .paged .spread::after {
+    content: '';
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(var(--bottom-edge) - var(--bottom-fade));
+  }
 }

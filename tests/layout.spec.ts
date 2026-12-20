@@ -53,12 +53,13 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
       expect(edge).toBeGreaterThan(box.y + box.height)
       expect(edge - box.y - box.height).toBeLessThan(32)
     }
-    await section.evaluate(el => el.scrollTop = el.scrollHeight)
+    const reader = width < height ? section : section.locator('article')
+    await reader.evaluate(el => el.scrollTop = el.scrollHeight)
     expect(await canClick()).toBe(true)
     const end = (await section.locator('.demo-link').boundingBox())!
     const inset = await section.evaluate(el => parseFloat(getComputedStyle(el,'::after').height))
     expect(end.y+end.height).toBeLessThan(height-inset)
-    await section.evaluate(el => el.scrollTop = 0)
+    await reader.evaluate(el => el.scrollTop = 0)
     for (const scale of [1,2]) {
       await page.evaluate(scale => {
         document.documentElement.style.fontSize = scale*100+'%'
@@ -143,7 +144,10 @@ test('device proportions and reading space follow the viewport', async ({page}) 
   ]) {
     await test.step(width+'×'+height, async () => {
       await page.setViewportSize({width,height})
-      await section.evaluate(el => el.scrollTop = 0)
+      await section.evaluate(el => {
+        el.scrollTop = 0
+        el.querySelector('article')!.scrollTop = 0
+      })
       const device = await box('.tablet')
       const lcd = await box('.lcd')
       const article = await box('article')
@@ -180,7 +184,7 @@ test('device proportions and reading space follow the viewport', async ({page}) 
         expect(Math.abs(article.width - spread*.4345)).toBeLessThan(1)
         expect(Math.abs(article.x - device.x - device.width - (spread/16 - slot*.01))).toBeLessThan(1)
         for (const progress of [.5,1]) {
-          await section.evaluate((el,t) => el.scrollTop = t*(el.scrollHeight-el.clientHeight),progress)
+          await section.locator('article').evaluate((el,t) => el.scrollTop = t*(el.scrollHeight-el.clientHeight),progress)
           // scrollTop is rounded to whole pixels at the bottom of the article.
           expect(Math.abs((await box('.tablet')).y - device.y)).toBeLessThan(1)
         }

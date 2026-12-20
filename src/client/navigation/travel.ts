@@ -1,68 +1,65 @@
 export type Input = 'wheel' | 'touch'
-type Endpoint = 0 | 1
 
-export class WheelBurst {
-  owner: 'article' | 'chapter' | 'spent' | undefined
-  private last = -Infinity
+// Time constants in milliseconds. A finger stays close to the image, while
+// a wheel impulse has a longer acceleration and deceleration.
+const followTime = {wheel: 150, touch: 48}
 
-  begin(time: number, canRead: () => boolean) {
-    if (time - this.last >= 160 || !this.owner) {
-      this.owner = canRead() ? 'article' : 'chapter'
-    }
-    this.last = time
-    return this.owner
-  }
-
-  consume() {
-    if (this.owner === 'chapter') this.owner = 'spent'
-  }
+// Alternate one span of reveal with one span of fully visible paper. A long
+// scroll can cross several chapters without having to land on an exact pixel.
+function chapter(distance: number) {
+  const lower = Math.floor(distance / 2)
+  return lower + Math.min(1, distance - 2 * lower)
 }
 
 export class Travel {
-  position = 0
   private aim = 0
-  private distance = 0
-  private quiet = 0
-  private wheel = false
-  private glide?: { from: number, to: Endpoint, duration: number, age: number }
+  private scroll = 0
+  private visible = 0
+  private origin = 0
+  private source: Input = 'wheel'
 
-  input(delta: number, height: number, source: Input) {
-    const span = .8 * height
-    this.wheel = source === 'wheel'
-    this.distance = Math.max(0,Math.min(span,this.distance + delta))
-    this.aim = this.distance / span
-    if (this.wheel && delta > 0 && this.glide?.to === 1) {
-      if (this.aim === 1 && this.glide.duration - this.glide.age > 124) this.finish(1,124)
-      return
+  constructor(private readonly count: number) {}
+
+  get position() { return chapter(this.visible) }
+  get destination() { return chapter(this.aim) }
+  get moving() { return this.visible !== this.aim }
+
+  seek(index: number) {
+    this.scroll = this.visible = this.aim = this.origin = 2 * index
+  }
+
+  private target(value: number) {
+    this.aim = value
+    // Drop momentum past a reversed target, keeping the current image intact.
+    const low = Math.min(this.visible, value), high = Math.max(this.visible, value)
+    this.scroll = Math.max(low, Math.min(high, this.scroll))
+  }
+
+  input(delta: number, height: number, source: Input, fresh: boolean) {
+    this.source = source
+    if (fresh) {
+      // Skip any remaining blank travel when starting on a resting chapter.
+      const page = this.position
+      if (Number.isInteger(page) && page === this.destination) {
+        this.scroll = this.visible = this.aim = Math.max(0, 2 * page - (delta < 0 ? 1 : 0))
+      }
+      this.origin = this.aim
     }
-    this.glide = undefined
-    if (!this.commits || delta < 0 || delta >= 5) this.quiet = 0
-    if (this.wheel && this.aim === 1) this.finish(1,124)
+    const span = height * (source === 'touch' ? .6 : .8)
+    const next = Math.max(0, Math.min(2 * (this.count - 1), this.aim + delta / span))
+    this.target(Math.abs(next - Math.round(next)) < 1e-8 ? Math.round(next) : next)
   }
 
-  get commits() {
-    return this.aim >= .5 || (this.wheel && this.distance >= 75)
-  }
+  cancel() { this.target(this.origin) }
 
-  release(flick: boolean, cancel: boolean) {
-    this.finish(!cancel && (this.commits || flick) ? 1 : 0)
-  }
-
-  finish(to: Endpoint, duration = Math.max(100, Math.abs(to - this.position) * 475)) {
-    this.glide = {from:this.position, to, duration, age:0}
-  }
-
-  advance(ms: number): Endpoint | undefined {
-    if (!this.glide) {
-      this.position += (this.aim - this.position) * -Math.expm1(-ms / 39)
-      this.quiet += ms
-      if (this.wheel && this.quiet >= 46) this.release(false, false)
-      return
-    }
-    const glide = this.glide
-    glide.age += ms
-    const t = Math.min(1, glide.age / glide.duration)
-    this.position = glide.from + (glide.to - glide.from) * t * (2 - t)
-    if (t === 1) return glide.to
+  advance(ms: number) {
+    // Scroll follows input, then the reveal follows scroll. Integrate both
+    // exponential filters together so 60 and 120 Hz trace the same curve.
+    const t = ms / followTime[this.source]
+    const decay = Math.exp(-t)
+    const lag = this.scroll - this.aim
+    this.scroll = this.aim + lag * decay
+    this.visible = this.aim + (this.visible - this.aim + t * lag) * decay
+    if (Math.abs(this.aim - this.visible) < .0005) this.visible = this.scroll = this.aim
   }
 }

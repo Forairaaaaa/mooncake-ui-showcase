@@ -4,6 +4,10 @@ Play Stack and Trail on the cover, then explore how [MooncakeUI](https://github.
 
 Tap the centre of the front card to take over without steering. Steer with WASD, the arrow keys or a tap near an edge. Drag sideways, tap the exposed rear edge or press Enter on the focused card to start the other game. Use the chapter menu or Page Down to continue.
 
+Scroll or swipe in the margins to move between chapters. Stop partway to hold the reveal, reverse to retrace it, or press Escape to return to the last full chapter. While a transition is running or paused, scrolling anywhere on the spread controls that transition.
+
+Scroll over a note to read it. At the last line, start another downward scroll to continue to the next chapter. The same rule applies in reverse at the first line. A note that fits the screen lets you change chapters immediately. Page Up and Page Down follow the same rules when the note has keyboard focus. With reduced motion enabled, navigation goes directly to the selected chapter.
+
 - **Tab5** runs the [web demo](https://github.com/m5stack/M5Tab5-UserDemo) in the tablet.
 - **Stopwatch** runs the [M5Stack stopwatch model and view](https://github.com/m5stack/M5StopWatch-UserDemo/tree/main/main/apps/app_stopwatch) in a web host. The [C152 structure model](https://github.com/m5stack/M5_Hardware/tree/master/Products/C152_StopWatch/Structures) defines the face and button profiles. Blue (B) starts or stops, yellow (A) records a lap or resets. Press red to reset or turn on, double press to turn off. Drag the lap list to scroll.
 - **iPod** runs [Cover Flow](https://github.com/Forairaaaaa/mooncake-ui/tree/main/examples/apps/l1_cover_flow) on a 640 × 480 canvas in a separate silver case. The [iPod classic dimensions](https://support.apple.com/en-us/112601) and [silver front view](https://support.apple.com/en-us/103823) determine the screen opening and wheel placement. Turn the wheel, drag the screen or use the arrow keys. Select opens a sleeve and Menu closes it. Play changes the indicator only. There is no audio.
@@ -26,6 +30,8 @@ Open the [local site](http://127.0.0.1:4321/mooncake-ui-showcase/) on the port V
 
 - [Vite](vite.config.ts) calls the [static renderer](src/site/showcase.tsx) during development and production builds. Preact renders TSX to HTML at build time. The browser loads the [TypeScript client](src/client/index.ts) and GSAP without hydration.
 - Each [scene](src/client/scenes.ts) exposes its root, title, panel and optional article. [Navigation](src/client/navigation/chapters.ts) owns input, history and focus. The [transition](src/client/motion/transition.ts) receives both scenes and progress from 0 to 1. [Runtimes](src/client/runtime/) handle game and device input and rendering.
+- [Gestures](src/client/navigation/gestures.ts) assigns each wheel burst or swipe to its starting surface. [Travel](src/client/navigation/travel.ts) maps signed page movement to chapter progress. [Reading](src/client/navigation/reading.ts) tracks each native reading position across layout changes and history navigation.
+- Compose chapter effects in [the scene timeline](src/client/motion/transition.ts). Each track receives the same paused GSAP timeline and the earlier and later scenes. Schedule title, panel and article tweens at their own times. Scrolling seeks the entire sequence in either direction. Only the endpoint of the full sequence restores interaction.
 - To add a note, copy [the Tab5 story](src/stories/tab5/index.md) into a new folder under `src/stories`. Choose a unique slug and order. Set `draft: true` to exclude it from the site. The [catalog](src/catalog.ts) validates the YAML front matter.
 - Put captioned illustrations beside the note. Write `![Alt text](./panel.png "Caption")` in its own paragraph, or use `./panel.png#thumbnail` for an expandable image. The build reads the image dimensions and bundles the file.
 

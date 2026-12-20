@@ -34,6 +34,7 @@ async function sample(page, deltas) {
     const initial = now()
     for (let i = 0; i < deltas.length || !painted; ++i) {
       if (now() > 6000) throw Error('Chapter or device failed to settle')
+      if (i >= deltas.length && saturated == null && now() - changes.at(-1) > 250) break
       if (i < deltas.length) {
         const deltaY = deltas[i]
         total += deltaY
@@ -43,14 +44,24 @@ async function sample(page, deltas) {
       frames.push(await next())
     }
     observer.disconnect()
-    if (!unlocked || changes.length < 2) throw Error('Missing timing samples')
-    const gaps = frames.slice(1).map((t,i) => t-frames[i]).sort((a,b)=>a-b)
+    if (changes.length < 2) throw Error('Missing timing samples')
+    if (saturated == null && (!page.style.clipPath || location.hash || painted)) {
+      throw Error('A partial scroll did not hold its position')
+    }
+    if (saturated != null && !unlocked) throw Error('The chapter did not become interactive')
+    const intervals = frames.slice(1).map((t,i) => t-frames[i])
+    const gaps = [...intervals].sort((a,b)=>a-b)
+    const before = intervals.filter((_,i) => unlocked == null || frames[i+1]-start <= unlocked)
+    const after = intervals.filter((_,i) => unlocked != null && frames[i]-start >= unlocked)
     const median = gaps[Math.floor(gaps.length/2)]
     const ms = n => Math.round(n * 10) / 10
     return {
       firstChange:ms(changes[0]-initial), firstGap:ms(changes[1]-changes[0]),
-      usable:ms(unlocked-initial), afterFullInput:saturated == null ? null : ms(unlocked-saturated),
-      devicePaint:ms(painted-initial), countWrites:writes,
+      held: saturated == null, usable:unlocked == null ? null : ms(unlocked-initial),
+      afterFullInput:saturated == null ? null : ms(unlocked-saturated),
+      devicePaint:painted == null ? null : ms(painted-initial), countWrites:writes,
+      worstBeforeArrival:before.length ? ms(Math.max(...before)) : null,
+      worstAfterArrival:after.length ? ms(Math.max(...after)) : null,
       median:ms(median), p95:ms(gaps[Math.ceil(gaps.length*.95)-1]), worst:ms(gaps.at(-1)),
       longFrames:gaps.filter(gap=>gap > 1.5*median).length
     }
