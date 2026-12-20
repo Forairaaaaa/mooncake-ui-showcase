@@ -92,16 +92,16 @@ test('late fonts, 200% text and long links',async ({page})=>{
   await expect(page).toHaveURL(/#tab5$/)
   release()
   await page.evaluate(()=>document.fonts.ready)
-  await expect(page.locator('article h2')).toHaveCount(1)
-  await expect(page.locator('article h2')).toHaveCSS('clip-path','none')
+  await expect(page.locator('#tab5 article h2')).toHaveCount(1)
+  await expect(page.locator('#tab5 article h2')).toHaveCSS('clip-path','none')
   await page.evaluate(()=>{
     document.documentElement.style.fontSize='200%'
-    document.querySelector('.demo-link')!.textContent='link'.repeat(70)
+    document.querySelector('#tab5 .demo-link')!.textContent='link'.repeat(70)
   })
   const section=page.locator('#tab5')
   await section.evaluate(el=>el.scrollTop=el.scrollHeight)
   expect(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
-  await expect(page.locator('.demo-link')).toBeInViewport()
+  await expect(page.locator('#tab5 .demo-link')).toBeInViewport()
   await expect(page.locator('.count')).toBeInViewport()
   await expect(page.locator('summary')).toBeInViewport()
 })
@@ -109,7 +109,7 @@ test('late fonts, 200% text and long links',async ({page})=>{
 test('device proportions and reading space follow the viewport', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#tab5')
-  await page.waitForSelector('.device[data-ready]')
+  await page.waitForSelector('#tab5 .device[data-ready]')
   await page.evaluate(() => document.fonts.ready)
   const section = page.locator('#tab5')
   const box = async (selector:string) => (await section.locator(selector).first().boundingBox())!
@@ -164,7 +164,7 @@ test('headlines use measured width and accept a per-story override',async ({page
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./#tab5')
   await page.evaluate(()=>document.fonts.ready)
-  const title = page.locator('.display')
+  const title = page.locator('#tab5 .display')
   const word = title.locator('span')
   await expect(title).toHaveCSS('text-align','right')
   await word.evaluate(el=>el.textContent='Stopwatch')
@@ -182,4 +182,30 @@ test('headlines use measured width and accept a per-story override',async ({page
   await expect(title).toHaveCSS('text-align','left')
   await word.evaluate(el=>el.textContent='Tab5')
   await expect(title).toHaveCSS('text-align','right')
+})
+
+test('the three Page 123 titles share a baseline and the watch overlaps the last letter', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  for (const slug of ['tab5','ipod','stopwatch']) {
+    await page.goto('./#'+slug)
+    const chapter = page.locator('#'+slug)
+    await expect(chapter).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const [width,height] of [[1920,1080],[1440,900]]) {
+      await page.setViewportSize({width,height})
+      const scale = width/1920
+      const title = chapter.locator('.display span')
+      const box = (await title.boundingBox())!
+      const heading = (await chapter.locator('h2').boundingBox())!
+      expect(box.height).toBeCloseTo(300*scale,0)
+      expect(box.y).toBeCloseTo(height/2 - 437*scale,0)
+      expect(heading.y).toBeCloseTo(height/2 - 145*scale,0)
+      expect(heading.x).toBeCloseTo((slug === 'stopwatch' ? 136 : 1070)*scale,0)
+      if (slug === 'stopwatch') {
+        const watch = (await chapter.locator('.device').boundingBox())!
+        expect(box.x+box.width).toBeGreaterThan(watch.x + .4*watch.width)
+        expect(box.y + box.height*.82).toBeGreaterThan(watch.y)
+      }
+    }
+  }
 })

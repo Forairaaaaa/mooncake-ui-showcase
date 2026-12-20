@@ -45,34 +45,37 @@ function floatCards(deck: HTMLElement) {
 }
 
 function floatDevice(device: HTMLElement) {
-  const face = device.querySelector<HTMLElement>('.tablet')!
+  const face = device.querySelector<HTMLElement>('.tablet,.housing')!
   const shade = device.querySelector<HTMLElement>('.shadow')!
-  const frame = device.querySelector('iframe')!
+  const frame = device.querySelector('iframe')
   const motion = createMotion()
   const orientation = {pitch:0, yaw:0}
   // The LCD projection and the emulated accelerometer use the same angles.
-  Object.assign(frame, {tab5Pose: orientation})
+  if (frame) Object.assign(frame, {tab5Pose: orientation})
   let width = device.getBoundingClientRect().width
   const observer = new ResizeObserver(([entry]) => { width = entry.contentRect.width })
   observer.observe(device)
-  const lcd = frame.contentWindow!
+  const lcd = frame?.contentWindow
   const events = new AbortController()
   const {signal} = events
   let hover = device.matches(':hover'), pressed = false
   function enter(e: PointerEvent) { if (e.pointerType !== 'touch') hover = true }
   function leave(e: PointerEvent) { if (e.pointerType !== 'touch') hover = false }
   function release(e: PointerEvent) {
+    if (!pressed && !lcd) return
     pressed = false
     // Capture can leave :hover stuck on the iframe after an off-screen release.
-    hover = e.pointerType === 'touch' || (e.clientX >= 0 && e.clientX < lcd.innerWidth &&
-      e.clientY >= 0 && e.clientY < lcd.innerHeight)
+    hover = e.pointerType === 'touch' || (lcd ? (e.clientX >= 0 && e.clientX < lcd.innerWidth &&
+      e.clientY >= 0 && e.clientY < lcd.innerHeight) : device.matches(':hover'))
   }
   device.addEventListener('pointerenter',enter,{signal})
   device.addEventListener('pointerleave',leave,{signal})
-  lcd.addEventListener('pointerdown',() => { pressed = true },{signal})
-  lcd.addEventListener('pointerup',release,{signal})
-  lcd.addEventListener('pointercancel',release,{signal})
-  lcd.addEventListener('blur',() => { pressed = hover = false },{signal})
+  const panel = lcd ?? device
+  const host = lcd ?? window
+  panel.addEventListener('pointerdown',() => { pressed = true },{signal})
+  host.addEventListener('pointerup',release,{signal})
+  host.addEventListener('pointercancel',release,{signal})
+  host.addEventListener('blur',() => { pressed = hover = false },{signal})
   window.addEventListener('pointerdown',e => {
     if (e.pointerType === 'touch') hover = device.contains(e.target as Node)
   },{signal})
@@ -83,7 +86,7 @@ function floatDevice(device: HTMLElement) {
   return {
     tick(dt: number) {
       // The stationary outer box and projected face both count as hover.
-      const pose = motion(dt,hover || pressed)
+      const pose = motion(dt,hover || pressed || (!lcd && device.matches(':has(:focus-visible)')))
       if (!pose) {
         if (face.style.transform) reset()
         return

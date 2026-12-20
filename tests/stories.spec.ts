@@ -24,16 +24,16 @@ test('no script reading order', async ({browser,baseURL}) => {
   await page.locator('summary').click()
   await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(page.locator('article h2')).toBeVisible()
-  await expect(page.locator('.demo-link')).toHaveAttribute('href', /^https:/)
-  expect(await page.locator('article').innerText()).toContain('GPIO')
+  await expect(page.locator('#tab5 article h2')).toBeVisible()
+  await expect(page.locator('#tab5 .demo-link')).toHaveAttribute('href', /^https:/)
+  expect(await page.locator('#tab5 article').innerText()).toContain('GPIO')
   await page.close()
 })
 
 test('only the selected thumbnail expands in the article',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#tab5')
-  const article = page.locator('article')
+  const article = page.locator('#tab5 article')
   // Exercise the optional MDX controls without publishing sample images.
   await article.evaluate(el=>{
     const figure = '<figure data-size="thumbnail"><span class="illustration" style="aspect-ratio:16/9">' +

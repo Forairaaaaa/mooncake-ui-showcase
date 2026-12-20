@@ -1,0 +1,233 @@
+--- a/prepare_assets.py
++++ b/prepare_assets.py
+@@ -245,5 +245,5 @@
+                 cropped = rgb.crop((left, top, left + side, top + side))
+                 resized = cropped.resize((COVER_SIZE, COVER_SIZE), Image.Resampling.LANCZOS)
+-                pixels = list(encode_pixels(resized.tobytes(), "rgb565", (0, 0, 0)))
++                pixels = list(encode_pixels(resized.tobytes(), "argb8888", (0, 0, 0)))
+         except OSError:
+             continue
+@@ -265,5 +265,5 @@
+
+     print(f"Baked Cover Flow catalog ({len(albums)} albums from iTunes Lookup API, "
+-          f"{COVER_SIZE}x{COVER_SIZE} RGB565)")
++          f"{COVER_SIZE}x{COVER_SIZE} ARGB8888)")
+     return albums
+
+@@ -307,13 +307,13 @@
+     if albums:
+         for idx, album in enumerate(albums):
+-            lines.append(f"inline constexpr uint16_t kCoverData{idx}[] = {{")
++            lines.append(f"inline constexpr uint32_t kCoverData{idx}[] = {{")
+             it = iter(album["pixels"])
+             while chunk := list(itertools.islice(it, 12)):
+-                lines.append("    " + ", ".join(f"0x{v:04x}" for v in chunk) + ",")
++                lines.append("    " + ", ".join(f"0x{v:08x}" for v in chunk) + ",")
+             lines.append("};")
+             lines.append(
+                 f"inline constexpr render::SurfaceView kCoverView{idx}{{"
+-                f"kCoverData{idx}, {COVER_SIZE}, {COVER_SIZE}, {COVER_SIZE * 2}, "
+-                f"render::PixelFormat::kRgb565}};"
++                f"kCoverData{idx}, {COVER_SIZE}, {COVER_SIZE}, {COVER_SIZE * 4}, "
++                f"render::PixelFormat::kArgb8888}};"
+             )
+             lines.append(f"inline constexpr BakedTrack kTracks{idx}[] = {{")
+--- a/click_wheel.cc
++++ b/click_wheel.cc
+@@ -91,9 +91,5 @@
+   radius_ = diameter / 2;
+-  inner_radius_ = static_cast<int16_t>(std::lround(0.375f * radius_));
+-  const int16_t size = 2 * radius_ + 4;
+-  if (surface_.Create(allocator, size, size, PixelFormat::kArgb8888) != RenderStatus::kOk) {
+-    return false;
+-  }
+-  PaintWheel();
++  // The browser paints the wheel. Match the centre key to the web case.
++  inner_radius_ = static_cast<int16_t>(std::lround(0.367f * radius_));
+   return true;
+ }
+--- a/app.cc
++++ b/app.cc
+@@ -288,5 +288,5 @@
+   const float pixel = 1.0f / surface.width;
+   for (int y = 0; y < surface.height; ++y) {
+-    auto* row = surface.RowPtr(y);
++    auto* row = surface.RowArgb8888(y);
+     const float v = (y + 0.5f) * pixel;
+     const Color slate = Gradient(Color::FromHex(0x567596), Color::FromHex(0x345274),
+@@ -298,5 +298,5 @@
+       const Color bg = Color::Lerp(slate, Color::FromHex(0x0c192a), 0.30f * shadow);
+       const float note = std::clamp(0.5f - NoteDistance(u, v) / pixel, 0.0f, 1.0f);
+-      row[x] = Color::Lerp(bg, note_fill, note).ToRgb565();
++      row[x] = Color::Lerp(bg, note_fill, note).ToPremulArgb8888();
+     }
+   }
+@@ -538,6 +538,7 @@
+     stage_left_ = (host.caps.width - kStageWidth * scale_) * 0.5f;
+     stage_top_ = (host.caps.height - kStageHeight * scale_) * 0.5f;
+-    portrait_ = host.caps.height > host.caps.width;
++    // The web case provides the Click Wheel separately from the 4:3 display.
++    portrait_ = false;
+-    if (portrait_ && !InitPortrait(host)) {
++    if (!wheel_.Init(*host.allocator, {320, 800}, 400)) {
+       Shutdown();
+       return false;
+@@ -576,9 +578,8 @@
+     caption_origin_ = {static_cast<int16_t>(std::floor(caption_x)),
+                        static_cast<int16_t>(std::floor(caption_y))};
+-    if (!Allocate(*host.allocator, cover_, kCoverTexSize, kCoverTexSize, PixelFormat::kRgb565) ||
++    if (!Allocate(*host.allocator, cover_, kCoverTexSize, kCoverTexSize) ||
+         !Allocate(*host.allocator, status_art_, kStatusTexWidth, kStatusTexHeight) ||
+-        !Allocate(*host.allocator, status_bar_, stage_clip_.width, std::max<int16_t>(1, bar_h),
+-                  PixelFormat::kRgb565) ||
+-        !Allocate(*host.allocator, card_, kCardTexWidth, kCardTexHeight, PixelFormat::kRgb565) ||
++        !Allocate(*host.allocator, status_bar_, stage_clip_.width, std::max<int16_t>(1, bar_h)) ||
++        !Allocate(*host.allocator, card_, kCardTexWidth, kCardTexHeight) ||
+         !Allocate(*host.allocator, caption_art_, kCaptionTexWidth, kCaptionTexHeight) ||
+         !Allocate(*host.allocator, caption_,
+@@ -670,7 +671,7 @@
+     using core::InputEventType;
+     using core::KeyCode;
+-    if (portrait_ && (event.type == InputEventType::kPointerDown ||
+-                      event.type == InputEventType::kPointerMove ||
+-                      event.type == InputEventType::kPointerUp)) {
++    if (event.type == InputEventType::kPointerDown ||
++        event.type == InputEventType::kPointerMove ||
++        event.type == InputEventType::kPointerUp) {
+       HandlePortraitPointer(event);
+       return;
+@@ -786,8 +787,7 @@
+   }
+
++  bool NeedsRedraw() const override { return InMotion(); }
++
+  private:
+-#if MCUI_COVER_FLOW_SHELF_CACHE
+-  enum class WingStatus { kInvalid, kReady, kUnavailable };
+-
+   bool InMotion() const {
+     return velocity_ != 0 || position_ != selected_item_ || cruise_.active || flow_lean_.active ||
+@@ -797,4 +797,7 @@
+            });
+   }
++
++#if MCUI_COVER_FLOW_SHELF_CACHE
++  enum class WingStatus { kInvalid, kReady, kUnavailable };
+
+   void ClearShelfCache() {
+@@ -1358,10 +1361,10 @@
+       }
+
+-      auto* pixels = surface.RowPtr(y);
+-      std::fill_n(pixels, surface.width, (y < kBorderWidth ? kBorder : fill).ToRgb565());
+-      std::fill_n(pixels, kBorderWidth, kBorder.ToRgb565());
+-      std::fill_n(pixels + surface.width - kBorderWidth, kBorderWidth, kBorder.ToRgb565());
++      auto* pixels = surface.RowArgb8888(y);
++      std::fill_n(pixels, surface.width, (y < kBorderWidth ? kBorder : fill).ToPremulArgb8888());
++      std::fill_n(pixels, kBorderWidth, kBorder.ToPremulArgb8888());
++      std::fill_n(pixels + surface.width - kBorderWidth, kBorderWidth, kBorder.ToPremulArgb8888());
+       if (show_scroll && y >= thumb_top && y < thumb_bot) {
+-        std::fill(pixels + kScrollX0, pixels + kScrollX1, kThumb.ToRgb565());
++        std::fill(pixels + kScrollX0, pixels + kScrollX1, kThumb.ToPremulArgb8888());
+       }
+     }
+@@ -1572,5 +1575,5 @@
+       const auto& closer = sleeves_[j];
+       const auto& face = closer.face;
+-      if (!closer.valid || closer.texture.format != PixelFormat::kRgb565 ||
++      if (!closer.valid || closer.texture.format != PixelFormat::kArgb8888 ||
+           !std::all_of(face.begin(), face.end(), [](const auto& p) { return p.color.a == 255; })) {
+         continue;
+--- a/stopwatch_view.h
++++ b/stopwatch_view.h
+@@ -7,7 +7,6 @@
+
+ #include "../model/stopwatch.h"
+-#include <arc_clock_surface.h>
++#include <draw_arc_clock.h>
+ #include <mooncake_ui/core/animator.h>
+-#include <mooncake_ui/render/software_rasterizer.h>
+ #include <array>
+ #include <vector>
+@@ -19,4 +18,5 @@
+     StopwatchView();
+     void update();
++    bool animating() const;
+
+ private:
+@@ -35,5 +35,4 @@
+     };
+
+-    static constexpr int16_t StripRows      = 16;
+     static constexpr size_t CommandCapacity = 40;
+
+@@ -56,11 +55,6 @@
+
+     const mcui::render::DisplayCaps _caps;
+-    std::vector<uint16_t> _strip;
+     std::array<mcui::render::DrawCmd, CommandCapacity> _commands{};
+-    std::array<mcui::render::DrawCmd, CommandCapacity> _previous{};
+     mcui::render::DisplayList _list;
+-    mcui::render::SoftwareRasterizer _rasterizer;
+-    ArcClockSurface _clock{mcui::render::Color::FromHex(0xcdebf9)};
+-    mcui::render::Compositor _compositor;
+
+     Rect button_bounds(TouchTarget target);
+--- a/view.cpp
++++ b/view.cpp
+@@ -106,14 +106,14 @@
+       _last_clock_poll(_last_update),
+       _minute(clock_minute()),
+-      _caps(GetHAL().getMooncakeDisplay().Caps()),
+-      _strip(_caps.width * StripRows),
+-      _list(_commands.data(), _commands.size()),
+-      _compositor(GetHAL().getMooncakeDisplay(), _rasterizer,
+-                  {.mode              = mcui::render::RenderMode::kPartialStrip,
+-                   .primary_surface   = {_strip.data(), _caps.width, StripRows, _caps.width, _caps.format},
+-                   .prev_cmd_storage  = _previous.data(),
+-                   .prev_cmd_capacity = _previous.size()})
+-{
+-    render();
++      _caps{.width = 466, .height = 466, .format = mcui::render::PixelFormat::kArgb8888},
++      _list(_commands.data(), _commands.size())
++{
++}
++
++bool StopwatchView::animating() const
++{
++    return _stopwatch.getState() == model::Stopwatch::State_t::Running ||
++           _left_press.active || _right_press.active || _lap_scroll.active ||
++           _last_update - _left_touch.changed_at <= 150 || _last_update - _right_touch.changed_at <= 150;
+ }
+
+@@ -122,11 +122,4 @@
+     auto& hal      = GetHAL();
+     const auto now = hal.millis();
+-    if (hal.refreshMooncakeFrameIfNeeded(_compositor)) {
+-        _touch_down           = false;
+-        _touch_target         = TouchTarget::None;
+-        _touch_button_pressed = false;
+-        if (_lap_scroll.dragging) _lap_scroll.EndDrag(0);
+-        _last_update = now;
+-    }
+     if (now - _last_clock_poll >= 1000) {
+         _minute          = clock_minute();
+@@ -249,10 +242,8 @@
+     const int cx          = screen.width / 2;
+
+-    _clock.Update(_rasterizer, screen, _minute, _caps.format);
+     _list.Clear();
+     Canvas canvas(_list, screen);
+-    if (_clock.View().Valid()) {
+-        canvas.BlitSurface(1, _clock.View(), _clock.Position(), _minute);
+-    }
++    const float radius = screen.height / 2.0F;
++    draw_arc_clock(canvas, 40, {float(cx), radius}, radius, _minute, Color::FromHex(0xcdebf9));
+
+     const auto state = _stopwatch.getState();
+@@ -297,4 +288,4 @@
+     }
+
+-    _compositor.RenderFrame(_list);
++    presentFrame(_list);
+ }

@@ -101,7 +101,7 @@ test('one canvas, a fresh opening on every swap and a single takeover cue',async
     await expect(page.locator('.score')).toHaveCSS('font-family',/Lora/)
     await expect(page.locator('.score')).toHaveText(/^\d{3,6}$/)
   }
-  await expect(page.locator('.count')).toHaveText('1/2')
+  await expect(page.locator('.count')).toHaveText('1/4')
 })
 
 test('both key groups and the caption fit small screens during the pop',async ({page})=>{

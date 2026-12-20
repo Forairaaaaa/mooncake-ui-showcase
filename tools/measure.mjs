@@ -4,7 +4,7 @@ import { origin, ready } from './measure-config.mjs'
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
-    for (const chapter of ['cover', 'tab5']) {
+    for (const chapter of Object.keys(ready)) {
       const samples = []
       for (let i = 0; i < 5; i++) {
         const page = await browser.newPage({viewport:{width:1920,height:1080}})

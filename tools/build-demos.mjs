@@ -27,6 +27,7 @@ function checkout(folder, repo, revision) {
 
 const tab = checkout('tab5', 'm5stack/M5Tab5-UserDemo', versions.tab5)
 const moon = checkout('moon', 'Forairaaaaa/mooncake-ui', versions.moon)
+const watch = checkout('stopwatch', 'm5stack/M5StopWatch-UserDemo', versions.stopwatch)
 const sdk = tab + '/.cache/emsdk'
 if (!process.argv.includes('--games-only')) {
   run(tab, 'python3', 'fetch_repos.py')
@@ -48,6 +49,22 @@ const host = readFileSync('tools/tab5.html', 'utf8')
   .replace('@screen@', () => readFileSync(tab + '/platforms/web/screen.js', 'utf8'))
 writeFileSync(tabDir + '/index.html', host)
 
+// Apply the web-only display adapters to disposable copies. Keep pinned checkouts clean.
+const ports = 'build/devices/ports'
+const patch = 'devices/web.patch'
+const portKey = createHash('sha256').update(versions.moon).update(versions.stopwatch)
+  .update(readFileSync(patch)).digest('hex')
+if (!existsSync(ports + '/revision.txt') || readFileSync(ports + '/revision.txt','utf8') !== portKey) {
+  for (const name of ['app.cc','click_wheel.cc','prepare_assets.py']) {
+    cpSync(moon + '/examples/apps/l1_cover_flow/' + name, ports + '/' + name)
+  }
+  for (const name of ['view.cpp','stopwatch_view.h']) {
+    cpSync(watch + '/main/apps/app_stopwatch/view/' + name, ports + '/' + name)
+  }
+  run('.', 'git', 'apply', '--no-index', '--directory=' + ports, patch)
+  writeFileSync(ports + '/revision.txt',portKey)
+}
+
 const em = sdk + '/upstream/emscripten'
 if (JSON.parse(readFileSync(em + '/emscripten-version.txt','utf8')) !== versions.emsdk) {
   throw Error('Expected local Emscripten ' + versions.emsdk)
@@ -57,8 +74,31 @@ process.env.EM_CACHE = sdk + '/upstream/emscripten/cache'
 run('.', 'bash', '-ec', [
   'source "$1/emsdk_env.sh"',
   'emcmake cmake -S games -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release',
-  'cmake --build build/web'
-].join('\n'), 'build-games', sdk)
+  'cmake --build build/web',
+  'python="${EMSDK_PYTHON:-python3}"',
+  'export PYTHONPATH="$PWD/build/devices/python"',
+  'if ! "$python" -c "import PIL" 2>/dev/null; then',
+  '  "$python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: --target "$PYTHONPATH" Pillow==11.3.0',
+  'fi',
+  'emcmake cmake -S devices -B build/devices -G Ninja -DCMAKE_BUILD_TYPE=Release -DMCUI_COVER_FLOW_PYTHON="$(command -v "$python")"',
+  'cmake --build build/devices'
+].join('\n'), 'build-showcase', sdk)
+for (const ext of ['js','wasm']) {
+  cpSync('build/devices/cover/mcui_example.' + ext, root + 'ipod-' + versions.moon + '/mcui_example.' + ext)
+  cpSync('build/devices/stopwatch.' + ext, root + 'stopwatch-' + versions.stopwatch + '/stopwatch.' + ext)
+}
+cpSync(watch + '/LICENSE', 'public/notices/stopwatch.txt')
+cpSync(watch + '/main/assets/fonts/montserrat/OFL.txt', 'public/notices/stopwatch-fonts.txt')
+const cover = 'build/devices/cover/example_app/'
+const catalog = readFileSync(cover + 'generated/l1_cover_flow_assets.h','utf8')
+const albums = catalog.match(/constexpr int AlbumCount\(\) { return (\d+); }/)
+if (!albums) throw Error('Unrecognized Cover Flow catalog')
+if (albums[1] !== '0' && !catalog.includes('render::PixelFormat::kArgb8888')) {
+  throw Error('Expected full-colour Cover Flow artwork')
+}
+const interTight = catalog.includes('The Inter Project Authors')
+if (interTight) cpSync(cover + 'downloads/InterTight-OFL.txt', 'public/notices/inter-tight.txt')
+if (albums[1] === '0') console.warn('Cover Flow uses the built-in demo catalog. iTunes artwork was unavailable.')
 const gameDir = root + 'games-' + versions.moon
 for (const file of ['games.js','games.wasm']) cpSync('build/web/' + file, gameDir + '/' + file)
 for (const font of ['lora', 'cormorant-garamond', 'libre-baskerville']) {
@@ -83,6 +123,10 @@ cpSync(moon + '/LICENSE', 'public/notices/mooncake-ui.txt')
 cpSync(tab + '/dependencies/mooncake-ui/third_party/THIRD_PARTY_LICENSES.md', 'public/notices/third-party.txt')
 writeFileSync('public/notices/revisions.json', JSON.stringify({
   ...versions, gsap:gsap.version, tabMoon:JSON.parse(readFileSync(tab + '/repos.json','utf8'))[0].commit,
+  coverFlow: {
+    interTight, albumsFromItunes: Number(albums[1]),
+    source: 'MooncakeUI l1_cover_flow/prepare_assets.py, iTunes Lookup API artwork and track listings when available',
+  },
   tabMedia: 'Tab5 UserDemo at the revision above, including embedded artwork and platforms/tab5/audio/canon_in_d.mp3',
   fonts: Object.fromEntries(Object.entries(JSON.parse(readFileSync('package.json','utf8')).dependencies)
     .filter(([name])=>name.startsWith('@fontsource/'))),

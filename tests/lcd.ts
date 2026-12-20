@@ -12,7 +12,7 @@ export function pixel(screen: Locator, x: number, y: number) {
 }
 
 export async function homeScreen(page: Page) {
-  await expect(page.locator('.device')).toHaveAttribute('data-ready','',{timeout:12000})
+  await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
   const screen = page.frameLocator('iframe').locator('canvas')
   // The red OFF button only appears after the white boot screen.
   await expect.poll(async () => {

@@ -6,7 +6,7 @@ test('chapters, offsets and focus', async ({page}) => {
   await expect(page.locator('#cover')).toBeVisible()
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(page.locator('.count')).toHaveText('2/2')
+  await expect(page.locator('.count')).toHaveText('2/4')
   const section = page.locator('#tab5')
   await section.evaluate(el => el.scrollTop = 130)
   await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(130)
@@ -51,18 +51,10 @@ test('reading has priority over a new chapter', async ({page}) => {
   await expect(page).toHaveURL(/#cover$/)
 })
 
-test('short notches, inertia and menu links in a three chapter fixture',async ({page,baseURL})=>{
-  await page.route(baseURL!,async r=>{
-    const response=await r.fetch()
-    const body=(await response.text())
-      .replace('</main>', '<section data-title="Test" id="extra" tabindex="-1">Test</section></main>')
-      .replace('</nav>','<a href="#extra">Test</a></nav>')
-      .replace(/(<span class="chapter-label">.*?<\/span>\s*<span[^>]*>Tab5<\/span>)/s,'$1<span aria-hidden="true">Test</span>')
-    await r.fulfill({response,body})
-  })
+test('short notches, inertia and menu links across the published chapters',async ({page})=>{
   await page.goto('./')
   const count=page.locator('.count')
-  await expect(count).toHaveText('1/3')
+  await expect(count).toHaveText('1/4')
   const pulse = async (values:number[]) => {
     await page.evaluate(values=>{
       for (const deltaY of values) document.body.dispatchEvent(
@@ -75,19 +67,24 @@ test('short notches, inertia and menu links in a three chapter fixture',async ({
   await expect(page.locator('#tab5')).toBeHidden()
   await pulse([95])
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(count).toHaveText('2/3')
+  await expect(count).toHaveText('2/4')
   await page.locator('#tab5').evaluate(el=>el.scrollTop=el.scrollHeight)
   await pulse([124,140,130,90,70,42,30,20,10,7,4,3,1])
-  await expect(page).toHaveURL(/#extra$/)
+  await expect(page).toHaveURL(/#stopwatch$/)
+  await expect(count).toHaveText('3/4')
+  await page.locator('#stopwatch').evaluate(el=>el.scrollTop=el.scrollHeight)
   await pulse([420,201,120,56,21,8])
-  await expect(count).toHaveText('3/3')
+  await expect(page).toHaveURL(/#ipod$/)
+  await page.locator('#ipod').evaluate(el=>el.scrollTop=el.scrollHeight)
+  await pulse([420,201,120,56,21,8])
+  await expect(count).toHaveText('4/4')
   await page.locator('summary').click()
   await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
   await page.locator('summary').click()
-  await page.locator('nav a[href="#extra"]').click()
-  await expect(page).toHaveURL(/#extra$/)
-  await expect(page.locator('#extra')).toBeFocused()
+  await page.locator('nav a[href="#ipod"]').click()
+  await expect(page).toHaveURL(/#ipod$/)
+  await expect(page.locator('#ipod')).toBeFocused()
 })
 
 test('vertical touch can reverse and complete a chapter without moving the deck',async ({page})=>{
@@ -136,7 +133,7 @@ test('only the article is selectable and only the menu links turn the page on cl
   for (const selector of ['body','header','.count','.display','.device']) {
     expect(await selectable(selector)).not.toBe('text')
   }
-  const p = page.locator('article p').first()
+  const p = page.locator('#tab5 article p').first()
   const b = (await p.boundingBox())!
   await page.mouse.move(b.x+1,b.y+8)
   await page.mouse.down()
@@ -183,7 +180,7 @@ for (const story of [false,true]) {
     for (const reload of [false,true]) {
       if (reload) await page.reload()
       else await page.goto(story ? './#tab5' : './')
-      await expect(page.locator(story ? '.display' : 'h1')).toBeVisible()
+      await expect(page.locator(story ? '#tab5 .display' : 'h1')).toBeVisible()
       const result = await page.evaluate(async ()=>{
         await document.fonts.ready
         await new Promise(requestAnimationFrame)
@@ -215,7 +212,7 @@ test('the chapter menu is anchored to its own label and uses the current paper',
     const paper = await page.locator('#'+id).evaluate(el=>getComputedStyle(el).backgroundColor)
     await expect(menu).toHaveCSS('background-color',paper)
     await expect(menu.locator('[aria-current]')).toHaveCSS('color',red)
-    const other = menu.locator('a:not([aria-current])')
+    const other = menu.locator(id==='cover' ? 'a[href="#tab5"]' : 'a[href="#cover"]')
     await other.hover()
     await expect(other).toHaveCSS('color',red)
     await other.click()

@@ -4,13 +4,24 @@ export const themes = {
   ice: ['#f0f7ff', '#aed3ff'],
   butter: ['#fffef8', '#fee57c'],
   lilac: ['#f9f7ff', '#d0c3f4'],
-  silver: ['#ededed', '#bdbdbd'],
+  silver: ['#ececec', '#c1c1c1'],
 }
 
 export const demos = {
   tab5: {
     url: 'https://m5stack.github.io/M5Tab5-UserDemo/',
     label: 'Tab5 touchscreen',
+    link: 'Open the standalone demo',
+  },
+  stopwatch: {
+    url: 'https://github.com/m5stack/M5StopWatch-UserDemo',
+    label: 'M5Stack StopWatch',
+    link: 'Explore the StopWatch source',
+  },
+  ipod: {
+    url: 'https://github.com/Forairaaaaa/mooncake-ui/tree/main/examples/apps/l1_cover_flow',
+    label: 'iPod classic Cover Flow',
+    link: 'Explore the Cover Flow source',
   },
 }
 
@@ -26,7 +37,7 @@ export const story = z.object({
   lang: z.string().min(2),
   theme: z.enum(['ice', 'butter', 'lilac', 'silver']),
   side: z.enum(['left', 'right']),
-  demo: z.enum(['tab5']),
+  demo: z.enum(['tab5', 'stopwatch', 'ipod']),
 })
 
 export function publish<T extends { id: string, data: z.infer<typeof story> }>(entries: T[]) {

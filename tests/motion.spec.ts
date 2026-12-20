@@ -15,8 +15,8 @@ test('one notch advances between samples and settles without duplicated text',as
   })
   expect(new Set(clips).size).toBeGreaterThan(3)
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(page.locator('article h2')).toHaveCount(1)
-  await expect(page.locator('article p').first()).toHaveCSS('clip-path','none')
+  await expect(page.locator('#tab5 article h2')).toHaveCount(1)
+  await expect(page.locator('#tab5 article p').first()).toHaveCSS('clip-path','none')
   await expect(page.locator('#tab5')).toBeFocused()
 })
 
@@ -60,7 +60,7 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await page.waitForTimeout(450)
   await expect(deck).toHaveAttribute('data-face','1')
   await expect(page.locator('.board').first()).toHaveCSS('translate','none')
-  await expect(page.locator('.count')).toHaveText('1/2')
+  await expect(page.locator('.count')).toHaveText('1/4')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{

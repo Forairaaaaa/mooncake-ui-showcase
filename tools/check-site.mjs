@@ -19,19 +19,30 @@ export function checkSite(dir) {
     if (staged[key] !== value) throw Error('Revision mismatch for ' + key)
   }
   for (const name of ['lora','libre-baskerville','cormorant-garamond','montserrat','mooncake-ui',
-                      'showcase','emscripten','musl','libcxx','zlib','tab5','stb','pngdec','jpegdec','animatedgif','third-party']) {
+                      'stopwatch','stopwatch-fonts','showcase','emscripten','musl','libcxx','zlib','tab5','stb','pngdec','jpegdec','animatedgif','third-party']) {
     file('notices/' + name + '.txt')
   }
+  if (staged.coverFlow?.interTight) file('notices/inter-tight.txt')
   const expected = JSON.parse(readFileSync('package.json','utf8')).dependencies.gsap
   if (staged.gsap !== expected || !readFileSync(file('notices/gsap.txt'),'utf8').includes(expected)) {
     throw Error('GSAP version or notice mismatch')
   }
   const games = 'demos/games-' + pins.moon + '/'
   const tab = 'demos/tab5-' + pins.tab5 + '/'
-  if (!html.includes(base + games + 'games.js') || !html.includes(base + tab)) {
+  const ipod = 'demos/ipod-' + pins.moon + '/mcui_example'
+  const watch = 'demos/stopwatch-' + pins.stopwatch + '/stopwatch'
+  const modules = [games+'games',ipod,watch]
+  if (modules.some(path => !html.includes(base + path + '.js')) || !html.includes(base + tab)) {
     throw Error('Wrong demo base or revision')
   }
-  for (const name of [games+'games.js',tab+'index.html',tab+'app.js',tab+'canon_in_d.mp3']) file(name)
+  file(games+'games.js')
+  for (const [path,entry] of [[ipod,'_player_frame'],[watch,'_watch_frame']]) {
+    const loader = readFileSync(file(path+'.js'),'utf8')
+    if (![entry, '_display_init', 'webgl2'].every(name=>loader.includes(name))) {
+      throw Error('Expected a WebGL device build for ' + path)
+    }
+  }
+  file(tab+'canon_in_d.mp3')
   const host = readFileSync(file(tab+'index.html'), 'utf8')
   for (const expected of ['<output>', 'status.hidden = true', 'Could not start', 'app.js', 'id="lcd-tab5"', 'app._web_frame']) {
     if (!host.includes(expected)) throw Error('Tab5 loader contract changed at ' + expected)
@@ -40,7 +51,7 @@ export function checkSite(dir) {
   if (!module.includes('_web_frame') || !module.includes('webgl2')) {
     throw Error('Expected the WebGL Tab5 build')
   }
-  for (const name of [games+'games.wasm',tab+'app.wasm']) {
+  for (const name of [...modules.map(path => path+'.wasm'),tab+'app.wasm']) {
     const binary = readFileSync(file(name))
     if (!WebAssembly.validate(binary)) throw Error('Invalid WASM binary ' + name)
     console.log(name, binary.length, 'bytes')

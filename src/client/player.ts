@@ -1,0 +1,85 @@
+import { contact, type Panel } from './panel'
+
+type CoverFlow = {
+  _player_init(): number
+  _player_input(kind:number,x:number,y:number): void
+  _player_frame(dt:number): number
+}
+
+// Virtual coordinates of the input ring in the web port. Its visuals live in the case.
+const ring = {x:320,y:800,r:200}
+const keys: Record<string,number> = {
+  ArrowUp:3, ArrowLeft:3, ArrowDown:4, ArrowRight:4, Enter:5, Escape:6, Backspace:6,
+}
+
+export function bindPlayer({device,canvas,present,signal}:Panel, api:CoverFlow) {
+  if (!api._player_init()) throw Error('Invalid Cover Flow display')
+  const wheel = device.querySelector<HTMLElement>('.wheel')!
+  wheel.inert = false
+  signal.addEventListener('abort', () => { wheel.inert = true }, {once:true})
+  const buttons = Array.from(wheel.querySelectorAll('button'))
+  const key = (code:number) => api._player_input(3,code,0)
+  function point(phase:number,x:number,y:number) {
+    api._player_input(phase, Math.round(x), Math.round(y))
+  }
+  const zones = [[0,-.83],[-.78,0],[.78,0],[0,.83],[0,0]]
+  function tap(index:number) {
+    const [x,y] = zones[index]
+    for (const phase of [0,2]) point(phase,ring.x+x*ring.r,ring.y+y*ring.r)
+  }
+  buttons.forEach((button,index)=>{
+    button.addEventListener('click',e=>{
+      if (e.detail === 0) tap(index)
+    },{signal})
+  })
+  function cancel() {
+    point(0,-1,-1)
+    point(2,-1,-1)
+  }
+  contact(canvas,signal,(phase,x,y)=>{
+    if (phase==='cancel') return cancel()
+    point(phase==='down'?0:phase==='move'?1:2,x*canvas.width,y*canvas.height)
+  })
+  let origin = [0,0]
+  contact(wheel,signal,(phase,x,y)=>{
+    if (phase==='down') origin = [x,y]
+    if (phase==='down' && Math.hypot(x-.5,y-.5) <= .1835) wheel.dataset.center = ''
+    if (phase!=='down' && (phase!=='move' || Math.hypot(x-origin[0],y-origin[1])>.03)) {
+      delete wheel.dataset.center
+    }
+    if (phase==='cancel') return cancel()
+    point(phase==='down'?0:phase==='move'?1:2,ring.x+(2*x-1)*ring.r,ring.y+(2*y-1)*ring.r)
+  })
+  device.addEventListener('keydown',e=>{
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
+    if (e.target instanceof HTMLButtonElement && ['Enter',' '].includes(e.key)) return
+    if (e.key===' ') {
+      e.preventDefault()
+      if (!e.repeat) tap(3)
+    } else if (keys[e.key]) {
+      e.preventDefault()
+      if (!e.repeat || keys[e.key] <= 4) key(keys[e.key])
+    }
+  },{signal})
+  let distance=0, previous=0
+  device.addEventListener('wheel',e=>{
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    const delta = Math.abs(e.deltaX)>Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+    if (e.timeStamp-previous>140 || delta*distance<0) distance=0
+    previous=e.timeStamp
+    distance+=delta*(e.deltaMode===1?16:e.deltaMode===2?80:1)
+    const steps=Math.trunc(distance/60)
+    if (steps) {
+      distance%=60
+      api._player_input(5,Math.max(-3,Math.min(3,steps)),0)
+    }
+  },{passive:false,signal})
+  key(keys.Escape)
+  let last = 0
+  return (now:number) => {
+    const dt = last ? Math.max(1,Math.min(40,Math.round(now-last))) : 16
+    last = now
+    if (api._player_frame(dt)) present()
+  }
+}

@@ -39,12 +39,17 @@ section[data-side] {
   grid-column: 1 / -1;
   grid-row: 1;
   min-width: 0;
-  --title-size: 17cqw;
+  --title-size: 17.85714cqw;
   align-self: end;
   color: var(--tint);
   font: 700 calc(var(--title-size) * var(--title-scale, 1))/1 var(--display);
   text-align: right;
-  margin-block: max(var(--edge), 5.8cqw) .04em;
+  /* Page 123 positions the title 437px above the device centre on a 1680px spread.
+     Keep the last stroke of Stopwatch tucked under the bezel on taller screens. */
+  margin-block: max(var(--edge) - .08em, 50dvh - 26.012cqw) -.02667em;
+  margin-inline-end: -.04em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
   pointer-events: none;
 }
 .display span {
@@ -56,23 +61,26 @@ section[data-side] {
 [data-side=right] .display[data-align=auto],
 .display[data-align=auto][data-wide],
 .display[data-align=left] { text-align: left }
-.display[data-wide] { margin-bottom: .14em }
+[data-side=right] .display { margin-inline: -.01667em 0 }
+[data-side=right] article { padding-inline-start: .95238cqw }
+.system-type .display { --title-size: 15cqw; margin-bottom: .1em }
 article {
   grid-area: note;
   min-width: 0;
   padding-bottom: calc(var(--edge) + 2rem);
-  font-size: clamp(.9375rem, 1.19cqw, 1.4375rem);
-  line-height: 1.48;
+  font-size: clamp(1rem, 1.190476cqw, 1.5rem);
+  line-height: 1.32;
+  text-rendering: geometricPrecision;
   color: #0f0f0f;
   -webkit-font-smoothing: antialiased;
 }
 article h2 {
-  font: italic 700 clamp(1.1875rem, 1.9cqw, 2.25rem)/1.25 var(--reading);
+  font: italic 700 clamp(1.1875rem, 1.90476cqw, 2.25rem)/1.29 var(--reading);
   color: black;
   text-wrap: balance;
 }
-article h3 { font-size: 1.14em; margin: 1.6em 0 .3em }
-article p { margin: 1.15em 0; text-wrap: pretty }
+article h3 { font-size: 1em; margin: 1.4em 0 .35em }
+article p { margin: 1.22em 0; text-wrap: pretty; max-width: 72ch }
 article h3 + p { margin-top: .6em }
 article figure { margin-block: 1.35em }
 figure button {
@@ -180,8 +188,8 @@ html:not(.paged) article { padding-top: 1rem }
 
 @media (height < 540px) {
   section[data-side] { --margin: 3rem; --fade: 1rem }
-  .display { --title-size: min(13cqw, 21dvh); margin-bottom: .12em }
-  article { font-size: .875rem }
+  .display { --title-size: min(16.8cqw, 27dvh) }
+  article { font-size: .9375rem; line-height: 1.38 }
   article h2 { font-size: 1.125rem }
 }
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
@@ -192,7 +200,7 @@ html:not(.paged) article { padding-top: 1rem }
     padding-top: var(--edge);
     gap: clamp(1.75rem, 4dvh, 3rem);
   }
-  .display, .display[data-wide] {
+  .display, .display[data-wide], [data-side=right] .display {
     align-self: stretch;
     margin: 0;
     --title-size: min(22cqw, 12dvh, 9rem);
@@ -203,6 +211,7 @@ html:not(.paged) article { padding-top: 1rem }
     width: min(100%, 90dvh);
     margin-inline: auto;
   }
-  article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.55 }
+  [data-side=right] article { padding-inline-start: 0 }
+  article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.45 }
   article h2 { font-size: 1.3em }
 }
