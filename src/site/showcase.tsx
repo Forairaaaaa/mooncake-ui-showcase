@@ -58,7 +58,8 @@ export function renderShowcase(base: string) {
             <Deck />
           </div>
         </section>
-        {stories.map(({data, body}) => <Chapter story={data} body={body} base={base} src={demos[data.demo]} />)}
+        {stories.map(({data, body, copy}) =>
+          <Chapter story={data} body={body} copy={copy} base={base} src={demos[data.demo]} />)}
       </main>
     </>
   )

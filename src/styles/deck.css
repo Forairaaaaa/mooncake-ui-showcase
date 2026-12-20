@@ -55,6 +55,19 @@
   background: white;
   outline-color: #aaa;
 }
+/* A lighter pass of the overprint grain travels with each white card. */
+[data-mono] .board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ink-grain) 0 0 / var(--grain-size);
+  opacity: .25;
+}
+@media (resolution >= 1.5dppx) {
+  [data-mono] .board::after { opacity: .32 }
+}
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }

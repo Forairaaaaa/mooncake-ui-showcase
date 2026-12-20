@@ -1,20 +1,26 @@
 import type { Scene } from '../scenes'
+import { articleCopy } from '../article-copy'
+
+const hover = matchMedia('(hover:hover)')
 
 // The title and note share the chapter's native scroll position.
-export function reading({root, body}: Scene, changed: () => void) {
-  let offset = 0
+export function reading({root, body, title}: Scene) {
   const scrollbar = body && readingBar(root, body)
-
+  const resetCopy = body && articleCopy(root, body)
+  // The ink dissolves where the title meets the watch. Keep the mask
+  // opposite the stationary case as the word passes underneath it.
+  const ink = root.dataset.demo === 'stopwatch' ? title.querySelector('span') : null
   root.addEventListener('scroll', () => {
     if (root.hidden) return
-    if (offset !== root.scrollTop) scrollbar?.()
-    offset = root.scrollTop
-    changed()
+    scrollbar?.scroll()
+    ink?.style.setProperty('--read-y',root.scrollTop+'px')
   })
 
-  function restore(value = offset) {
-    root.scrollTop = value
-    if (!root.hidden) offset = root.scrollTop
+  function reset() {
+    root.scrollTop = 0
+    ink?.style.removeProperty('--read-y')
+    scrollbar?.hide()
+    resetCopy?.()
   }
 
   // Read live bounds on the first delta. Fonts, zoom and expanded figures
@@ -26,7 +32,7 @@ export function reading({root, body}: Scene, changed: () => void) {
     return dy < 0 ? root.scrollTop > 1 : root.scrollTop < limit - 1
   }
 
-  return {restore, canRead, get offset() { return offset }}
+  return {reset, canRead}
 }
 
 // Mirror the native scroll position without reserving a gutter in the note.
@@ -45,9 +51,12 @@ function readingBar(root: HTMLElement, body: HTMLElement) {
     const progress = Math.min(1, Math.max(0, root.scrollTop / limit))
     thumb.style.transform = `translateY(${travel * progress}px)`
   }
-  function show() {
+  function scroll() {
     if (!travel) return
     position()
+    // CSS keeps the grip visible for the whole hover. Briefly show it for
+    // keyboard and touch readers too, even without a pointer over the note.
+    if (hover.matches && !drag && !body.matches(':focus-visible, :has(:focus-visible)')) return
     thumb.toggleAttribute('data-visible', true)
     clearTimeout(timer)
     if (!drag) timer = window.setTimeout(() => thumb.removeAttribute('data-visible'), 850)
@@ -72,13 +81,12 @@ function readingBar(root: HTMLElement, body: HTMLElement) {
   resize.observe(rail)
   resize.observe(body.parentElement!)
 
-  thumb.addEventListener('pointerenter', show)
   thumb.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary || !travel) return
     e.preventDefault()
     thumb.setPointerCapture(e.pointerId)
     drag = {y:e.clientY, top:root.scrollTop}
-    show()
+    scroll()
   })
   thumb.addEventListener('pointermove', e => {
     if (drag && travel && thumb.hasPointerCapture(e.pointerId)) {
@@ -87,7 +95,12 @@ function readingBar(root: HTMLElement, body: HTMLElement) {
   })
   thumb.addEventListener('lostpointercapture', () => {
     drag = undefined
-    show()
+    if (hover.matches) hide()
+    else scroll()
   })
-  return show
+  function hide() {
+    clearTimeout(timer)
+    thumb.removeAttribute('data-visible')
+  }
+  return {scroll, hide}
 }

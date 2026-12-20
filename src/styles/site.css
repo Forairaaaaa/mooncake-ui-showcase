@@ -131,6 +131,30 @@ nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
   place-items: center;
   pointer-events: none;
 }
+.count svg {
+  position: absolute;
+  width: 100%;
+  bottom: 65%;
+  opacity: 0;
+}
+.count[data-hit] span { animation: number-hit 340ms ease-out }
+.count[data-hit] svg { opacity: 1 }
+.count[data-hit] path {
+  stroke-dasharray: .5;
+  animation: number-marks 260ms ease-out both;
+}
+.count[data-hit] path + path { animation-delay: 34ms }
+@keyframes number-hit {
+  0%, 100% { transform: none }
+  22% { transform: translateY(2px) scale(1.12,.92) }
+  55% { transform: translateY(-1px) scale(.98,1.07) }
+}
+@keyframes number-marks {
+  from { opacity: 0; stroke-dashoffset: .5 }
+  22% { opacity: 1; stroke-dashoffset: .12 }
+  72% { opacity: 1 }
+  to { opacity: 0; stroke-dashoffset: -.5 }
+}
 section {
   background: var(--paper, white);
   min-height: 100dvh;
@@ -143,7 +167,15 @@ section {
   aspect-ratio: 25/12;
   container-type: inline-size;
   position: relative;
+  --paper-x: 0px;
+  --paper-y: 0px;
+  --ink-grain: url('./ink-grain.png?inline');
+  --grain-size: 256px 128px;
 }
+@media (resolution >= 1.5dppx) {
+  .composition { --grain-size: 128px 64px }
+}
+.composition > :is(h1,.deck) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {
   position: absolute;
   inset: 6.3cqw 8.5% auto;
@@ -157,12 +189,22 @@ h1 span + span {
   font-size: .645em;
   margin: 2.25cqw 9.75cqw 0 0;
 }
+@property --rise {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
 .cover-copy {
   position: absolute;
   left: 51.8%;
   width: 40%;
   top: 25.75cqw;
   translate: 0 -50%;
+  /* A subpixel step blends neighbouring grains into each other. Keep the
+     same reveal and paper motion as the heading, quantised only here. */
+  transform: translate(var(--paper-x), calc(var(--paper-y) + var(--rise)));
+  transform: translate(round(nearest, var(--paper-x), var(--pixel, 1px)),
+    round(nearest, calc(var(--paper-y) + var(--rise)), var(--pixel, 1px)));
   font-size: 1.08cqw;
   line-height: 1;
   color: #191819;
@@ -171,11 +213,9 @@ h1 span + span {
   /* Let the grain extend beyond the tight line boxes, including the g in rendering. */
   --bleed: max(.25em, 3px);
   padding-block: var(--bleed);
-  mask-image: linear-gradient(black, black), url('./ink-grain.png');
+  mask-image: linear-gradient(black, black), var(--ink-grain);
+  mask-size: 100% 100%, var(--grain-size);
   mask-composite: subtract;
-}
-@media (resolution >= 1.5dppx) {
-  .cover-copy { mask-size: 100% 100%, 128px 64px }
 }
 .cover-copy p { margin: 0; font-size: clamp(1em, 12px, 1.7cqw); line-height: 1.5 }
 /* Confine the overlaps to the two bands flanking the readable line. */
@@ -192,6 +232,7 @@ h1 span + span {
 .overprint:last-child span:nth-child(5) { bottom: 0; left: 66%; font-size: .8em }
 
 /* Let the baselines appear first as the two lines settle into place. */
+.paged #cover[data-entry] h1 span { transform: translateY(var(--rise)) }
 .paged #cover[data-entry] :is(h1 span, .cover-copy) {
   animation: title-enter 1080ms cubic-bezier(.34, .46, .28, 1) backwards;
 }
@@ -201,8 +242,8 @@ h1 span + span {
 }
 .typesetting #cover[data-entry] :is(h1 span, .cover-copy, .faces) { animation-play-state: paused }
 @keyframes title-enter {
-  from { transform: translateY(-20%); clip-path: inset(100% -.1em 0) }
-  to { transform: translateY(0); clip-path: inset(0 -.1em 0) }
+  from { --rise: -20%; clip-path: inset(100% -.1em 0) }
+  to { --rise: 0%; clip-path: inset(0 -.1em 0) }
 }
 @keyframes deck-enter {
   from { opacity: 0; translate: 0 9%; scale: .84 }

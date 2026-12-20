@@ -1,24 +1,36 @@
 import { loading } from './loading'
-import { moved } from './panel'
+import { demo } from './demo'
 
-// The embedded renderer consumes pointerdown immediately. Deliver that edge
-// only once a finger lifts without swiping, while the pointer is still active.
-function tapOnly(body: HTMLElement) {
-  let finger: PointerEvent | undefined
-  body.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch' || e === finger) return
-    e.stopImmediatePropagation()
-    finger = e.isPrimary ? e : undefined
-  }, true)
-  body.addEventListener('pointermove', e => {
-    if (e.pointerId === finger?.pointerId && moved(finger,e)) finger = undefined
-  }, true)
-  body.addEventListener('pointercancel', () => { finger = undefined }, true)
-  body.addEventListener('pointerup', e => {
-    if (!finger || e.pointerId !== finger.pointerId) return
-    if (!moved(finger,e)) body.dispatchEvent(finger)
-    finger = undefined
-  }, true)
+type Tab5Frame = HTMLIFrameElement & {
+  tab5Input?: (phase:'down'|'move'|'up'|'cancel', x:number, y:number) => void
+}
+
+function preview(device:HTMLElement, frame:Tab5Frame, signal:AbortSignal) {
+  const send = frame.tab5Input
+  if (!send) return
+  // Native 1280 × 720 coordinates, independent of CSS scale and the LCD filter.
+  const tap = (after:number, x:number, y:number) => ({
+    after,
+    tap() { send('down',x,y); send('up',x,y) },
+  })
+  const close = tap(3100,40,40)
+  demo(device,signal,[
+    tap(4800,1062,132), // RTC
+    {
+      after:2700, duration:690,
+      move:p => send(p === 0 ? 'down' : 'move',1084,Math.round(522 - 158*p)),
+      release:cancel => send(cancel ? 'cancel' : 'up',1084,364),
+    },
+    close, // Leave the clock unchanged.
+    tap(2900,1053,245), // GPIO
+    tap(2700,250,325),
+    tap(2400,250,325),
+    close,
+    // The IMU samples the floating case's pitch and yaw. Let the balls
+    // roll with the tablet instead of trying to grab a moving target.
+    tap(3200,1011,558),
+    tap(6100,40,40),
+  ],frame.contentWindow!)
 }
 
 export function attachDevice(device: HTMLElement) {
@@ -29,7 +41,9 @@ export function attachDevice(device: HTMLElement) {
   const label = screen.querySelector('span')!
   let finishLoading = () => {}
   let observer: MutationObserver | undefined, frame: HTMLIFrameElement | undefined
+  let controller: AbortController | undefined
   function clear() {
+    controller?.abort()
     finishLoading()
     observer?.disconnect()
     frame?.remove()
@@ -49,6 +63,7 @@ export function attachDevice(device: HTMLElement) {
     const f = document.createElement('iframe')
     frame = f
     f.title = device.dataset.label!
+    f.dataset.drag = ''
     f.src = device.dataset.src!
     f.style.visibility = 'hidden'
     finishLoading = loading(status, fail)
@@ -56,7 +71,6 @@ export function attachDevice(device: HTMLElement) {
       if (f !== frame) return
       const output = f.contentDocument?.querySelector('output')
       if (!output) return fail()
-      tapOnly(output.ownerDocument.body)
       function inspect() {
         if (frame !== f) return
         if (output?.hidden) {
@@ -65,6 +79,8 @@ export function attachDevice(device: HTMLElement) {
           status.hidden = true
           f.style.visibility = ''
           device.dataset.ready = ''
+          controller = new AbortController()
+          preview(device,f,controller.signal)
         } else if (/could not/i.test(output?.textContent ?? '')) fail()
       }
       observer = new MutationObserver(inspect)

@@ -3,18 +3,32 @@ slug: ipod
 order: 3
 draft: false
 title: iPod
-heading: iPod classic cover flow
-description: Turn the Click Wheel to browse a shelf of album covers.
+heading: iPod classic Cover Flow
+author: Forairaaaaa
+authorUrl: https://github.com/Forairaaaaa
+description: How an album slides into place, turns towards you and leans back into the stack.
 lang: en
 theme: silver
 side: left
 demo: ipod
 ---
 
-Tap the left or right side of the **Click Wheel** to bring another album to the front. With a mouse, you can also trace a circle around the wheel.
+Tap the right side of the **Click Wheel** once. Watch the bottom edge of the next sleeve. It’s still straightening out when the album looks almost centred.
 
-### The other side
+![Four views of the blue sleeve moving in from the right. The slide leads the turn throughout the move.](./timing.svg "At 200 ms the blue sleeve is just over halfway to the centre and about a third of the way through its turn.")
 
-Press the **centre button** to flip the sleeve over. The same wheel now moves through the tracks. Press **MENU** to fold the list away.
+Each sleeve has [three springs](https://github.com/Forairaaaaa/mooncake-ui/blob/6f4fab742b0ea78ccd1dc6a8967a4f649ecdef2b/examples/apps/l1_cover_flow/app.cc#L45-L52). The quickest one pulls it sideways. The other two take a little longer to bring it forward and turn it to face you.
 
-Drag across the display with a mouse, or use the arrow keys, Enter and Escape while the player has focus. The play symbol is part of the demo. No audio plays.
+### Spin the wheel
+
+Try a whole circle. If every album came forward for its moment in the middle, the row would bob in and out. As you speed up, the sleeves hang back and lean into the turn. Let go and just one comes forward.
+
+Watch the albums entering at the edge, too. A new sleeve joining from rest would spend its first few frames trying to catch up. Giving it the [speed of its neighbours](https://github.com/Forairaaaaa/mooncake-ui/blob/6f4fab742b0ea78ccd1dc6a8967a4f649ecdef2b/examples/apps/l1_cover_flow/app.cc#L1142-L1155) makes it look as though it’s been there all along.
+
+### On the back
+
+Press the **centre button**. The best time to [swap the artwork for the track list](https://github.com/Forairaaaaa/mooncake-ui/blob/6f4fab742b0ea78ccd1dc6a8967a4f649ecdef2b/examples/apps/l1_cover_flow/app.cc#L1431-L1450) is when you can barely see either one. As the sleeve turns edge-on, its reflection fades away and the albums on either side make a little room.
+
+Use the wheel to browse the tracks and **MENU** to flip back. The arrow keys, **Enter** and **Escape** work too. There’s no audio in this demo.
+
+The portrait layout and the way the Click Wheel responds draw on Tanner Villarete’s [ipod-classic-js](https://github.com/tvillarete/ipod-classic-js).

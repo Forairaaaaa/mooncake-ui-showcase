@@ -39,6 +39,8 @@ export const story = z.object({
   titleAlign: z.enum(['auto', 'left', 'right']).default('auto'),
   titleScale: z.number().min(.5).max(1.5).default(1),
   heading: z.string().trim().min(1),
+  author: z.string().trim().min(1),
+  authorUrl: z.url({protocol:/^https?$/}).optional(),
   description: z.string().trim().min(1),
   lang: z.string().min(2),
   theme: z.enum(['ice', 'butter', 'lilac', 'silver', 'mint']),

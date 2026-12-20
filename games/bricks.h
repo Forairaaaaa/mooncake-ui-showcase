@@ -25,7 +25,7 @@ struct Bricks {
 
   void Start(uint32_t seed);
   bool Press(Direction key);
-  bool Step(bool automatic = false);
+  bool Step(bool automatic = false, int axis = 0);
 };
 
 }

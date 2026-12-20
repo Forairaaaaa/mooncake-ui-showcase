@@ -19,7 +19,8 @@
   padding: 2px;
   pointer-events: none;
 }
-.handheld:not([data-ready]) :is(.pusher,canvas) { visibility: hidden }
+.handheld:not([data-ready]) :is(.pusher,.watch-home,canvas) { visibility: hidden }
+.handheld [data-drag] { touch-action: none }
 .load-status {
   position: absolute;
   display: grid;
@@ -138,6 +139,25 @@
 .pusher-a { --angle: -45deg }
 .pusher-b { --angle: 45deg }
 .power { --angle: -135deg }
+/* A web shortcut for the two-button hold, clear of the physical case. */
+.handheld .watch-home {
+  position: absolute;
+  top: 92%;
+  left: 92%;
+  translate: -50% -50%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .15em;
+  min-width: 44px;
+  min-height: 44px;
+  font: 500 clamp(.75rem, 3.8cqw, 1rem)/1.1 var(--reading);
+}
+.watch-home svg { width: 1.42em; height: 1.42em }
+.watch-home:hover { text-decoration: underline; text-underline-offset: .2em }
+.watch-home:active { translate: -50% calc(-50% + 1px) }
+.watch-home:disabled { visibility: hidden }
+.housing:has(.watch-home:active) :is(.cap-a,.cap-b) { transform: translateY(1px) }
 
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
   [data-demo=stopwatch] .device-anchor { --panel-width: min(75%, 45dvh, 23rem) }

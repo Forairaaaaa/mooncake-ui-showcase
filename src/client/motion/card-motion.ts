@@ -32,14 +32,17 @@ function pose(el: HTMLElement) {
 }
 
 export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => void,
-                           tap: (x: number, y: number) => void) {
+                           tap: (x: number, y: number) => void,
+                           holdSide: (x:number) => (() => void) | undefined) {
   const boards = [...cards.querySelectorAll<HTMLElement>('.board')]
   const front = () => Number(root.dataset.face)
   const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v))
   let drag: {
     id: number, x: number, y: number, time: number, vx: number, vy: number,
     width: number, card?: ReturnType<typeof pose>, angle: number,
+    lift?: () => void,
   } | undefined
+  let holdTimer = 0
   let settle: (() => void) | undefined
   let passing = false
   let pendingTap: [number,number] | undefined
@@ -94,11 +97,13 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   }
 
   function cancel() {
+    clearTimeout(holdTimer)
     pendingTap = undefined
     settle?.()
     if (!drag) return
-    const {id,card} = drag
+    const {id,card,lift} = drag
     drag = undefined
+    lift?.()
     if (cards.hasPointerCapture(id)) cards.releasePointerCapture(id)
     card?.clear()
     delete root.dataset.moving
@@ -110,12 +115,19 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
     drag = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,
       vx:0,vy:0,width:cards.offsetWidth,angle:0}
     cards.setPointerCapture(e.pointerId)
+    // Give a swipe or card throw first refusal before a stationary hold.
+    if (!settle) holdTimer = window.setTimeout(()=>{
+      if (!drag || drag.card) return
+      const box = cards.getBoundingClientRect()
+      drag.lift = holdSide((drag.x - box.left) / box.width - .5)
+    },120)
   }
   cards.onpointermove = e => {
-    if (drag?.id !== e.pointerId) return
+    if (drag?.id !== e.pointerId || drag.lift) return
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.card) {
       if (Math.hypot(dx,dy) < 5) return
+      clearTimeout(holdTimer)
       if (e.pointerType === 'touch' || settle) {
         drag = undefined
         cards.releasePointerCapture(e.pointerId)
@@ -138,8 +150,10 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   }
   function finish(e: PointerEvent) {
     if (drag?.id !== e.pointerId) return
-    const {card,time,width,vx,vy} = drag
+    clearTimeout(holdTimer)
+    const {card,time,width,vx,vy,lift} = drag
     drag = undefined
+    if (lift) return lift()
     if (!card) {
       if (e.type === 'pointerup') {
         const r = cards.getBoundingClientRect()

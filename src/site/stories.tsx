@@ -10,6 +10,7 @@ import { CrossFrame } from '../components/Panel.tsx'
 
 function renderArticle(file: string, body: string) {
   const dir = dirname(file)
+  let copy = body.trim()
   const markdown = new Marked({
     renderer: {
       paragraph({tokens}) {
@@ -17,6 +18,8 @@ function renderArticle(file: string, body: string) {
         if (tokens.length !== 1 || image.type !== 'image') return false
         const {href, text: alt, title: caption} = image
         checkFigure(href, alt, caption ?? undefined)
+        // Keep the author's Markdown, but a local image path won't travel with it.
+        copy = copy.replace(image.raw, () => `*${caption}*`)
         const thumbnail = href.endsWith('#thumbnail')
         const path = join(dir, href.replace(/#thumbnail$/, ''))
         if (relative(dir, path).startsWith('..') || /^(?:\w+:|\/)/.test(href)) {
@@ -38,7 +41,8 @@ function renderArticle(file: string, body: string) {
       html() { throw Error('Use Markdown instead of raw HTML in stories') },
     },
   })
-  return markdown.parse(body, {async: false})
+  const html = markdown.parse(body, {async: false})
+  return {body:html, copy}
 }
 
 export function loadStories() {
@@ -48,8 +52,8 @@ export function loadStories() {
       const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source)
       if (!frontmatter) throw Error('Missing YAML front matter')
       const data = story.parse(parse(frontmatter[1]))
-      const body = data.draft ? '' : renderArticle(file, source.slice(frontmatter[0].length))
-      return {id: relative('src/stories', dirname(file)), data, body}
+      const note = data.draft ? {body:'',copy:''} : renderArticle(file, source.slice(frontmatter[0].length))
+      return {id: relative('src/stories', dirname(file)), data, ...note}
     } catch (error) {
       throw Error(file + ': ' + error, { cause: error })
     }

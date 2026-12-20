@@ -36,15 +36,20 @@ export function checkSite(dir) {
     throw Error('Wrong demo base or revision')
   }
   file(games+'games.js')
-  for (const [path,entry] of [[ipod,'_player_frame'],[watch,'_watch_frame']]) {
+  const devices = [
+    [ipod,'_player_init','_player_frame','_player_input'],
+    [watch,'_watch_frame','_watch_selection','_watch_page','_watch_brightness','_watch_badge_pixels'],
+  ]
+  for (const [path,...entries] of devices) {
     const loader = readFileSync(file(path+'.js'),'utf8')
-    if (![entry, '_display_init', 'webgl2'].every(name=>loader.includes(name))) {
-      throw Error('Expected a WebGL device build for ' + path)
+    for (const name of [...entries,'_display_init','webgl2']) {
+      if (!loader.includes(name)) throw Error('Missing ' + name + ' in ' + path)
     }
   }
   file(tab+'canon_in_d.mp3')
   const host = readFileSync(file(tab+'index.html'), 'utf8')
-  for (const expected of ['<output>', 'status.hidden = true', 'Could not start', 'app.js', 'id="lcd-tab5"', 'app._web_frame']) {
+  for (const expected of ['<output>', 'status.hidden = true', 'Could not start', 'app.js', 'id="lcd-tab5"',
+                          'app._web_frame', 'device.tab5Input']) {
     if (!host.includes(expected)) throw Error('Tab5 loader contract changed at ' + expected)
   }
   const module = readFileSync(file(tab+'app.js'), 'utf8')

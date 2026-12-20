@@ -1,10 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { activateFigures } from '../src/client/figures'
 import { story, publish, checkFigure } from '../src/catalog'
 
 const sample = {
   slug: 'case-one', order: 1, draft: false, title: 'Case', heading: 'Paper',
-  description: 'Moving panels', lang: 'en', theme: 'ice', side: 'left', demo: 'tab5',
+  author: 'A contributor', description: 'Moving panels', lang: 'en', theme: 'ice', side: 'left', demo: 'tab5',
 }
 
 test('story model protects the published order and image descriptions', () => {
@@ -15,6 +14,8 @@ test('story model protects the published order and image descriptions', () => {
   expect(() => publish([one,{...two,data:{...two.data,order:1}}])).toThrow(/Duplicate order/)
   expect(() => story.parse({...sample,demo:'unknown'})).toThrow()
   expect(() => story.parse({...sample,slug:'cover'})).toThrow()
+  expect(() => story.parse({...sample,author:'   '})).toThrow()
+  expect(() => story.parse({...sample,authorUrl:'javascript:void(0)'})).toThrow()
   expect(() => checkFigure('image.png','','Caption')).toThrow(/image.png/)
 })
 
@@ -25,8 +26,85 @@ test('no script reading order', async ({browser,baseURL}) => {
   await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
   await expect(page.locator('#tab5 article h2')).toBeVisible()
+  await expect(page.locator('#tab5 .copy-article')).toBeHidden()
+  await expect(page.locator('#tab5 .manual-copy')).toBeHidden()
+  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(4)
+  await expect(page.locator('#ipod article a[href="https://github.com/tvillarete/ipod-classic-js"]')).toBeVisible()
+  await expect(page.locator('#stopwatch a[href*="1200425056026362058"]')).toBeVisible()
+  await expect(page.locator('#ipod article figure img[alt*="turn"]')).toHaveCount(1)
+  await expect(page.locator('#stopwatch article figure img[alt*="Wear OS"]')).toHaveCount(2)
   await expect(page.locator('#tab5 .demo-link')).toHaveAttribute('href', /^https:/)
   expect(await page.locator('#tab5 article').innerText()).toContain('GPIO')
+  await page.close()
+})
+
+test('each article copies its Markdown, captions and a clean permalink', async ({page,baseURL}) => {
+  const copies: string[] = []
+  await page.exposeFunction('saveArticle', (text:string) => copies.push(text))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator,'clipboard',{value:{
+      writeText: (text:string) => Reflect.get(window,'saveArticle')(text),
+    }})
+  })
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./?from=preview#tab5')
+  for (const name of ['tab5','stopwatch','ipod','games']) {
+    if (name !== 'tab5') {
+      await page.locator('summary').click()
+      await page.locator('nav a[href="#'+name+'"]').click()
+    }
+    const section = page.locator('#'+name)
+    const copy = section.getByRole('button',{name:'Copy article'})
+    await section.evaluate(el => el.scrollTop = el.scrollHeight)
+    await expect(copy).toBeInViewport({ratio:1})
+    const before = await section.evaluate(el => el.scrollTop)
+    if (name === 'ipod') await copy.press('Enter')
+    else await copy.click()
+    await expect(copy).toHaveAttribute('data-copied','')
+    await expect(section.locator('.article-end [role=status]')).toHaveText('Article copied')
+    expect(await section.evaluate(el => el.scrollTop)).toBe(before)
+    const text = copies.at(-1)!
+    expect(text).toContain('# '+await section.locator('h2').textContent()+'\n\nBy Forairaaaaa\n')
+    expect(text).toMatch(/\*\*[^*]+\*\*/)
+    expect(text).toContain('### ')
+    expect(text).toMatch(/\]\(https:\/\//)
+    for (const caption of await section.locator('figcaption').allTextContents()) {
+      expect(text).toContain('*'+caption+'*')
+    }
+    expect(text).not.toMatch(/(?:authorUrl:|#thumbnail|!\[|Copy article|from=preview|<svg)/)
+    expect(text).not.toContain((await section.locator('.demo-link').textContent())!)
+    expect(text.endsWith(new URL('#'+name,baseURL).href)).toBe(true)
+    await expect(section.locator('.manual-copy')).toBeHidden()
+  }
+  expect(copies).toHaveLength(4)
+  await expect(page.locator('#games .copy-article')).not.toHaveAttribute('data-copied','')
+})
+
+test('a denied clipboard leaves the original selected for manual copy on mobile',async ({browser,baseURL})=>{
+  const page = await browser.newPage({
+    viewport:{width:360,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce',
+  })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator,'clipboard',{value:{
+      writeText: async () => { throw new DOMException('Denied','NotAllowedError') },
+    }})
+  })
+  await page.goto(baseURL+'#ipod')
+  const section = page.locator('#ipod')
+  const copy = section.getByRole('button',{name:'Copy article'})
+  const field = section.locator('.manual-copy textarea')
+  await section.evaluate(el => el.scrollTop = el.scrollHeight)
+  await copy.tap()
+  await expect(copy).not.toHaveAttribute('data-copied','')
+  await expect(field).toBeFocused()
+  await expect(field).toBeInViewport()
+  const selection = await field.evaluate((el:HTMLTextAreaElement)=>el.value.slice(el.selectionStart,el.selectionEnd))
+  expect(selection).toContain('[ipod-classic-js](https://github.com/tvillarete/ipod-classic-js)')
+  expect(selection).toBe(await field.inputValue())
+  expect(selection.endsWith('#ipod')).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(field).toBeHidden()
+  await expect(copy).toBeFocused()
   await page.close()
 })
 
@@ -34,23 +112,19 @@ test('only the selected thumbnail expands in the article',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#tab5')
   const article = page.locator('#tab5 article')
-  // Exercise the optional figure controls without publishing sample images.
-  await article.evaluate(el=>{
-    const figure = '<figure data-size="thumbnail"><span class="illustration" style="aspect-ratio:16/9">' +
-      '<img width="160" height="90" alt="Sample"></span><figcaption>Sample</figcaption></figure>'
-    el.insertAdjacentHTML('beforeend',figure.repeat(2))
-  })
-  await page.evaluate(activateFigures)
-  const images = article.locator('figure img')
+  const images = article.locator('figure[data-size=thumbnail] img')
+  await expect(images).toHaveCount(2)
   const first = article.locator('figure button').first()
   for (const width of [1366,360]) {
     await page.setViewportSize({width,height:800})
     const column = await article.evaluate(el=>el.clientWidth)
     const compact = await images.first().evaluate(el=>el.clientWidth)
     expect(compact).toBeLessThan(column*.5)
-    const height = await images.first().evaluate(el=>el.clientHeight)
+    const [height,r] = await images.first().evaluate((el:HTMLImageElement)=>[
+      el.clientHeight, Number(el.getAttribute('height'))/Number(el.getAttribute('width')),
+    ])
     expect(height).toBeGreaterThan(60)
-    expect(height).toBeCloseTo(compact*9/16,-1)
+    expect(Math.abs(height-compact*r)).toBeLessThan(1)
     await first.click()
     await expect(first).toHaveAttribute('aria-expanded','true')
     expect(await images.first().evaluate(el=>el.clientWidth)).toBe(column)

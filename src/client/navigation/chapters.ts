@@ -9,7 +9,7 @@ import { reading } from './reading'
 interface ChapterControls {
   mount(scene: Scene, resume: boolean): () => void
   resetInput(): void
-  transition(from: Scene, to: Scene, count: HTMLElement, pagePosition: number): Transition
+  transition(from: Scene, to: Scene, count: HTMLElement): Transition
 }
 
 type Phase = 'settled' | 'preview' | 'scrubbing' | 'held' | 'jumping'
@@ -17,6 +17,7 @@ type Phase = 'settled' | 'preview' | 'scrubbing' | 'held' | 'jumping'
 export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterControls) {
   const pages = scenes.map(scene => scene.root)
   const count = document.querySelector<HTMLElement>('.count')!
+  const number = count.querySelector('span')!
   const brand = document.querySelector<HTMLAnchorElement>('.brand')!
   const menu = document.querySelector('details')!
   const links = [...menu.querySelectorAll('a')]
@@ -28,21 +29,12 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   const travel = new Travel(pages.length)
   const panels = scenes.map(panelMotion)
   const mounted = new Map<number, () => void>()
-  let index = fromURL(), displayed = -1, scrollTimer = 0
-  const readers = scenes.map(scene => reading(scene, () => {
-    if (scene.index !== index) return
-    clearTimeout(scrollTimer)
-    scrollTimer = window.setTimeout(save, 70)
-  }))
+  let index = fromURL(), displayed = -1
+  const readers = scenes.map(reading)
   let turn: {from: number, to: number, progress: number, transition: Transition} | undefined
   let jump: gsap.core.Tween | undefined
   let edgeMotion: Animation | undefined
   let touching = false, reducedDistance = 0, wheelTimer = 0
-  history.scrollRestoration = 'manual'
-
-  function save() {
-    history.replaceState({offset: readers[index].offset}, '')
-  }
 
   // A click during a turn should always take the visitor back to the cover.
   function setBrandLink(onCover: boolean) {
@@ -57,7 +49,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (displayed === next) return
     displayed = next
     const text = label(next)
-    if (count.textContent !== text) count.textContent = text
+    if (number.textContent !== text) number.textContent = text
     menu.style.setProperty('--paper', pages[next].style.getPropertyValue('--paper') || 'white')
     titles.forEach((title, i) => {
       title.classList.toggle('current', i === next)
@@ -98,9 +90,10 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     pages.forEach((page, i) => {
       const visible = i === first || i === second
       if (!visible) panels[i]?.reset()
-      const entering = visible && page.hidden
+      // Leave the current line in place throughout a reversible turn.
+      // Only rewind when the old chapter actually drops out of view.
+      if (!visible && !page.hidden) readers[i].reset()
       if (page.hidden === visible) page.hidden = !visible
-      if (entering) readers[i].restore()
       if (!visible && mounted.has(i)) {
         // Replay only the game when returning to the cover.
         page.removeAttribute('data-entry')
@@ -111,13 +104,11 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   }
 
   function settle(next: number, mode: 'init'|'history'|'user' = 'user') {
-    clearTimeout(scrollTimer)
     const changed = index !== next
     if (mode === 'user' && changed) {
-      save()
-      history.pushState({offset: readers[next].offset}, '', '#' + pages[next].id)
+      history.pushState(null, '', '#' + pages[next].id)
     } else if (mode !== 'user' && location.hash && '#' + pages[next].id !== location.hash) {
-      history.replaceState({offset: 0}, '', '#cover')
+      history.replaceState(null, '', '#cover')
     }
     turn?.transition.reset()
     turn = undefined
@@ -133,7 +124,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
       mount(next)
     }
     pages.forEach((page, i) => { page.inert = i !== next })
-    readers[next].restore(mode === 'user' ? undefined : history.state?.offset ?? 0)
+    if (mode === 'history' && changed) hit()
     showLabel(next)
     setBrandLink(next === 0)
     phase('settled')
@@ -153,13 +144,13 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (!turn || turn.from !== from || turn.to !== to) {
       const returning = nearest() >= to
       turn?.transition.reset()
-      // Set the frame state before restoring scroll forces the first layout.
+      // Prepare the frame before measuring the circle.
       panels[to]?.prepare(returning)
       show(from, to)
       panels[from]?.reveal(true)
       // The pair is in document order even when the turn starts on the later page.
-      const pagePosition = (returning ? to : from) / (pages.length - 1)
-      turn = {from, to, progress, transition: controls.transition(scenes[from], scenes[to], count, pagePosition)}
+      turn = {from, to, progress, transition: controls.transition(scenes[from], scenes[to], count)}
+      hit()
     }
     // Only expose the case here. A slow drag must not spend the boot sequence.
     turn.progress = progress
@@ -236,6 +227,18 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     gsap.ticker.add(frame)
   }
 
+  // One accent per new circle, plus one for a fresh gesture past either end.
+  // Only the digits move. The box still anchors the circle.
+  function hit() {
+    if (reduced.matches) return
+    if (count.hasAttribute('data-hit')) {
+      for (const animation of count.getAnimations({subtree:true})) animation.currentTime = 0
+    }
+    count.setAttribute('data-hit','')
+  }
+  for (const event of ['animationend','animationcancel']) {
+    number.addEventListener(event,() => count.removeAttribute('data-hit'))
+  }
   const input = gestures(main, {
     canRead: dy => !active() && readers[index].canRead(dy),
     dismiss() {
@@ -245,6 +248,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     },
     move(dy, source, fresh) {
       if (jump) return
+      if (fresh && !active() && !valid(index + Math.sign(dy))) hit()
       clearTimeout(wheelTimer)
       touching = source === 'touch'
       if (reduced.matches) {
@@ -302,7 +306,10 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (!dir || document.querySelector('[data-moving]')) return
     if (!main.inert && target.closest('article') && readers[index].canRead(dir)) return
     e.preventDefault()
-    if (!e.repeat) go(turn ? (dir > 0 ? turn.to : turn.from) : index + dir)
+    if (!e.repeat) {
+      if (!turn && !valid(index + dir)) hit()
+      go(turn ? (dir > 0 ? turn.to : turn.from) : index + dir)
+    }
   })
   addEventListener('popstate', () => go(fromURL(), 'history'))
   addEventListener('hashchange', () => {
@@ -316,6 +323,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (turn) draw(turn.from, turn.to, turn.progress)
   })
   reduced.addEventListener('change', () => {
+    if (reduced.matches) count.removeAttribute('data-hit')
     pages[index].removeAttribute('data-entry')
     if (turn) go(nearest())
     else if (reduced.matches) {

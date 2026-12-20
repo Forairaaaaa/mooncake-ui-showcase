@@ -33,7 +33,7 @@ test('the opening title leads the deck once, then only the game replays',async (
   const title = page.locator('h1 span').last()
   const copy = page.locator('.cover-copy')
   await expect(copy).toHaveCSS('animation-name','title-enter')
-  await expect(copy).toHaveCSS('mask-image',/ink-grain/)
+  await expect(copy).toHaveCSS('mask-image',/data:image\/png;base64,/)
   expect(await copy.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0)
   expect(await copy.evaluate(el=>getComputedStyle(el).animation))
     .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
@@ -56,6 +56,23 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   expect(await faces.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
   await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
   await expect(page.locator('.cover-copy')).toHaveCSS('animation-name','none')
+})
+
+test('the overprint travels on device pixels throughout a turn',async ({page})=>{
+  await page.goto('./')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
+  const frames = await page.locator('.cover-copy').evaluate(async copy=>{
+    const values:number[][] = []
+    document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:310,bubbles:true,cancelable:true}))
+    for (let i=0;i<32;i++) {
+      await new Promise(requestAnimationFrame)
+      const matrix = new DOMMatrix(getComputedStyle(copy).transform)
+      values.push([matrix.m41*devicePixelRatio,matrix.m42*devicePixelRatio])
+    }
+    return values
+  })
+  expect(new Set(frames.map(([x])=>x)).size).toBeGreaterThan(2)
+  for (const position of frames.flat()) expect(position).toBeCloseTo(Math.round(position),3)
 })
 
 test('a light step holds its preview and the next step continues from there',async ({page})=>{
@@ -182,14 +199,19 @@ test('the incoming title, note and panel move together without animating their c
   expect(isolated).toBe(true)
 })
 
-test('the Stopwatch grain stays on the word while the case floats and the note scrolls', async ({page})=>{
+test('the Stopwatch grain stays beside the case as the title scrolls past', async ({page})=>{
   await page.setViewportSize({width:1024,height:870})
   await page.goto('./#stopwatch')
   const watch = page.locator('#stopwatch .device')
   await expect(watch).toHaveAttribute('data-ready','')
   const word = page.locator('#stopwatch .display span')
   await expect(word).toHaveCSS('mask-composite', /subtract/)
-  const atRest = await word.evaluate(el=>getComputedStyle(el).maskPosition)
+  const maskY = () => word.evaluate(el=>{
+    const y = getComputedStyle(el).maskPosition.split(',').at(-1)!.trim().split(' ').at(-1)!
+    return el.getBoundingClientRect().top + parseFloat(y)
+  })
+  const atRest = await maskY()
+  const top = (await word.boundingBox())!.y
   const result = await word.evaluate(async el=>{
     const face = el.closest('section')!.querySelector<HTMLElement>('.housing')!
     const poses = new Set<string>()
@@ -204,9 +226,17 @@ test('the Stopwatch grain stays on the word while the case floats and the note s
   expect(result).toBe(true)
   await page.locator('#stopwatch').evaluate(el=>el.scrollTop=50)
   await expect(page.locator('#stopwatch')).toHaveJSProperty('scrollTop',50)
-  await expect(word).toHaveCSS('mask-position',atRest)
+  expect((await word.boundingBox())!.y).toBeCloseTo(top-50,1)
+  await expect.poll(maskY).toBeCloseTo(atRest,1)
   await page.emulateMedia({reducedMotion:'reduce'})
-  await expect(word).toHaveCSS('mask-position',atRest)
+  await page.locator('#stopwatch').evaluate(el=>el.scrollTop=90)
+  await expect.poll(maskY).toBeCloseTo(atRest,1)
+  await page.keyboard.press('PageDown')
+  await expect(page).toHaveURL(/#ipod$/)
+  await page.goBack()
+  await expect(page.locator('#stopwatch')).toBeFocused()
+  await expect.poll(maskY).toBeCloseTo(atRest,1)
+  expect((await word.boundingBox())!.y).toBeCloseTo(top,1)
   await page.setViewportSize({width:390,height:844})
   await expect(word).toHaveCSS('mask-image','none')
 })

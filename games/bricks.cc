@@ -25,14 +25,16 @@ void Bricks::Start(uint32_t seed) {
 
 bool Bricks::Press(Direction key) {
   if (state != State::kPlaying) return false;
-  if (key == Direction::kLeft && paddle_target > 0) paddle_target = std::max(0, paddle_target - kPitch);
+  // A reversal starts at the visible paddle, even during a queued tap.
+  if (key == Direction::kLeft && paddle_target > 0)
+    paddle_target = std::max(0, std::min(paddle, paddle_target) - kPitch);
   else if (key == Direction::kRight && paddle_target < kPaddleLimit)
-    paddle_target = std::min(kPaddleLimit, paddle_target + kPitch);
+    paddle_target = std::min(kPaddleLimit, std::max(paddle, paddle_target) + kPitch);
   else return false;
   return true;
 }
 
-bool Bricks::Step(bool automatic) {
+bool Bricks::Step(bool automatic, int axis) {
   if (state != State::kPlaying) return false;
   if (ball.x <= kLeft + kRadius) velocity.x = 1;
   if (ball.x >= kLeft + kWidth * kPitch - kRadius) velocity.x = -1;
@@ -47,7 +49,10 @@ bool Bricks::Step(bool automatic) {
     paddle += std::clamp(aim - paddle, -1, 1);
     paddle_target = paddle;
   } else {
-    // At two pixels per tick a cell takes exactly one 80 ms key repeat.
+    // A tap finishes one cell. A hold extends the trip only one tick ahead,
+    // so lifting a finger stops the paddle without an extra cell of travel.
+    if (axis < 0) paddle_target = std::max(0, std::min(paddle_target, paddle - 2));
+    if (axis > 0) paddle_target = std::min(kPaddleLimit, std::max(paddle_target, paddle + 2));
     paddle += std::clamp(paddle_target - paddle, -2, 2);
   }
   if (velocity.y > 0 && ball.y == kPaddleY - kHalfTile - kRadius) {

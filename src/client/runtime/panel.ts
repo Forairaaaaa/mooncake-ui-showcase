@@ -2,14 +2,15 @@ export type Panel = {
   device: HTMLElement
   canvas: HTMLCanvasElement
   present: () => void
+  wake: () => void
   signal: AbortSignal
 }
 
-export function moved(start: PointerEvent, event: PointerEvent) {
+function moved(start: PointerEvent, event: PointerEvent) {
   return Math.hypot(event.clientX-start.clientX, event.clientY-start.clientY) >= 8
 }
 
-// Wait for a confirmed tap before sending touch input to a simulator.
+// Pushers wait for a confirmed tap. Draggable surfaces need the full path.
 // Use capture on the physical control, including when a drag leaves the case.
 export function contact(el: HTMLElement, signal: AbortSignal,
                         send: (phase: 'down'|'move'|'up'|'cancel', x:number, y:number) => void) {
@@ -31,7 +32,7 @@ export function contact(el: HTMLElement, signal: AbortSignal,
     if (!e.isPrimary || e.button !== 0 || pointer !== undefined) return
     pointer = e.pointerId
     el.setPointerCapture(pointer)
-    if (e.pointerType === 'touch') touch = e
+    if (e.pointerType === 'touch' && !el.hasAttribute('data-drag')) touch = e
     else sample(e,'down')
   },{signal})
   el.addEventListener('pointermove',e=>{

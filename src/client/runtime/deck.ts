@@ -34,7 +34,7 @@ export function deck(root: HTMLElement, src: string) {
   let previousScore = 0, burst = 0
   let hintFade: Animation | undefined
   const visible = () => active && !document.hidden
-  const motion = cardMotion(root, cards, swap, tap)
+  const motion = cardMotion(root, cards, swap, tap, holdSide)
   const enabled = () => visible() && !root.closest('[inert]') && motion.canPlay()
 
   // The cover can load the game during typesetting. Follow the actual card
@@ -53,6 +53,10 @@ export function deck(root: HTMLElement, src: string) {
   function releaseKeys() {
     held.clear()
     for (const cap of caps) cap.removeAttribute('data-down')
+  }
+  function lift(key:number) {
+    caps[key].removeAttribute('data-down')
+    if (held.delete(key)) manualUntil = performance.now() + idleTime
   }
   function cancelFeedback() {
     hintFade = undefined
@@ -176,6 +180,9 @@ export function deck(root: HTMLElement, src: string) {
     // Bricks travels a pixel every 10 ms in both modes. Simulate the
     // intervening contacts, then paint once per display frame.
     const step = bricks() ? 10 : 20
+    // In Bricks the most recently held side wins, including A + ArrowRight.
+    let axis = 0
+    if (bricks()) for (const key of held.keys()) axis = key%4 === 1 ? 1 : -1
     elapsed = Math.min(100, elapsed + delta)
     while (elapsed >= step) {
       elapsed -= step
@@ -185,15 +192,15 @@ export function deck(root: HTMLElement, src: string) {
         if (reduced.matches || flash >= 720) return newRound()
         continue
       }
-      if (blocks() || bricks()) {
-        for (const [dir, age] of held) {
+      if (blocks()) {
+        for (const [key, age] of held) {
           const ms = age + step
-          held.set(dir, ms)
+          held.set(key, ms)
           const repeat = ms >= 200 && (ms - 200) % 80 === 0
-          if (dir % 2 && repeat) game.input(dir)
+          if (key % 2 && repeat) game.input(key%4)
         }
       }
-      game.step(!manualUntil)
+      game.step(!manualUntil,axis)
     }
     draw()
   }
@@ -205,7 +212,7 @@ export function deck(root: HTMLElement, src: string) {
     takeover()
     if (key !== undefined) {
       const dir = key%4
-      if (hold) held.set(dir,0)
+      if (hold) held.set(key,0)
       if (hintFade?.playState === 'paused') hintFade.play()
       if (hintFade?.playState === 'running') {
         const cap = caps[key]
@@ -228,6 +235,12 @@ export function deck(root: HTMLElement, src: string) {
     if (bricks()) return press(Math.abs(x) < .15 ? undefined : x < 0 ? 3 : 1)
     const dir = Math.abs(x) > Math.abs(y) ? (x < 0 ? 3 : 1) : (y < 0 ? 0 : 2)
     press(center ? undefined : dir)
+  }
+  function holdSide(x:number) {
+    if (!bricks() || Math.abs(x) < .15 || !enabled() || !game || game.ended()) return
+    const key = x < 0 ? 3 : 1
+    press(key,true)
+    return () => lift(key)
   }
   function swap() {
     automatic()
@@ -303,8 +316,7 @@ export function deck(root: HTMLElement, src: string) {
   document.addEventListener('keyup', e => {
     const i = keys.indexOf(e.code)
     if (i < 0) return
-    caps[i].removeAttribute('data-down')
-    if (held.delete(i%4)) manualUntil = performance.now() + idleTime
+    lift(i)
   })
   cards.addEventListener('blur',releaseKeys)
   function resetInput() {

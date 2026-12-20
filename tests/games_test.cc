@@ -217,6 +217,21 @@ void TestBricks() {
   for (int i = 0; i < 20; ++i) game.Press(Direction::kRight);
   assert(game.paddle_target == Bricks::kPaddleLimit && !game.Press(Direction::kRight));
 
+  // A hold never pauses after the tap distance or glides on after release.
+  game.Start(17);
+  assert(game.Press(Direction::kRight));
+  for (int i = 1; i <= 34; ++i) {
+    assert(game.Step(false, 1) && game.paddle == start.paddle + 2*i);
+  }
+  assert(game.Step() && game.paddle == start.paddle + 68);
+  assert(game.Press(Direction::kLeft) && game.Step(false, -1));
+  assert(game.paddle == start.paddle + 66);
+  assert(game.Press(Direction::kRight) && game.Step(false, 1));
+  assert(game.paddle == start.paddle + 68);
+  for (int i = 0; i < 40; ++i) assert(game.Step(false, 1));
+  assert(game.paddle == Bricks::kPaddleLimit);
+  assert(game.Step(false, -1) && game.paddle == Bricks::kPaddleLimit - 2);
+
   game.Start(17);
   assert(game.wall == start.wall && game.ball == start.ball);
   for (int i = 0; i < 32; ++i) {

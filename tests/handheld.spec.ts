@@ -209,3 +209,112 @@ for (const name of ['ipod','stopwatch']) {
     }
   })
 }
+
+test('Home opens the firmware launcher, arrow keys choose a face, and power skips the guide', async ({page}) => {
+  const device = await openDevice(page,'stopwatch')
+  const lcd = device.locator('canvas')
+  const home = device.getByRole('button',{name:'Home'})
+  await expect(device).toHaveAttribute('data-screen','stopwatch')
+  await home.click()
+  await expect(lcd).toHaveAccessibleName(/^Stopwatch\. Watch home/)
+  await expect.poll(async () => {
+    const [r,g,b] = await pixels(lcd,233,250,1,1)
+    return g > r+50 && g > b+30
+  }).toBe(true)
+  await lcd.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(lcd).toHaveAccessibleName(/^WatchFace\./)
+  await expect.poll(async () => {
+    const [r,g,b] = await pixels(lcd,233,250,1,1)
+    return r > b+90 && g > b+20
+  }).toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(device).toHaveAttribute('data-screen','face')
+  await page.keyboard.press('Home')
+  await expect(lcd).toHaveAccessibleName(/^WatchFace\. Watch home/)
+  await device.locator('.power').dblclick()
+  await expect(home).toBeHidden()
+  await expect(device.locator('.watch-home')).toBeDisabled()
+  await device.locator('.power').click()
+  await expect(device).toHaveAttribute('data-screen','stopwatch')
+  await expect(home).toBeEnabled()
+  await expect(page).toHaveURL(/#stopwatch$/)
+})
+
+test('a watch swipe changes the icon and the settings arc disappears after scrolling', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  const device = await openDevice(page,'stopwatch')
+  const lcd = device.locator('canvas')
+  await device.locator('.watch-home').tap()
+  const {x,y,width} = (await lcd.boundingBox())!
+  async function drag(x1:number,y1:number,x2:number,y2:number) {
+    await page.mouse.move(x+width*x1/466,y+width*y1/466)
+    await page.mouse.down()
+    await page.mouse.move(x+width*x2/466,y+width*y2/466,{steps:12})
+    await page.mouse.up()
+  }
+  await drag(120,228,345,228)
+  await expect(lcd).toHaveAccessibleName(/^WatchFace\./)
+  for (const name of ['AlarmClock','Settings']) {
+    await page.waitForTimeout(550)
+    await device.locator('.pusher-a').click()
+    await expect(lcd).toHaveAccessibleName(new RegExp('^'+name+'[.]'))
+  }
+  await page.waitForTimeout(550)
+  await lcd.tap()
+  await expect(device).toHaveAttribute('data-screen','settings')
+  const arc = () => region(lcd,448,205,12,60)
+  const empty = await arc()
+  const menu = await region(lcd,180,100,120,200)
+  await drag(36,334,36,131)
+  await expect.poll(arc).not.toBe(empty)
+  await expect.poll(arc).toBe(empty)
+  expect(await region(lcd,180,100,120,200)).not.toBe(menu)
+  await device.locator('.watch-home').tap()
+  await expect(lcd).toHaveAccessibleName(/^Settings\./)
+  await expect(page).toHaveURL(/#stopwatch$/)
+})
+
+test('holding A and B opens Home and the same keys browse local badge images', async ({page}) => {
+  const device = await openDevice(page,'stopwatch')
+  const lcd = device.locator('canvas')
+  await lcd.focus()
+  await page.keyboard.down('a')
+  await page.keyboard.down('b')
+  await expect(device).toHaveAttribute('data-screen','home')
+  await page.keyboard.up('b')
+  await page.keyboard.up('a')
+  await expect(lcd).toHaveAccessibleName(/^Stopwatch\./)
+  await page.keyboard.press('b')
+  await expect(lcd).toHaveAccessibleName(/^Badge\./)
+  await page.waitForTimeout(600)
+  await lcd.tap()
+  await expect(device).toHaveAttribute('data-screen','badge')
+  const {x,y,width} = (await lcd.boundingBox())!
+  const requests:string[] = []
+  page.on('request',req => { if (/^https?:/.test(req.url())) requests.push(req.url()) })
+  await page.mouse.click(x + width/2,y + width/2,{delay:750})
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.mouse.click(x + width*141/466,y + width*269/466),
+  ])
+  const photos = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    const ctx = c.getContext('2d')!
+    return ['#df6631','#1645dc'].map(color => {
+      ctx.fillStyle = color
+      ctx.fillRect(0,0,c.width,c.height)
+      return c.toDataURL().split(',')[1]
+    })
+  })
+  await picker.setFiles(photos.map((data,i) => ({
+    name:'badge-'+i+'.png', mimeType:'image/png', buffer:Buffer.from(data,'base64'),
+  })))
+  const colour = () => pixels(lcd,232,232,1,1).then(([r,,b])=>r-b)
+  await expect.poll(colour).toBeGreaterThan(160)
+  await device.locator('.pusher-a').click()
+  await expect.poll(colour).toBeLessThan(-180)
+  await device.locator('.pusher-b').click()
+  await expect.poll(colour).toBeGreaterThan(160)
+  expect(requests).toEqual([])
+})

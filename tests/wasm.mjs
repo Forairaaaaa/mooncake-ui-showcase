@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import factory from '../build/web/games.js'
+import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
 assert.equal(api._Create(3,0), 0)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
@@ -84,3 +85,54 @@ for (const [face,paper] of papers.entries()) {
   assert.deepEqual(frame(),before)
   api._Destroy(handle)
 }
+
+// Walk the firmware's carousel in software, including the turn from the
+// final icon to the first. A changing label alone is not a rendered app.
+const watch = await watchFactory()
+assert.equal(watch._display_init(466,466,0),0)
+let now = 0
+const step = (keys=0,down=0) => watch._watch_frame(now+=17,233,218,down,keys)
+const settle = () => { for (let i=0; i<50; ++i) step() }
+const image = () => {
+  assert.ok(watch._display_draws() >= 0)
+  const pixels = watch._display_pixels()
+  const frame = watch.HEAPU8.slice(pixels,pixels + 466*466*4)
+  assert.ok(frame.some((value,i) => i%4!==3 && value>100))
+  return frame
+}
+assert.equal(step(),1)
+assert.equal(watch._watch_page(),3)
+const dial = image()
+// Hovering the watch during a simulated A press cancels its release.
+step(8)
+settle()
+step(1)
+step(32)
+settle()
+assert.equal(watch._watch_selection(),3)
+step(1)
+step()
+settle()
+assert.equal(watch._watch_selection(),2)
+step(2)
+step()
+settle()
+for (const id of [3,4,5,6,7,8,1,2]) {
+  step(8)
+  assert.equal(watch._watch_page(),0)
+  if (id !== 3) { step(2); step() }
+  settle()
+  assert.equal(watch._watch_selection(),id)
+  const icon = image()
+  assert.notDeepEqual(icon,dial)
+  step(0,1)
+  step()
+  settle()
+  assert.equal(watch._watch_page(),id)
+  assert.notDeepEqual(image(),icon)
+}
+step(4)
+assert.equal(watch._watch_page(),3)
+settle()
+assert.equal(step(),0)
+watch._display_stop()

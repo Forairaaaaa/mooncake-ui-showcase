@@ -23,6 +23,17 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
     await expect(board).toHaveCSS('background-color','rgb(255, 255, 255)')
     await expect(board).toHaveCSS('outline-width','1px')
     await expect(board).toHaveCSS('outline-offset','-1px')
+    const grain = await board.evaluate(el=>{
+      const layer = getComputedStyle(el,'::after')
+      const ink = getComputedStyle(document.querySelector('.cover-copy')!).maskImage
+      return {
+        same:layer.backgroundImage.startsWith('url(') && ink.includes(layer.backgroundImage),
+        alpha:parseFloat(layer.opacity), events:layer.pointerEvents, motion:layer.animationName,
+      }
+    })
+    expect(grain).toMatchObject({same:true, events:'none', motion:'none'})
+    expect(grain.alpha).toBeGreaterThan(0)
+    expect(grain.alpha).toBeLessThan(.5)
   }
   for (const face of [0,1,2]) {
     if (face) await deck.locator('.switch').click()
@@ -45,11 +56,12 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
   }
 })
 
-test('each Games chapter card keeps its own paper colour when it moves to the front',async ({page}) => {
+test('each Arcade card keeps its own paper colour when it moves to the front',async ({page}) => {
   await page.goto('./#games')
   const deck = page.locator('#games .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
   const paper = [[232,240,255], [232,226,252], [223,245,232]]
+  expect(await deck.locator('.board').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none')
   for (const [step,face] of [2,0,1,2].entries()) {
     if (step) await deck.locator('.switch').click()
     await expect(deck).toHaveAttribute('data-face',String(face))
@@ -619,7 +631,7 @@ function paddleLeft(cards:Locator) {
   })
 }
 
-test('Bricks glides in autoplay and through takeover and key repeats',async ({page})=>{
+test('Bricks holds move continuously, reverse immediately and stop on release',async ({page})=>{
   const start = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({time:start})
   await page.clock.pauseAt(new Date(+start+1000))
@@ -640,17 +652,37 @@ test('Bricks glides in autoplay and through takeover and key repeats',async ({pa
   const midway = await paddle()
   expect(midway).toBeGreaterThan(x)
   expect(midway).toBeLessThan(x+16)
-  await page.clock.runFor(128)
-  expect(await paddle()).toBe(x+16)
-  await page.clock.runFor(80)
-  const repeat = await paddle()
-  expect(repeat).toBeGreaterThan(x+16)
-  expect(repeat).toBeLessThan(x+32)
-  await page.clock.runFor(80)
-  expect(await paddle()).toBe(repeat+16)
+  let position = midway
+  for (let i=0; i<8; ++i) {
+    await page.clock.runFor(32)
+    const next = await paddle()
+    expect(next-position).toBeGreaterThanOrEqual(4)
+    expect(next-position).toBeLessThanOrEqual(8)
+    position = next
+  }
+  await page.keyboard.down('ArrowLeft')
+  await page.clock.runFor(32)
+  const turned = await paddle()
+  expect(turned).toBeLessThan(position)
+  await page.keyboard.up('ArrowLeft')
+  await page.clock.runFor(32)
+  const back = await paddle()
+  expect(back).toBeGreaterThan(turned)
   await page.keyboard.up('d')
-  await page.clock.runFor(300)
-  expect(await paddle()).toBe(x+48)
+  await page.clock.runFor(160)
+  expect(await paddle()).toBe(back)
+  await page.keyboard.press('a')
+  await page.clock.runFor(128)
+  expect(await paddle()).toBe(back-16)
+  const box = (await cards.boundingBox())!
+  await page.mouse.move(box.x + box.width*.22, box.y + box.height*.5)
+  await page.mouse.down()
+  await page.clock.runFor(352)
+  const held = await paddle()
+  expect(held).toBeLessThan(back-48)
+  await page.mouse.up()
+  await page.clock.runFor(96)
+  expect(await paddle()).toBe(held)
 })
 
 test('each game varies its opening on fresh rounds',async ({page})=>{
@@ -667,7 +699,7 @@ test('each game varies its opening on fresh rounds',async ({page})=>{
   for (const openings of samples) expect(openings.size).toBeGreaterThan(1)
 })
 
-test('Games opens on Bricks and keeps its own deck when jumping to the cover',async ({page})=>{
+test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',async ({page})=>{
   const downloads:string[] = []
   page.on('request', request => {
     if (request.url().includes('games.wasm')) downloads.push(request.url())

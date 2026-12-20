@@ -19,6 +19,16 @@ for (const file of [
   assert.throws(() => checkSite(dir), /Missing or empty/)
   renameSync(path+'.off',path)
 }
+for (const [file,entry] of [
+  ['demos/stopwatch-'+pins.stopwatch+'/stopwatch.js','_watch_selection'],
+  ['demos/tab5-'+pins.tab5+'/index.html','device.tab5Input'],
+]) {
+  const path = dir + '/' + file
+  const source = readFileSync(path,'utf8')
+  writeFileSync(path,source.replaceAll(entry,'stale'))
+  assert.throws(() => checkSite(dir), error => error.message.includes(entry))
+  writeFileSync(path,source)
+}
 const index = dir + '/index.html'
 const html = readFileSync(index,'utf8')
 writeFileSync(index,html.replace('tab5-' + pins.tab5 + '/index.html', 'tab5-' + pins.tab5 + '/'))

@@ -5,7 +5,7 @@ type BoardModule = {
   _Destroy(h: Handle): void
   _Restart(h: Handle, board: number, seed: number): void
   _Input(h: Handle, direction: number): void
-  _Step(h: Handle, automatic: number): void
+  _Step(h: Handle, automatic: number, axis: number): void
   _Paint(h: Handle, pop: number, dim: number, intro: number, burst: number): number
   _Length(h: Handle): number
   _Ended(h: Handle): number
@@ -50,7 +50,7 @@ export async function createGame(src: string, canvas: HTMLCanvasElement, mono: b
       const seed = Math.floor(Math.random() * 0x100000000)
       api._Restart(handle, board, seed)
     },
-    step: (automatic: boolean) => api._Step(handle, Number(automatic)),
+    step: (automatic: boolean, axis = 0) => api._Step(handle, Number(automatic), axis),
     ended: () => !!api._Ended(handle),
     score: () => api._Score(handle),
     input: (key: number) => api._Input(handle, key),

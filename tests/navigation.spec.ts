@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('chapters, offsets and focus', async ({page}) => {
+test('chapter history returns to the opening and restores focus', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#missing')
   await expect(page.locator('#cover')).toBeVisible()
@@ -9,10 +9,11 @@ test('chapters, offsets and focus', async ({page}) => {
   await expect(page.locator('.count')).toHaveText('2/5')
   const reader = page.locator('#tab5')
   await reader.evaluate(el => el.scrollTop = 130)
-  await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(130)
+  await expect(reader).toHaveJSProperty('scrollTop',130)
   await page.locator('.brand').click()
   await page.goBack()
-  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBe(130)
+  await expect(reader).toBeFocused()
+  await expect(reader).toHaveJSProperty('scrollTop',0)
   await page.goForward()
   await expect(page.locator('#cover')).toBeVisible()
   await page.locator('summary').click()
@@ -51,7 +52,7 @@ for (const compact of [false, true]) {
     const note = section.locator('article')
     const noteY = (await note.boundingBox())!.y
     await page.mouse.move(compact ? 75 : 1010, compact ? 510 : 420)
-    for (const dy of [1050,-1050,1050]) {
+    for (const dy of [max+150,-max-150,max+150]) {
       await page.mouse.wheel(0,dy)
       await expect.poll(offset).toBe(dy > 0 ? max : 0)
       await page.waitForTimeout(210)
@@ -64,12 +65,8 @@ for (const compact of [false, true]) {
     await page.mouse.wheel(0,650)
     await expect(page).toHaveURL(/#stopwatch$/)
     await page.goBack()
-    // The restored scrollTop is readable before WebKit has painted the
-    // scrolling layer that receives the next native wheel event.
     await expect(section).toBeFocused()
     await expect(section.locator('article')).toBeInViewport()
-    await expect.poll(offset).toBe(max)
-    await page.mouse.wheel(0,-1050)
     await expect.poll(offset).toBe(0)
     await page.waitForTimeout(220)
     await page.mouse.wheel(0,-650)
@@ -110,6 +107,28 @@ test('the reading thumb follows keyboard scrolling and fades out at rest', async
   }
 })
 
+test('hovering the text shows the grip across the gap, even before scrolling', async ({page}) => {
+  await page.setViewportSize({width:1600,height:900})
+  await page.goto('./#stopwatch')
+  const section = page.locator('#stopwatch')
+  const thumb = section.locator('.reading-thumb')
+  await expect(thumb).toHaveCSS('opacity','0')
+  const note = (await section.locator('article').boundingBox())!
+  const bar = (await thumb.boundingBox())!
+  const y = bar.y + bar.height / 2
+  await page.mouse.move(note.x + note.width - 8,y)
+  await expect(thumb).toHaveCSS('opacity','0.38')
+  await page.waitForTimeout(1000)
+  await expect(thumb).toHaveCSS('opacity','0.38')
+  await page.mouse.move((note.x+note.width+bar.x)/2,y)
+  await expect(thumb).toHaveCSS('pointer-events','auto')
+  await page.mouse.move(bar.x + bar.width/2,y)
+  await expect(thumb).toHaveCSS('opacity','0.38')
+  await page.mouse.move(5,5)
+  await expect(thumb).toHaveCSS('opacity','0')
+  await expect(section).toHaveJSProperty('scrollTop',0)
+})
+
 test('the reading thumb adapts to expanded figures and can drag to the last line', async ({page}) => {
   await page.setViewportSize({width:1280,height:720})
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -122,7 +141,8 @@ test('the reading thumb adapts to expanded figures and can drag to the last line
   await section.locator('figure button').first().click()
   await expect.poll(async ()=>(await thumb.boundingBox())!.height).toBeLessThan(length)
   await section.evaluate(el=>el.scrollTop = 60)
-  await expect(thumb).toHaveAttribute('data-visible','')
+  await section.locator('article p').first().hover()
+  await expect(thumb).toHaveCSS('pointer-events','auto')
   await thumb.hover()
   const grip = (await thumb.boundingBox())!
   await page.mouse.down()
@@ -182,8 +202,12 @@ test('a note keeps the wheel tail at its boundary and releases a fresh navigatio
   })
   expect(events).toEqual([true,true,false])
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
-  await reader.locator('article').focus()
+  await reader.locator('article').evaluate(el=>el.focus({preventScroll:true}))
+  const end = await reader.evaluate(el=>el.scrollTop)
   await page.keyboard.press('PageUp')
+  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeLessThan(end)
+  // A longer illustrated article can span several native page lengths.
+  await page.keyboard.press('Home')
   await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBe(0)
   await expect(page.locator('section:not([hidden])')).toHaveCount(1)
   await expect(page).toHaveURL(/#tab5$/)
@@ -222,7 +246,51 @@ test('a short stacked viewport can bring an offscreen article into view', async 
   await expect(page).toHaveURL(/#tab5$/)
 })
 
-test('the circle follows the starting page number across retries, resize and reversal', async ({page}) => {
+test('the counter hits once for each turn and on a fresh scroll past the last line', async ({page})=>{
+  await page.goto('./#ipod')
+  await page.waitForSelector('.enhanced')
+  const count = page.locator('.count')
+  const main = page.locator('main')
+  const box = await count.boundingBox()
+  await count.evaluate(counter=>{
+    counter.addEventListener('animationstart',event=>{
+      if (event instanceof AnimationEvent && event.animationName === 'number-hit') {
+        counter.dataset.starts = String(Number(counter.dataset.starts || 0)+1)
+      }
+    })
+  })
+  await page.keyboard.press('PageDown')
+  await expect(count).toHaveAttribute('data-starts','1')
+  await expect(page).toHaveURL(/#games$/)
+  const games = page.locator('#games')
+  await games.locator('article p').first().hover()
+  await page.mouse.wheel(0,90)
+  await expect.poll(()=>games.evaluate(e=>e.scrollTop)).toBeGreaterThan(0)
+  await games.evaluate(e=>e.scrollTop=e.scrollHeight)
+  await page.waitForTimeout(200)
+  await expect(count).toHaveAttribute('data-starts','1')
+  await page.mouse.wheel(0,95)
+  await expect(count).toHaveAttribute('data-starts','2')
+  expect(await count.boundingBox()).toEqual(box)
+  await expect(main).toHaveAttribute('data-navigation','settled')
+  await expect(count).not.toHaveAttribute('data-hit','')
+  await page.mouse.move(12,300)
+  await page.mouse.wheel(0,-680)
+  await expect(count).toHaveAttribute('data-starts','3')
+  await expect(page).toHaveURL(/#ipod$/)
+  await page.locator('summary').click()
+  await page.locator('nav a[href="#games"]').click()
+  await expect(count).toHaveAttribute('data-starts','4')
+  await expect(page).toHaveURL(/#games$/)
+  await expect(games).toHaveJSProperty('scrollTop',0)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.keyboard.press('PageUp')
+  await expect(page).toHaveURL(/#ipod$/)
+  await expect(count).not.toHaveAttribute('data-hit','')
+  await expect(count).toHaveAttribute('data-starts','4')
+})
+
+test('a new circle starts near the number and keeps its point on resize and reversal', async ({page}) => {
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
   await page.waitForSelector('.enhanced')
@@ -232,17 +300,21 @@ test('the circle follows the starting page number across retries, resize and rev
     const count = document.querySelector('.count')!.getBoundingClientRect()
     const [,x,y] = getComputedStyle(el).clipPath.match(/at ([\d.]+)px ([\d.]+)px/)!
     const cx = count.x + count.width/2, cy = count.y + count.height/2
-    return [(Number(x)-cx)/(innerWidth-cx), (Number(y)-cy)/(innerHeight-cy)].map(v=>Math.round(v*100))
+    return [Number(x)-cx, Number(y)-cy]
   })
   await page.mouse.move(35,420)
   await page.mouse.wheel(0,300)
   await expect(main).toHaveAttribute('data-navigation','held')
   const first = await offset()
+  const delta = async () => {
+    const [x,y] = await offset()
+    return Math.hypot(x-first[0],y-first[1])
+  }
   await page.setViewportSize({width:390,height:844})
-  await expect.poll(offset).toEqual(first)
+  await expect.poll(delta).toBeLessThan(.02)
   await page.mouse.wheel(0,-65)
   await expect(main).toHaveAttribute('data-navigation','held')
-  expect(await offset()).toEqual(first)
+  expect(await delta()).toBeLessThan(.02)
   const preview = async (dy:number)=>{
     await page.mouse.wheel(0,dy)
     await expect(main).toHaveAttribute('data-navigation','preview')
@@ -255,27 +327,21 @@ test('the circle follows the starting page number across retries, resize and rev
   }
   await page.keyboard.press('Escape')
   await expect(main).toHaveAttribute('data-navigation','settled')
-  expect(await preview(140)).toEqual(first)
+  const retry = await preview(140)
   // Use the desktop margin so a tall stacked note can't claim the wheel.
   await page.setViewportSize({width:1280,height:750})
   await page.mouse.move(10,420)
-  const points = [first]
+  const points = [first,retry]
   const ids = ['cover','tab5','stopwatch','ipod','games']
-  // Visit out of order. Both directions from Stopwatch must share its point.
+  // Retries and out-of-order visits should all sample close to the number.
   for (const i of [4,1,3,2]) {
     await page.goto('./#'+ids[i])
     await expect(page.locator('.count')).toHaveText((i+1)+'/5')
-    points[i] = await preview(i===4 ? -140 : 140)
+    points.push(await preview(i===4 ? -140 : 140))
   }
-  expect(await preview(-140)).toEqual(points[2])
-  for (let i=1;i<5;i++) {
-    expect(points[i][0]).toBeLessThan(points[i-1][0])
-    expect(points[i][1]).toBeGreaterThan(points[i-1][1])
-  }
-  expect(points[2][0]).toBeGreaterThan(0)
-  expect(points[2][1]).toBeLessThan(0)
-  expect(points[3][0]).toBeLessThan(0)
-  expect(points[3][1]).toBeGreaterThan(0)
+  points.push(await preview(-140))
+  for (const point of points) expect(Math.hypot(...point)).toBeLessThanOrEqual(16.1)
+  expect(new Set(points.map(p=>p.join(','))).size).toBeGreaterThan(4)
 })
 
 test('clicking a held turn flexes the circle once without taking over the game', async ({page}) => {
@@ -381,8 +447,15 @@ test('a wheel above the outgoing note drives the whole transition until landing'
   await page.goto('./#tab5')
   const section = page.locator('#tab5')
   await section.evaluate(el => el.scrollTop = 85)
-  await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(85)
+  await expect(section).toHaveJSProperty('scrollTop',85)
   await page.mouse.move(20,420)
+  await page.mouse.wheel(0,85)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
+  await expect(page.locator('#stopwatch')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  await expect(section).toHaveJSProperty('scrollTop',85)
+  await page.waitForTimeout(180)
   await page.mouse.wheel(0,195)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','scrubbing')
   await page.mouse.move(950,420)
@@ -394,8 +467,6 @@ test('a wheel above the outgoing note drives the whole transition until landing'
   await expect(page).toHaveURL(/#stopwatch$/)
   await page.goBack()
   await expect(section.locator('article')).toBeInViewport()
-  await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(85)
-  await page.mouse.wheel(0,-95)
   await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(0)
 })
 
@@ -681,7 +752,7 @@ test('the masthead and cover open the library and showcase repositories without 
 
 test('the circle covers the GitHub icon independently of the chapter label',async ({page})=>{
   // The circle reaches the top right before halfway on wide screens and after it on phones.
-  for (const [width,height,progress,covered] of [[1920,800,.48,true],[390,844,.54,false]] as const) {
+  for (const [width,height,progress,covered] of [[2400,760,.48,true],[390,844,.54,false]] as const) {
     await page.setViewportSize({width,height})
     await page.goto('./')
     const link = page.locator('.github')

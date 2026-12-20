@@ -18,7 +18,7 @@ test('the full sequence owns progress through the last track, including reversal
       timeline.fromTo(to.body!.style, {opacity:0}, {opacity:1, duration:.4, ease:'none'}, .6)
     },
   )
-  const turn = compose(a, b, layer(), 0)
+  const turn = compose(a, b, layer())
   expect(turn.duration).toBe(1)
   turn.draw(.8)
   turn.measure()

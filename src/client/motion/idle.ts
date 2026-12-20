@@ -2,6 +2,7 @@ import { gsap } from 'gsap'
 import { createMotion, Spring } from './float'
 import type { Scene } from '../scenes'
 import { reduced } from './preferences'
+import { advanceDemo } from '../runtime/demo'
 
 function paintShadow(shade: HTMLElement, pose: ReturnType<ReturnType<typeof createMotion>>) {
   if (!pose) {
@@ -131,6 +132,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement, placeholder: HTMLE
       }
       // The stationary outer box and projected face both count as hover.
       const steady = hover || pressed || !retry.hidden || device.matches(':has(:focus-visible)')
+      advanceDemo(device,dt,steady)
       const pose = motion(dt,steady)
       if (!pose) {
         if (face.style.transform) reset()
@@ -145,6 +147,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement, placeholder: HTMLE
       if (!placeholder.hidden) placeholder.style.transform = face.style.transform
     },
     stop() {
+      advanceDemo(device,0,true)
       observer.disconnect()
       events.abort()
       device.style.removeProperty('--backlight')
@@ -172,7 +175,10 @@ export function idle({root, panel}: Scene) {
     if (reduced.matches || root.hidden) return stop()
     gsap.ticker.remove(tick)
     // Keep the visible shells floating independently of the simulators.
-    if (document.hidden) return
+    if (document.hidden) {
+      if (device) advanceDemo(device,0,true)
+      return
+    }
     effect ??= deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
     gsap.ticker.add(tick)
   }

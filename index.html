@@ -37,8 +37,7 @@
           label.classList.toggle('current', i === index)
           label.ariaHidden = String(i !== index)
         })
-        document.querySelector('.count').textContent = (index + 1) + '/' + pages.length
-        page.scrollTop = history.state?.offset ?? 0
+        document.querySelector('.count span').textContent = (index + 1) + '/' + pages.length
 
         // Start the cover sequence once the type has its final metrics.
         const timeout = setTimeout(() => {

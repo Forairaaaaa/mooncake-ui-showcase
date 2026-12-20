@@ -1,4 +1,5 @@
 section[data-side] {
+  --grip-gap: clamp(0px, 1.8vw - 12px, 20px);
   --grain: url('./paper-fade.png?inline');
   --shadow-strength: calc(2 / 3);
   --spread-width: min(87.5vw, 160dvh, 127rem);
@@ -48,7 +49,7 @@ section[data-side] {
   position: fixed;
   z-index: 3;
   inset-block: max(var(--edge), 37dvh) var(--bottom-edge);
-  left: calc(50% + var(--spread-width) * var(--column-end) + clamp(0px, 1.8vw - 12px, 20px));
+  left: calc(50% + var(--spread-width) * var(--column-end) + var(--grip-gap));
   width: 24px;
   pointer-events: none;
 }
@@ -68,6 +69,20 @@ main:not([data-navigation=settled]) .reading-bar { display: none }
   border-radius: 2px;
 }
 .reading-thumb[data-visible] { pointer-events: auto; opacity: .38; transition-duration: .1s }
+@media (hover:hover) {
+  /* Keep the grip reachable while crossing the gap beside the text. */
+  .paged article::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 100%;
+    width: var(--grip-gap);
+  }
+  :where(section:has(article:hover)) .reading-thumb, .reading-thumb:hover {
+    pointer-events: auto;
+    opacity: .38;
+    transition-duration: .1s;
+  }
+}
 .reading-thumb:active { cursor: grabbing; opacity: .65 }
 .spread {
   /* The 1920 wide draft sets aside 120 on each side and 105 between columns. */
@@ -117,14 +132,13 @@ main:not([data-navigation=settled]) .reading-bar { display: none }
   vertical-align: top;
   text-wrap: balance;
 }
-/* Subtract grains from the final strokes of the word itself. Leave room
-   for the descender of the p outside the line box. */
+/* Pin the grain beside the case. Leave room for the descender of the p. */
 .paged [data-demo=stopwatch] .display span {
   margin-block: -.06em -.18em;
   padding-block: .06em .18em;
   mask-image: linear-gradient(black, black), url('./ink-fade.png');
   mask-size: 100% 100%, 1.278em 1.25em;
-  mask-position: center, 100% .06em;
+  mask-position: center, 100% calc(.06em + var(--read-y, 0px));
   mask-repeat: no-repeat;
   mask-composite: subtract;
 }
@@ -149,6 +163,14 @@ article h2 {
   color: black;
   text-wrap: balance;
 }
+.byline {
+  margin-top: .4em;
+  font-size: max(.8125rem, .84em);
+  font-style: normal;
+  color: color-mix(in srgb, currentColor 78%, var(--paper));
+}
+article .byline a { text-decoration-color: color-mix(in srgb, currentColor 38%, transparent) }
+.byline + p { margin-top: .9em }
 article h3 {
   margin: 1.8em 0 .6em;
   font-size: max(.75rem, .78em);
@@ -202,13 +224,57 @@ article:not([data-waiting]) .illustration[data-ready] {
   }
   & .cross-frame { opacity: 0; transition-delay: var(--photo-delay) }
 }
-figcaption, .demo-link {
+figcaption, .demo-link, .manual-copy, article p > em:only-child {
   font-size: max(.8125rem, .82em);
   color: color-mix(in srgb, currentColor 78%, var(--paper));
 }
 figcaption { margin-top: .6rem }
 article a { text-decoration-thickness: 1px; text-underline-offset: .2em }
 article a:hover { color: #275b98 }
+.article-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -.55em;
+}
+.copy-article {
+  position: relative;
+  flex: 0 0 44px;
+  color: color-mix(in srgb, currentColor 68%, var(--paper));
+  border-radius: 50%;
+  transition: color .15s ease;
+}
+.copy-article::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 4px;
+  margin-block: auto;
+  width: 1px;
+  height: 12px;
+  background: #24232830;
+}
+.copy-article:is(:hover,:focus-visible) { color: #275b98 }
+.copy-article svg { display: block; margin: auto }
+.copy-article :is(g,.check) {
+  transform-origin: center;
+  transition: opacity .14s, transform .2s ease-out;
+}
+.copy-article[data-copied] g, .copy-article:not([data-copied]) .check {
+  opacity: 0;
+  transform: scale(.6);
+}
+.copy-article[data-copied] { color: #216847 }
+.manual-copy textarea {
+  display: block;
+  width: 100%;
+  margin-top: .45em;
+  padding: .6em;
+  font: 1rem/1.4 var(--reading);
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
 
 /* The sticky footprint stays inside the spread even at the end of the note. */
 .device-anchor {
@@ -339,7 +405,7 @@ html:not(.paged) article { padding-top: 1rem }
   article h2 { font-size: 1.125rem }
 }
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
-  section[data-side] { --bottom-edge: var(--edge); --bottom-fade: clamp(1.5rem, 5.25dvh, 3rem) }
+  section[data-side] { --bottom-edge: var(--edge); --bottom-fade: clamp(1.5rem, 5.25dvh, 3rem); --grip-gap: 4px }
   .spread, [data-side=right] .spread {
     display: flex;
     flex-direction: column;
@@ -365,7 +431,7 @@ html:not(.paged) article { padding-top: 1rem }
   .paged [data-demo=stopwatch] .display span { margin: 0; padding: 0; mask: none }
   [data-side] .reading-bar {
     inset-block: var(--edge) var(--bottom-edge);
-    left: min(calc(100% - 24px), 50% + min(43.75vw, 22rem) + 4px);
+    left: min(calc(100% - 24px), 50% + min(43.75vw, 22rem) + var(--grip-gap));
   }
   [data-side=right] article { padding-inline-start: 0 }
   article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.45 }

@@ -51,9 +51,9 @@ writeFileSync(tabDir + '/index.html', host)
 
 // Apply the web-only display adapters to disposable copies. Keep pinned checkouts clean.
 const ports = 'build/devices/ports'
-const patch = 'devices/web.patch'
+const patches = ['devices/web.patch','devices/watch.patch']
 const portKey = createHash('sha256').update(versions.moon).update(versions.stopwatch)
-  .update(readFileSync(patch)).digest('hex')
+  .update(Buffer.concat(patches.map(patch => readFileSync(patch)))).digest('hex')
 if (!existsSync(ports + '/revision.txt') || readFileSync(ports + '/revision.txt','utf8') !== portKey) {
   for (const name of ['app.cc','click_wheel.cc','prepare_assets.py']) {
     cpSync(moon + '/examples/apps/l1_cover_flow/' + name, ports + '/' + name)
@@ -61,7 +61,15 @@ if (!existsSync(ports + '/revision.txt') || readFileSync(ports + '/revision.txt'
   for (const name of ['view.cpp','stopwatch_view.h']) {
     cpSync(watch + '/main/apps/app_stopwatch/view/' + name, ports + '/' + name)
   }
-  run('.', 'git', 'apply', '--no-index', '--directory=' + ports, patch)
+  cpSync(watch + '/main/apps', ports + '/apps', {
+    recursive:true, filter: source => !source.endsWith('/app_fluidbox'),
+  })
+  cpSync(watch + '/simu/hal/hal_audio.cpp', ports + '/hal_audio.cpp')
+  // Use the upstream desktop launcher's heap-backed strips instead of ESP SRAM.
+  for (const name of ['view.cpp','view.h']) {
+    cpSync(watch + '/simu/apps/app_launcher/view/' + name, ports + '/apps/app_launcher/view/' + name)
+  }
+  for (const patch of patches) run('.', 'git', 'apply', '--no-index', '--directory=' + ports, patch)
   writeFileSync(ports + '/revision.txt',portKey)
 }
 

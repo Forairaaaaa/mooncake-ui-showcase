@@ -23,6 +23,16 @@
     // The upstream adapter needs a separate hit target to replace the GL
     // canvas and downsample the native framebuffer on software fallback.
     const lcd = bindScreen(document.body, canvas)
+    const device = window.frameElement
+    // Route demonstrations to the same native pointer queue. A synthetic DOM
+    // event cannot own pointer capture and must not unlock the audio context.
+    function bindPointer(send, down, move, up, cancel) {
+      if (device) {
+        const phases = {down,move,up,cancel}
+        device.tab5Input = (phase,x,y) => send(phases[phase],x,y,0)
+      }
+      return lcd.bindPointer(send,down,move,up,cancel)
+    }
     let stopped = false
     function failed(error) {
       stopped = true
@@ -33,20 +43,24 @@
     try {
       const {default: launch} = await import(asset('app.js'))
       const app = await launch({
-        canvas, locateFile: asset, bindPointer: lcd.bindPointer, paint: lcd.paint, onAbort: failed,
+        canvas, locateFile: asset, bindPointer, paint: lcd.paint, onAbort: failed,
       })
-      const device = window.frameElement
+      let pending = 0
       function frame() {
-        if (stopped) return
+        if (stopped || document.hidden) return
         try {
           const pose = device?.tab5Pose
           app._web_frame(pose?.pitch ?? 0, pose?.yaw ?? 0)
           if (!stopped && !status.hidden) status.hidden = true
-          requestAnimationFrame(frame)
+          pending = requestAnimationFrame(frame)
         } catch (error) {
           failed(error)
         }
       }
+      document.addEventListener('visibilitychange', () => {
+        cancelAnimationFrame(pending)
+        if (!document.hidden) frame()
+      })
       frame()
     } catch (error) {
       failed(error)

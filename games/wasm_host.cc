@@ -54,8 +54,13 @@ EMSCRIPTEN_KEEPALIVE void Input(GameHost* host, int key) {
   host->dirty = true;
 }
 
-EMSCRIPTEN_KEEPALIVE void Step(GameHost* host, int automatic) {
-  if (host) host->dirty |= std::visit([automatic](auto& game) { return game.Step(automatic); }, host->board);
+EMSCRIPTEN_KEEPALIVE void Step(GameHost* host, int automatic, int axis) {
+  if (!host) return;
+  if (auto* bricks = std::get_if<Bricks>(&host->board)) {
+    host->dirty |= bricks->Step(automatic, axis);
+  } else {
+    host->dirty |= std::visit([automatic](auto& game) { return game.Step(automatic); }, host->board);
+  }
 }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t* Paint(GameHost* host, float pop, int dim, int intro_ms, float burst) {

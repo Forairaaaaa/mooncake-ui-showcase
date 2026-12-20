@@ -64,7 +64,7 @@ export function attachHandheld(device: HTMLElement) {
     stop()
     const controller = new AbortController()
     const {signal} = controller
-    let frame = 0
+    let frame = 0, timer = 0
     const fail = () => {
       if (signal.aborted) return
       if (useGL && device.dataset.renderer === 'webgl2') {
@@ -81,6 +81,7 @@ export function attachHandheld(device: HTMLElement) {
       controller.abort()
       finishLoading()
       cancelAnimationFrame(frame)
+      clearTimeout(timer)
       delete device.dataset.ready
       delete device.dataset.off
       status.hidden = false
@@ -95,21 +96,28 @@ export function attachHandheld(device: HTMLElement) {
       if (signal.aborted) return
       const api = await create({locateFile: (file:string)=>new URL(file+url.search,url).href})
       if (signal.aborted) return
-      const panel = screen(device,api,signal,useGL)
+      const panel = {...screen(device,api,signal,useGL), wake}
       panel.canvas.addEventListener('webglcontextlost',fail,{signal})
       const draw = device.dataset.kind === 'ipod' ? bindPlayer(panel,api) : bindWatch(panel,api)
+      function wake() {
+        clearTimeout(timer)
+        if (!frame && !signal.aborted && !document.hidden) frame = requestAnimationFrame(animate)
+      }
       function animate(now:number) {
-        if (signal.aborted) return
+        frame = 0
+        if (signal.aborted || document.hidden) return
         try {
-          if (!document.hidden) draw(now)
-          frame = requestAnimationFrame(animate)
+          const delay = draw(now)
+          if (!delay) wake()
+          else if (Number.isFinite(delay)) timer = window.setTimeout(wake,delay)
         } catch { fail() }
       }
+      document.addEventListener('visibilitychange',wake,{signal})
       draw(performance.now())
       finishLoading()
       status.hidden = true
       device.dataset.ready = ''
-      frame = requestAnimationFrame(animate)
+      wake()
     } catch { fail() }
   }
   retry.onclick = load

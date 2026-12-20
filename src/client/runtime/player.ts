@@ -1,4 +1,5 @@
 import { contact, type Panel } from './panel'
+import { demo } from './demo'
 
 type CoverFlow = {
   _player_init(): number
@@ -12,16 +13,17 @@ const keys: Record<string,number> = {
   ArrowUp:3, ArrowLeft:3, ArrowDown:4, ArrowRight:4, Enter:5, Escape:6, Backspace:6,
 }
 
-export function bindPlayer({device,canvas,present,signal}:Panel, api:CoverFlow) {
+export function bindPlayer({device,canvas,present,signal,wake}:Panel, api:CoverFlow) {
   if (!api._player_init()) throw Error('Invalid Cover Flow display')
   const wheel = device.querySelector<HTMLElement>('.wheel')!
   wheel.inert = false
   signal.addEventListener('abort', () => { wheel.inert = true }, {once:true})
   const buttons = Array.from(wheel.querySelectorAll('button'))
-  const key = (code:number) => api._player_input(3,code,0)
   function point(phase:number,x:number,y:number) {
     api._player_input(phase, Math.round(x), Math.round(y))
+    wake()
   }
+  const key = (code:number) => point(3,code,0)
   const zones = [[0,-.83],[-.78,0],[.78,0],[0,.83],[0,0]]
   function tap(index:number) {
     const [x,y] = zones[index]
@@ -62,10 +64,30 @@ export function bindPlayer({device,canvas,present,signal}:Panel, api:CoverFlow) 
     }
   },{signal})
   key(keys.Escape)
+  // Use the real wheel detents so a long turn has the same momentum as a drag.
+  let angle = 0
+  const turn = (phase:number) => point(phase,ring.x + 154*Math.sin(angle),ring.y - 154*Math.cos(angle))
+  demo(device,signal,[
+    { after:3200, tap:() => tap(2) },
+    {
+      after:2800, duration:1250,
+      move:progress => {
+        angle = progress * 2 * Math.PI
+        turn(progress === 0 ? 0 : 1)
+      },
+      release:interrupted => interrupted ? cancel() : turn(2),
+    },
+    { after:3400, tap:() => tap(4) },
+    { after:2700, tap:() => tap(2) },
+    { after:2200, tap:() => tap(2) },
+    { after:3300, tap:() => tap(0) },
+  ])
   let last = 0
   return (now:number) => {
     const dt = last ? Math.max(1,Math.min(40,Math.round(now-last))) : 16
     last = now
-    if (api._player_frame(dt)) present()
+    if (!api._player_frame(dt)) return Infinity
+    present()
+    return 0
   }
 }

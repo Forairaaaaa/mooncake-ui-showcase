@@ -1,0 +1,43 @@
+--- a/view.cpp
++++ b/view.cpp
+@@ -39,5 +39,5 @@
+ int clock_minute()
+ {
+-    const auto now = std::time(nullptr);
++    const auto now = GetHAL().clockTime();
+     std::tm time{};
+     localtime_r(&now, &time);
+--- a/apps/app_launcher/view/view.h
++++ b/apps/app_launcher/view/view.h
+@@ -28,3 +28,4 @@
+     int update();
++    int selection() const { return _apps[_page].appID; }
+
+ private:
+--- a/apps/app_launcher/view/view.cpp
++++ b/apps/app_launcher/view/view.cpp
+@@ -18,5 +18,5 @@
+ int local_clock_minute()
+ {
+-    const std::time_t now = std::time(nullptr);
++    const std::time_t now = GetHAL().clockTime();
+     std::tm time{};
+     localtime_r(&now, &time);
+--- a/apps/app_watch_face/view/watch_face_manager.cpp
++++ b/apps/app_watch_face/view/watch_face_manager.cpp
+@@ -84,5 +84,5 @@
+     }
+
+-    const auto second = std::time(nullptr);
++    const auto second = GetHAL().clockTime();
+     if (second != _second) {
+         redraw |= localtime_r(&second, &_time) != nullptr;
+--- a/apps/app_alarm_clock/model/alarm_clock.cpp
++++ b/apps/app_alarm_clock/model/alarm_clock.cpp
+@@ -69,5 +69,5 @@
+     _last_update_ms = now_ms;
+
+-    std::time_t now     = std::time(nullptr);
++    std::time_t now     = GetHAL().clockTime();
+     std::tm* local_time = std::localtime(&now);
+     if (local_time == nullptr) {

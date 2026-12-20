@@ -48,11 +48,11 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
       expect(await canClick(section.locator('article a').first())).toBe(true)
       expect(await canClick()).toBe(false)
       const edge = await section.evaluate(el => innerHeight-parseFloat(getComputedStyle(el,'::after').height))
-      const paragraph = section.locator('article > p').nth(2)
-      await expect(paragraph).toHaveText(/on the glass[.]$/)
-      const box = (await paragraph.boundingBox())!
+      const figure = section.locator('article figure').first()
+      await expect(figure).toContainText('app launches')
+      const box = (await figure.boundingBox())!
       expect(edge).toBeGreaterThan(box.y + box.height)
-      expect(edge - box.y - box.height).toBeLessThan(32)
+      expect(edge - box.y - box.height).toBeLessThan(height * .1)
     }
     await section.evaluate(el => el.scrollTop = el.scrollHeight)
     expect(await canClick()).toBe(true)
@@ -136,7 +136,7 @@ test('the cover keeps the README line clear of both overprints',async ({page})=>
   }
 })
 
-test('the full card stack is centred in Games and on narrow covers',async ({page})=>{
+test('the full card stack is centred in Arcade and on narrow covers',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   await page.waitForSelector('.enhanced')
@@ -261,7 +261,7 @@ test('device proportions and reading space follow the viewport', async ({page}) 
       const introEnd = await box('article > p:nth-of-type(2)')
       const next = await box('article h3')
       expect(next.y - introEnd.y - introEnd.height).toBeLessThan(48)
-      const textEnd = await box('article > p:nth-of-type(4)')
+      const textEnd = await box('article > p:nth-last-of-type(2)')
       const gap = (await box('article > p:last-of-type')).y - textEnd.y - textEnd.height
       expect(gap).toBeGreaterThan(12)
       expect(gap).toBeLessThanOrEqual(32)

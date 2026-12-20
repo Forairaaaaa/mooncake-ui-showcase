@@ -27,9 +27,9 @@ export function Handheld({ kind, base, src }: Props) {
                 <circle class="select-cap" r="7" fill="#e0e1e3"/>
               </g>
             </svg>
-            <canvas width="640" height="480" tabIndex={0}
+            <canvas width="640" height="480" tabIndex={0} data-drag=""
               aria-label="Cover Flow. Arrow keys to browse, Enter to flip and Escape to go back."></canvas>
-            <div class="wheel" inert role="group" aria-label="Click Wheel">
+            <div class="wheel" data-drag="" inert role="group" aria-label="Click Wheel">
               <button class="menu-key" aria-label="Menu">
                 <svg viewBox="0 0 46 12" aria-hidden="true">
                   <path d="M0 12 .8 0h2.6l2.9 8.7L9.2 0h2.6l.8 12h-2l-.5-9.1-3 8.9H5.5l-3-8.9L2 12Z
@@ -72,8 +72,15 @@ export function Handheld({ kind, base, src }: Props) {
             <button class="pusher pusher-b" data-key="2" aria-label="B · Start or stop" aria-keyshortcuts="b"></button>
             <button class="pusher power" aria-label="Power · Press to reset or turn on, double press to turn off"
               aria-pressed="true"></button>
-            <canvas width="466" height="466" tabIndex={0}
+            <canvas width="466" height="466" tabIndex={0} data-drag=""
               aria-label="Stopwatch. B to start or stop. A to record a lap or reset."></canvas>
+            <button class="watch-home" aria-keyshortcuts="Home" title="Return to the watch launcher">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="m2.5 10.8 8.2-7.1q1.3-1.1 2.6 0l8.2 7.1M5 9.1v10q0 1.4 1.4 1.4h3.3v-6.6h4.6v6.6h3.3q1.4 0 1.4-1.4v-10"/>
+              </svg>
+              Home
+            </button>
           </>}
           <div class="load-status" role="status">
             <img class="first-frame" alt="" src={poster} loading="lazy"/>

@@ -8,6 +8,11 @@ import { attachDevice } from './runtime/tab5'
 import { attachHandheld } from './runtime/handheld'
 
 const main = document.querySelector('main')!
+function alignInk() {
+  main.style.setProperty('--pixel',1/devicePixelRatio+'px')
+}
+alignInk()
+window.addEventListener('resize',alignInk)
 const scenes = readScenes(main)
 const decks = scenes.map(scene => {
   const root = scene.root.querySelector<HTMLElement>('.deck')

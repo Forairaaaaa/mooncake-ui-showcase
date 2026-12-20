@@ -11,7 +11,8 @@ test('direct reload loads only the device and local project files',async ({page,
   await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
   await page.reload()
   await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
-  await expect(page.locator('#tab5 article :is(figure,img)')).toHaveCount(0)
+  await expect(page.locator('#tab5 figure img')).toHaveCount(2)
+  await expect(page.locator('#tab5 figure .illustration').first()).toHaveAttribute('data-ready','')
   expect(bad).toEqual([])
 })
 
@@ -29,7 +30,7 @@ test('all published scenes expose their layers before device startup',async ({br
     {id:'tab5', title:'Tab5', panels:1, articles:1},
     {id:'stopwatch', title:'Stopwatch', panels:1, articles:1},
     {id:'ipod', title:'iPod', panels:1, articles:1},
-    {id:'games', title:'Games', panels:1, articles:1},
+    {id:'games', title:'Arcade', panels:1, articles:1},
   ])
   await page.close()
 })
