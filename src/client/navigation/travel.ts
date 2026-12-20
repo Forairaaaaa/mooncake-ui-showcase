@@ -68,11 +68,17 @@ export class Travel {
       Math.abs(this.destination - index) <= snapDistance
   }
 
-  release() {
+  release(action: 'pause' | 'dismiss' = 'pause') {
     if (this.settling) return
     const page = this.destination
     if (Math.abs(page - Math.round(page)) > snapDistance + 1e-8) return
-    if (!Number.isInteger(page)) this.target(Math.round(this.aim))
+    if (!Number.isInteger(page)) {
+      // Only assist arrival in the direction of the gesture. Pausing near
+      // the starting edge leaves the full distance for the next light swipe.
+      const end = Math.round(this.aim)
+      if (action === 'pause' && (end - this.aim) * (this.aim - this.origin) <= 0) return
+      this.target(end)
+    }
     // Carry the current velocity into the shorter final approach.
     const ratio = this.timeConstant(true) / this.timeConstant(false)
     this.scroll = this.visible + (this.scroll - this.visible) * ratio

@@ -50,7 +50,8 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
 })
 
-test('one notch previews then returns without starting the next screen',async ({page})=>{
+test('a light step holds its preview and the next step continues from there',async ({page})=>{
+  await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
@@ -64,12 +65,14 @@ test('one notch previews then returns without starting the next screen',async ({
     return clips
   })
   expect(new Set(clips).size).toBeGreaterThan(3)
-  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
-  await expect(page.locator('#tab5')).toBeHidden()
-  await expect(page.locator('#tab5')).toHaveCSS('clip-path','none')
+  // With 600px per turn, 100px reaches the end of the initial 50px arc.
+  const radius = () => page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))
+  await expect.poll(radius).toBeGreaterThan(50)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
   await expect(page.locator('iframe')).toHaveCount(0)
   await expect(page.locator('.current')).toHaveText('Cover')
-  await page.mouse.wheel(0,510)
+  // 330px on its own would stop well short of the 70% arrival threshold.
+  await page.mouse.wheel(0,330)
   await expect(page).toHaveURL(/#tab5$/)
   await expect(page.locator('#tab5 article h2')).toHaveCount(1)
   await expect(page.locator('#tab5 article p').first()).toHaveCSS('clip-path','none')
@@ -151,21 +154,53 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
 })
 
-test('the page and panel tracks leave the copy and cover game alone',async ({page})=>{
+test('the incoming title, note and panel move together without animating their contents',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
     const page = document.querySelector<HTMLElement>('#tab5')!
-    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.display,h2,article,article > *')]
+    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.display span,article > *')]
+    const layers = [...page.querySelectorAll<HTMLElement>('[data-layer]')]
     for (let i = 0; i < 6; i++) {
       await new Promise(requestAnimationFrame)
       if (!page.style.clipPath.startsWith('circle(')) return false
       if (elements.some(el => el.style.opacity || el.style.clipPath || el.style.transform)) return false
+      const shift = layers[0].style.transform
+      if (!shift || layers.some(el => el.style.opacity || el.style.clipPath || el.style.transform !== shift)) return false
     }
     return true
   })
   expect(isolated).toBe(true)
+})
+
+test('the Stopwatch grain stays on the word while the case floats and the note scrolls', async ({page})=>{
+  await page.setViewportSize({width:1024,height:870})
+  await page.goto('./#stopwatch')
+  const watch = page.locator('#stopwatch .device')
+  await expect(watch).toHaveAttribute('data-ready','')
+  const word = page.locator('#stopwatch .display span')
+  await expect(word).toHaveCSS('mask-composite', /subtract/)
+  const atRest = await word.evaluate(el=>getComputedStyle(el).maskPosition)
+  const result = await word.evaluate(async el=>{
+    const face = el.closest('section')!.querySelector<HTMLElement>('.housing')!
+    const poses = new Set<string>()
+    const masks = new Set<string>()
+    for (let i=0;i<8;i++) {
+      await new Promise(requestAnimationFrame)
+      masks.add(getComputedStyle(el).maskPosition)
+      poses.add(face.style.transform)
+    }
+    return poses.size > 1 && masks.size === 1 && el.getAnimations().length === 0
+  })
+  expect(result).toBe(true)
+  await page.locator('#stopwatch').evaluate(el=>el.scrollTop=50)
+  await expect(page.locator('#stopwatch')).toHaveJSProperty('scrollTop',50)
+  await expect(word).toHaveCSS('mask-position',atRest)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(word).toHaveCSS('mask-position',atRest)
+  await page.setViewportSize({width:390,height:844})
+  await expect(word).toHaveCSS('mask-image','none')
 })
 
 test('each chapter previews a floating frame at the final panel size',async ({page})=>{
@@ -223,7 +258,7 @@ for (const forward of [true,false]) {
       const m = new DOMMatrix(getComputedStyle(device).transform)
       return {x:m.m41, y:m.m42, scale:m.m11}
     })
-    const shift = () => base.locator('.device-anchor').evaluate(spread => {
+    const shift = (page = base) => page.locator('.device-anchor').evaluate(spread => {
       const m = new DOMMatrix(getComputedStyle(spread).transform)
       return {x:m.m41,y:m.m42}
     })
@@ -239,8 +274,13 @@ for (const forward of [true,false]) {
     const player = await overlay.locator('canvas').elementHandle()
     const behind = await pose()
     const paper = await shift()
+    const upper = await shift(overlay)
     expect(paper.x).toBeLessThan(0)
     expect(paper.y).toBeLessThan(0)
+    expect(upper.x).toBeGreaterThan(0)
+    expect(upper.y).toBeGreaterThan(0)
+    expect(upper.x - paper.x).toBeCloseTo(25.6, 1)
+    expect(upper.y - paper.y).toBeCloseTo(15, 1)
     expect(Math.abs(paper.x)).toBeLessThan(32)
     expect(Math.abs(paper.y)).toBeLessThan(20)
     expect(behind.x).toBe(0)
@@ -251,6 +291,8 @@ for (const forward of [true,false]) {
     await expect(base.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.spread')).toHaveCSS('transform','none')
     await scrub(110)
+    expect((await shift(overlay)).x).toBeLessThan(upper.x)
+    expect((await shift(overlay)).y).toBeLessThan(upper.y)
     expect(await pose()).toEqual(behind)
     // Hold a finger just past the threshold. The case can land while the
     // paper stays under the finger. Cancelling restores the earlier hold.
@@ -275,11 +317,13 @@ for (const forward of [true,false]) {
     expect(await pose()).toEqual(behind)
     await expect(overlay.locator('.panel-placeholder')).toBeVisible()
     expect(await shift()).toEqual(paper)
+    expect(await shift(overlay)).toEqual(upper)
     await page.setViewportSize({width:390,height:844})
     expect(await pose()).toMatchObject({x:0,scale:behind.scale})
     expect((await pose()).y).toBeGreaterThan(0)
     await page.setViewportSize({width:1280,height:750})
     await expect.poll(pose).toEqual(behind)
+    await expect.poll(()=>shift(overlay)).toEqual(upper)
     for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(true)
     await page.keyboard.press(forward ? 'PageDown' : 'PageUp')
     await expect(main).toHaveAttribute('data-navigation','settled')
@@ -287,6 +331,7 @@ for (const forward of [true,false]) {
     for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(false)
     await expect(overlay.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.device-anchor')).toHaveCSS('clip-path','none')
+    await expect(overlay.locator('.device-anchor')).toHaveCSS('transform','none')
     await expect(base.locator('.device-anchor')).toHaveCSS('transform','none')
   })
 }

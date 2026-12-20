@@ -27,7 +27,7 @@
   --shadow-ink: 24%;
 }
 .device-anchor .board {
-  outline: 1px solid rgb(28 50 45 / 8%);
+  outline: 1px solid rgb(28 50 45 / 5%);
   outline-offset: -1px;
 }
 .cards, .switch { -webkit-tap-highlight-color: transparent }
@@ -162,7 +162,10 @@
     translate: calc(-1 * var(--fan-step)) 0;
   }
 }
-[data-demo=games] .device-anchor { --panel-width: min(52.2%, 42.3dvh, 26.1rem) }
+[data-demo=games] .device-anchor {
+  --panel-width: min(52.2%, 42.3dvh, 26.1rem);
+  --shadow-strength: calc(2 / 3 * 2 / 3);
+}
 [data-demo=games] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
 .device-anchor .deck {
   position: relative;

@@ -61,3 +61,55 @@ test('only the selected thumbnail expands in the article',async ({page})=>{
     await expect(page).toHaveURL(/#tab5$/)
   }
 })
+
+test('a slow photo keeps its exact frame while other figures load',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  let release!: () => void
+  const delayed = new Promise<void>(resolve=>release=resolve)
+  await page.route(/glyph-matrix.*\.jpg$/,async route=>{
+    await delayed
+    await route.continue()
+  })
+  await page.goto('./#games',{waitUntil:'domcontentloaded'})
+  const photos = page.locator('#games .illustration')
+  const frame = photos.first().locator('.cross-frame')
+  const first = photos.first().locator('img')
+  const caption = page.locator('#games figcaption').first()
+  await expect(photos.last().locator('img')).toHaveCSS('opacity','1')
+  await expect(frame).toHaveCSS('opacity','0.56')
+  await expect(first).toHaveCSS('opacity','0')
+  const box = await frame.boundingBox()
+  const text = await caption.boundingBox()
+  release()
+  await expect(first).toHaveCSS('opacity','1')
+  await expect(frame).toHaveCSS('opacity','0')
+  expect(await first.boundingBox()).toEqual(box)
+  expect(await caption.boundingBox()).toEqual(text)
+  expect(await first.evaluate(el=>el.getAnimations().length)).toBe(0)
+})
+
+test('article photos wait for the panel and return to frames when a turn reverses',async ({page})=>{
+  await page.goto('./#ipod')
+  const main = page.locator('main')
+  const photos = page.locator('#games .illustration')
+  const scrub = async (fraction:number)=>{
+    await page.evaluate(f=>document.body.dispatchEvent(new WheelEvent('wheel',{
+      deltaY:innerHeight*.8*f, bubbles:true, cancelable:true,
+    })),fraction)
+    await expect(main).toHaveAttribute('data-navigation','held')
+  }
+  await page.waitForSelector('.enhanced')
+  await scrub(.66)
+  await expect(photos.last()).toHaveAttribute('data-ready','')
+  await expect(photos.first().locator('img')).toHaveCSS('opacity','0')
+  await expect(photos.first().locator('.cross-frame')).toHaveCSS('opacity','0.56')
+  // Complete the turn, then pull the same photos back into their frames.
+  await page.keyboard.press('PageDown')
+  await expect(photos.last().locator('img')).toHaveCSS('opacity','1')
+  await expect(main).toHaveAttribute('data-navigation','settled')
+  await scrub(-.42)
+  await expect(photos.last().locator('.cross-frame')).toHaveCSS('opacity','0.56')
+  await page.keyboard.press('Escape')
+  await expect(photos.first().locator('img')).toHaveCSS('opacity','1')
+  await expect(photos.last().locator('.cross-frame')).toHaveCSS('opacity','0')
+})

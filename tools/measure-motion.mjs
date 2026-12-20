@@ -33,11 +33,11 @@ async function sample(page, deltas) {
       attributeFilter:['style','data-busy','data-ready']})
     const initial = now()
     // Reading unlocks at chapter arrival. Keep sampling until the settled
-    // case starts its screen, or the short preview closes without booting.
+    // case starts its screen, or the short preview stops moving without booting.
     for (let i = 0; ; ++i) {
       if (now() > 6000) throw Error('Chapter or device failed to settle')
       if (i >= deltas.length && (saturated == null
-        ? document.querySelector('main').dataset.navigation === 'settled'
+        ? changes.length > 1 && now() - changes.at(-1) > 120
         : unlocked != null && painted != null)) break
       if (i < deltas.length) {
         const deltaY = deltas[i]
@@ -49,8 +49,9 @@ async function sample(page, deltas) {
     }
     observer.disconnect()
     if (changes.length < 2) throw Error('Missing timing samples')
-    if (saturated == null && (page.style.clipPath || location.hash || painted != null || unlocked != null)) {
-      throw Error('A small preview failed to return')
+    if (saturated == null && (document.querySelector('main').dataset.navigation !== 'preview' ||
+        !page.style.clipPath || location.hash || painted != null || unlocked != null)) {
+      throw Error('A small preview failed to hold')
     }
     if (saturated != null && !unlocked) throw Error('The chapter did not become interactive')
     if (painted < unlocked) throw Error('The screen started during the turn')
@@ -62,7 +63,7 @@ async function sample(page, deltas) {
     const ms = n => Math.round(n * 10) / 10
     return {
       firstChange:ms(changes[0]-initial), firstGap:ms(changes[1]-changes[0]),
-      returned: saturated == null, usable:unlocked == null ? null : ms(unlocked-initial),
+      preview: saturated == null, usable:unlocked == null ? null : ms(unlocked-initial),
       afterFullInput:saturated == null ? null : ms(unlocked-saturated),
       devicePaint:painted == null ? null : ms(painted-initial), countWrites:writes,
       worstBeforeArrival:before.length ? ms(Math.max(...before)) : null,

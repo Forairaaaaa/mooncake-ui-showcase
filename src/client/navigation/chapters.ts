@@ -1,7 +1,6 @@
 import { gsap } from 'gsap'
 import { panelMotion } from '../motion/panel'
 import { reduced } from '../motion/preferences'
-import { nudgeReveal } from '../motion/transition'
 import type { Scene, Transition } from '../scenes'
 import { Travel } from './travel'
 import { gestures } from './gestures'
@@ -10,7 +9,7 @@ import { reading } from './reading'
 interface ChapterControls {
   mount(scene: Scene, resume: boolean): () => void
   resetInput(): void
-  transition(from: Scene, to: Scene, count: HTMLElement): Transition
+  transition(from: Scene, to: Scene, count: HTMLElement, pagePosition: number): Transition
 }
 
 type Phase = 'settled' | 'preview' | 'scrubbing' | 'held' | 'jumping'
@@ -65,7 +64,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     edgeMotion = undefined
   }
 
-  // A small wheel preview retains real click targets (including the iframe).
+  // A shallow preview retains real click targets (including the iframe).
   // Once the gesture commits to scrubbing, neither page can receive input.
   const active = () => main.dataset.navigation !== 'settled'
   function phase(next: Phase) {
@@ -144,10 +143,13 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (!turn || turn.from !== from || turn.to !== to) {
       const returning = nearest() >= to
       turn?.transition.reset()
+      // Set the frame state before restoring scroll forces the first layout.
+      panels[to]?.prepare(returning)
       show(from, to)
       panels[from]?.reveal(true)
-      panels[to]?.prepare(returning)
-      turn = {from, to, progress, transition: controls.transition(scenes[from], scenes[to], count)}
+      // The pair is in document order even when the turn starts on the later page.
+      const pagePosition = (returning ? to : from) / (pages.length - 1)
+      turn = {from, to, progress, transition: controls.transition(scenes[from], scenes[to], count, pagePosition)}
     }
     // Only expose the case here. A slow drag must not spend the boot sequence.
     turn.progress = progress
@@ -173,7 +175,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     const from = turn && (page === turn.from || page === turn.to)
       ? turn.from : Math.min(Math.floor(page), pages.length - 2)
     draw(from, from + 1, page - from)
-    if (!travel.moving && !touching) phase('held')
+    if (!travel.moving && !touching) phase(travel.previewing(index) ? 'preview' : 'held')
   }
 
   function stop() {
@@ -216,10 +218,10 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     })
   }
 
-  function release() {
+  function release(action: 'pause' | 'dismiss' = 'pause') {
     clearTimeout(wheelTimer)
     if (!active()) return
-    travel.release()
+    travel.release(action)
     if (travel.previewing(index)) phase('preview')
     gsap.ticker.add(frame)
   }
@@ -229,7 +231,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     dismiss() {
       if (main.dataset.navigation !== 'preview') return
       input.consume()
-      release()
+      release('dismiss')
     },
     move(dy, source, fresh) {
       if (jump) return
@@ -274,7 +276,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (!turn || main.dataset.navigation !== 'held' || reduced.matches || e.button !== 0 ||
         (e.target as Element).closest('header')) return
     if (edgeMotion?.playState === 'running') return
-    edgeMotion = nudgeReveal(pages[turn.to], count, turn.progress)
+    edgeMotion = turn.transition.nudge(turn.progress)
   })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {

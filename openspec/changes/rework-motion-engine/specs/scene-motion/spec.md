@@ -10,10 +10,18 @@ Keep interactive scenes responsive during navigation, direct manipulation and in
 
 An eligible wheel turn SHALL begin moving by the next available animation frames, continue between input samples and follow changed intent before commitment. A single circular clip SHALL reveal the chapter as a whole while preserving native article scrolling.
 
+#### Scenario: Reveal origin
+
+- **WHEN** a new turn starts
+- **THEN** the starting chapter determines the circle's position on a curve from the right edge through the page number toward the bottom edge
+- **AND** starting another turn from the same chapter uses the same point in either direction
+- **AND** reversing, clicking or resizing during the same turn preserves its stop relative to the page number
+
 #### Scenario: Single step or nudge
 
 - **WHEN** a visitor opens the circle less than 30% of the way and stops
-- **THEN** the disc moves on consecutive frames and retracts without adding a history entry
+- **THEN** the disc moves on consecutive frames and holds its position without adding a history entry
+- **AND** subsequent light wheel steps or swipes continue from that position in either direction
 - **AND** pressing a key or clicking during the preview starts its return and delivers the original action to the current page
 
 #### Scenario: Click during a held turn
@@ -55,7 +63,8 @@ A completed transition SHALL expose the destination immediately. The interval be
 #### Scenario: Reading a long article
 
 - **WHEN** a note extends beyond the viewport
-- **THEN** the article scrolls natively by wheel, touch or keyboard without a visible scrollbar
+- **THEN** the article scrolls natively by wheel, touch or keyboard
+- **AND** a thin draggable scrollbar beside the note indicates reading progress and fades away after scrolling stops
 - **AND** the display title scrolls with the article at full opacity, including with reduced motion
 
 #### Scenario: Fresh input after the tail

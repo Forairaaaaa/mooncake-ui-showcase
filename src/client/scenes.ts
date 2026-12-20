@@ -11,6 +11,7 @@ export interface Transition {
   readonly entry?: number
   measure(): void
   draw(progress: number): void
+  nudge(progress: number): Animation
   reset(): void
 }
 

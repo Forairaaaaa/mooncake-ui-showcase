@@ -6,6 +6,7 @@ import { Marked } from 'marked'
 import { renderToString } from 'preact-render-to-string'
 import { parse } from 'yaml'
 import { checkFigure, publish, story } from '../catalog.ts'
+import { CrossFrame } from '../components/Panel.tsx'
 
 function renderArticle(file: string, body: string) {
   const dir = dirname(file)
@@ -26,6 +27,7 @@ function renderArticle(file: string, body: string) {
           <figure data-size={thumbnail ? 'thumbnail' : 'full'}
             style={thumbnail ? {'--thumbnail-ratio': String(width / height)} : undefined}>
             <span class="illustration" style={{aspectRatio: width + ' / ' + height}}>
+              <CrossFrame/>
               <img src={'/' + path.replaceAll('\\', '/')} width={width} height={height} alt={alt} loading="lazy"/>
             </span>
             <figcaption>{caption}</figcaption>

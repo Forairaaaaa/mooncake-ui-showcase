@@ -1,6 +1,8 @@
 section[data-side] {
+  --grain: url('./paper-fade.png?inline');
   --shadow-strength: calc(2 / 3);
   --spread-width: min(87.5vw, 160dvh, 127rem);
+  --note-share: .4345;
   --margin: max(var(--mast), 3.5rem, 5.5dvh);
   --fade: clamp(1.25rem, 4dvh, 3rem);
   --edge: calc(var(--margin) + var(--fade));
@@ -16,27 +18,60 @@ section[data-side] {
   inset-inline: 0;
   z-index: 1;
   pointer-events: none;
+  background: var(--paper);
+  /* A smooth fade carries the paper, with finer grain at 60% strength. */
+  mask-image:
+    linear-gradient(transparent, #0001 calc(.22 * var(--band)), #0005 calc(.5 * var(--band)),
+      #000b calc(.74 * var(--band)), black var(--band)),
+    var(--grain), linear-gradient(#0009, #0009);
+  /* Match the grain and its strength layer, including their bounds in WebKit. */
+  --grain-top: calc(var(--band) - var(--fade));
+  mask-size: 100% 100%, calc(var(--fade) * 3.8) var(--fade), 100% var(--fade);
+  mask-position: 0 0, 0 var(--grain-top), 0 var(--grain-top);
+  mask-repeat: no-repeat, repeat-x, no-repeat;
+  mask-composite: add, intersect;
 }
 .paged section[data-side]::before {
+  --band: var(--fade);
   top: 0;
   height: var(--edge);
-  background: var(--paper);
-  /* Keep the grain in the narrow fade below the masthead. */
-  --grain: url('./paper-fade.png?inline');
-  mask-image: var(--grain),
-    linear-gradient(transparent calc(var(--fade) - 2px), black calc(var(--fade) - 1px));
-  mask-size: auto var(--fade), 100% 100%;
-  mask-repeat: repeat-x, no-repeat;
   transform: scaleY(-1);
 }
 .paged section[data-side]::after {
+  --band: var(--bottom-fade);
   bottom: 0;
   height: var(--bottom-edge);
-  background: linear-gradient(transparent, var(--paper) var(--bottom-fade));
 }
+/* A two-pixel thumb with a wider grip in the margin beside the note. */
+.reading-bar {
+  --column-end: .5;
+  position: fixed;
+  z-index: 3;
+  inset-block: max(var(--edge), 37dvh) var(--bottom-edge);
+  left: calc(50% + var(--spread-width) * var(--column-end) + clamp(0px, 1.8vw - 12px, 20px));
+  width: 24px;
+  pointer-events: none;
+}
+[data-side=right] .reading-bar { --column-end: calc(var(--note-share) - .5) }
+main:not([data-navigation=settled]) .reading-bar { display: none }
+.reading-thumb {
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity .28s ease-out;
+}
+.reading-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0 11px;
+  background: color-mix(in srgb, var(--paper) 34%, currentColor);
+  border-radius: 2px;
+}
+.reading-thumb[data-visible] { pointer-events: auto; opacity: .38; transition-duration: .1s }
+.reading-thumb:active { cursor: grabbing; opacity: .65 }
 .spread {
   /* The 1920 wide draft sets aside 120 on each side and 105 between columns. */
-  --note-width: 43.45%;
+  --note-width: calc(100% * var(--note-share));
   width: var(--spread-width);
   container-type: inline-size;
   min-height: 100dvh;
@@ -67,8 +102,7 @@ section[data-side] {
   color: var(--tint);
   font: 700 calc(var(--title-size) * var(--title-scale, 1))/1 var(--display);
   text-align: right;
-  /* Page 123 positions the title 437px above the device centre on a 1680px spread.
-     Keep the last stroke of Stopwatch tucked under the bezel on taller screens. */
+  /* Page 123 positions the title 437px above the device centre on a 1680px spread. */
   --title-top: max(var(--edge) - .08em, 50dvh - 26.012cqw);
   margin-block: var(--title-top) -.02667em;
   margin-inline-end: -.04em;
@@ -82,6 +116,17 @@ section[data-side] {
   max-width: 100%;
   vertical-align: top;
   text-wrap: balance;
+}
+/* Subtract grains from the final strokes of the word itself. Leave room
+   for the descender of the p outside the line box. */
+.paged [data-demo=stopwatch] .display span {
+  margin-block: -.06em -.18em;
+  padding-block: .06em .18em;
+  mask-image: linear-gradient(black, black), url('./ink-fade.png');
+  mask-size: 100% 100%, 1.278em 1.25em;
+  mask-position: center, 100% .06em;
+  mask-repeat: no-repeat;
+  mask-composite: subtract;
 }
 [data-side=right] .display[data-align=auto],
 .display[data-align=auto][data-wide],
@@ -133,11 +178,30 @@ figure:has(button[aria-expanded=false]) figcaption { margin: 0 }
 .illustration {
   display: block;
   position: relative;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #dce8f2;
+  --photo-delay: 130ms;
 }
-.illustration img { position: absolute; inset: 0; width: 100%; height: 100% }
+figure ~ figure .illustration { --photo-delay: 215ms }
+.illustration img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px }
+html:not(.paged) .illustration .cross-frame { display: none }
+/* Let the panel lead, then bring the photos in from the centre of each cross. */
+.paged .illustration img {
+  opacity: 0;
+  transform: scale(.92);
+  transition: opacity .14s ease-out, transform .2s ease-out;
+}
+.illustration .cross-frame {
+  color: color-mix(in srgb, currentColor 65%, var(--paper));
+  transition: opacity .16s ease-out;
+}
+article:not([data-waiting]) .illustration[data-ready] {
+  & img {
+    opacity: 1;
+    transform: none;
+    transition: opacity .28s cubic-bezier(.3, .1, .32, 1) var(--photo-delay),
+                transform .44s cubic-bezier(.22, .68, .22, 1) var(--photo-delay);
+  }
+  & .cross-frame { opacity: 0; transition-delay: var(--photo-delay) }
+}
 figcaption, .demo-link {
   font-size: max(.8125rem, .82em);
   color: color-mix(in srgb, currentColor 78%, var(--paper));
@@ -170,12 +234,13 @@ article a:hover { color: #275b98 }
   pointer-events: none;
   color: color-mix(in srgb, currentColor 65%, var(--paper));
 }
-.panel-placeholder svg {
+.cross-frame {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
+  pointer-events: none;
   opacity: .56;
 }
 .panel-placeholder::after {
@@ -297,6 +362,11 @@ html:not(.paged) article { padding-top: 1rem }
   }
   /* The note starts directly below the floating panel in this layout. */
   .panel-placeholder::after { content: none }
+  .paged [data-demo=stopwatch] .display span { margin: 0; padding: 0; mask: none }
+  [data-side] .reading-bar {
+    inset-block: var(--edge) var(--bottom-edge);
+    left: min(calc(100% - 24px), 50% + min(43.75vw, 22rem) + 4px);
+  }
   [data-side=right] article { padding-inline-start: 0 }
   article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.45 }
   article h2 { font-size: 1.3em }

@@ -32,16 +32,12 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     for (const layer of ['::before','::after']) {
       const edge = await section.evaluate((el,layer) => {
         const css = getComputedStyle(el,layer)
-        return {events:css.pointerEvents, mask:css.maskImage, background:css.backgroundImage, filter:css.backdropFilter}
+        return {events:css.pointerEvents, mask:css.maskImage, filter:css.backdropFilter}
       },layer)
       expect(edge.events).toBe('none')
       expect(edge.filter).toBe('none')
-      if (layer === '::before') {
-        expect(edge.mask).toContain('data:image/png;base64,')
-      } else {
-        expect(edge.mask).toBe('none')
-        expect(edge.background).toMatch(/^linear-gradient\(/)
-      }
+      expect(edge.mask).toContain('data:image/png;base64,')
+      expect(edge.mask).toContain('linear-gradient')
     }
     const demo = section.locator('.demo-link')
     const canClick = (link = demo) => link.evaluate(el => {
@@ -166,7 +162,7 @@ test('resting shadows share the iPod diffusion and drop across case sizes',async
       }))
     }
     const [ipod,...others] = shadows
-    const ink = [.32,.32,.34,.24]
+    const ink = [.32,.32,.34,.24 * 2/3]
     shadows.forEach((shade,i) => expect(shade.alpha).toBeCloseTo(ink[i]*2/3,2))
     expect(ipod.blur).toMatch(/^blur\(/)
     expect(ipod.drop).toBeGreaterThan(0)

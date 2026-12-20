@@ -5,6 +5,7 @@ import { PanelSpring } from './float'
 // The wipe only changes the target. The face and shadow float independently.
 export function panelMotion({body, panel, index}: Scene) {
   if (!body) return
+  const note = body
   const device = panel.querySelector<HTMLElement>('.device, .deck')!
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')!
   placeholder.dataset.figure = 'FIG. ' + String(index + 1).padStart(2,'0')
@@ -34,6 +35,7 @@ export function panelMotion({body, panel, index}: Scene) {
     onRest = undefined
     presence.speed = 0
     device.style.transform = device.style.opacity = ''
+    note.removeAttribute('data-waiting')
     placeholder.hidden = true
     placeholder.style.opacity = ''
   }
@@ -58,6 +60,7 @@ export function panelMotion({body, panel, index}: Scene) {
       onRest = undefined
       if (prepared) return
       prepared = true
+      note.toggleAttribute('data-waiting', !visible)
       target = presence.value = visible ? 1 : 0
       paint()
     },
@@ -65,6 +68,7 @@ export function panelMotion({body, panel, index}: Scene) {
       const next = visible ? 1 : 0
       if (!prepared || next === target) return
       target = next
+      note.toggleAttribute('data-waiting', !visible)
       if (!moving) gsap.ticker.add(tick)
       moving = true
     },

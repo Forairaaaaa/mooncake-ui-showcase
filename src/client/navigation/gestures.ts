@@ -8,7 +8,7 @@ interface Handlers {
 }
 
 function startsInNote(target: Element) {
-  if (target.closest('article,.display')) return true
+  if (target.closest('article,.display,.reading-thumb')) return true
   if (target.closest('.device,.cards')) return false
   // On short stacked screens the device can push the first paragraph below
   // the fold. Let a drag on the lead-in bring it into view.
@@ -18,8 +18,8 @@ function startsInNote(target: Element) {
 
 export function gestures(main: HTMLElement, handlers: Handlers) {
   const excluded = 'nav,input,textarea,select,[contenteditable]'
-  let owner: 'reading' | 'pending' | 'chapter' | 'spent' | undefined
-  let lastWheel = -Infinity, pending = 0
+  let owner: 'reading' | 'chapter' | 'spent' | undefined
+  let lastWheel = -Infinity
   let touch: 'pending' | 'note' | 'chapter' | undefined
 
   function wheel(e: WheelEvent, target: Element) {
@@ -33,21 +33,12 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
     // Resolve direction once. The tail of a gesture that reached the last
     // line still belongs to the note. A new outward gesture can turn the page.
     if (fresh) {
-      pending = 0
-      owner = main.inert ? 'chapter' : startsInNote(target) && handlers.canRead(e.deltaY) ? 'reading' : 'pending'
+      owner = !main.inert && startsInNote(target) && handlers.canRead(e.deltaY) ? 'reading' : 'chapter'
     }
     if (owner === 'reading' && !main.inert && (fresh || startsInNote(target))) return
     e.preventDefault()
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1
-    const dy = e.deltaY * unit
-    if (owner === 'pending') {
-      // A shrinking circle barely moves at its outer edge. Accumulate small
-      // notches before taking input away from a fully visible device.
-      pending += dy
-      if (pending > -Math.min(72, innerHeight * .08) && pending < Math.min(18, innerHeight * .02)) return
-      owner = 'chapter'
-      handlers.move(pending, 'wheel', true)
-    } else if (owner === 'chapter') handlers.move(dy, 'wheel', fresh)
+    if (owner === 'chapter') handlers.move(e.deltaY * unit, 'wheel', fresh)
   }
 
   let startX = 0, lastY = 0
@@ -57,7 +48,7 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
   }
   function start(e: TouchEvent, target: Element) {
     if (touch) finishTouch(true)
-    if (e.touches.length !== 1 || target.closest('summary,' + excluded) ||
+    if (e.touches.length !== 1 || target.closest('summary,.reading-thumb,' + excluded) ||
         document.querySelector('[data-moving]')) return
     const note = !main.inert && startsInNote(target)
     if (!note && !target.closest('.device') && target.closest('button,a')) return
@@ -85,8 +76,10 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
   // A same-origin LCD is its own event tree. Route its native events to
   // the same gesture owner, including momentum and cancellation.
   function listen(view: Window, frame?: HTMLIFrameElement) {
-    // Let the original event reach its target while the small circle closes.
-    view.addEventListener('pointerdown', handlers.dismiss, true)
+    // A finger may be continuing a paused swipe. Only its tap dismisses it.
+    view.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') handlers.dismiss()
+    }, true)
     view.addEventListener('keydown', handlers.dismiss, true)
     view.addEventListener('click', handlers.dismiss, true)
     view.addEventListener('wheel', e => wheel(e, frame ?? e.target as Element), {passive:false})

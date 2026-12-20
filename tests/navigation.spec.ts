@@ -79,25 +79,58 @@ for (const compact of [false, true]) {
   })
 }
 
-test('a long article scrolls by keyboard without a visible scrollbar', async ({page}) => {
+test('the reading thumb follows keyboard scrolling and fades out at rest', async ({page}) => {
   await page.goto('./#tab5')
   await page.waitForSelector('.enhanced')
   const section = page.locator('#tab5')
   const note = section.locator('article')
+  const thumb = section.locator('.reading-thumb')
   const offset = () => section.evaluate(el => el.scrollTop)
   for (const size of [{width:1280,height:720}, {width:390,height:844}]) {
     await page.setViewportSize(size)
-    await expect(section.getByRole('scrollbar', {includeHidden:true})).toHaveCount(0)
+    await expect(thumb).toHaveCSS('opacity','0')
+    await expect(thumb).toHaveCSS('pointer-events','none')
     await expect(section).toHaveCSS('scrollbar-width','none')
     await note.evaluate(el => el.focus({preventScroll:true}))
     // WebKit samples held arrow keys on a frame. A zero-duration press
     // can release the key before native scrolling sees it.
     await page.keyboard.press('ArrowDown', {delay:85})
     await expect.poll(offset).toBeGreaterThan(0)
+    await expect(thumb).toHaveAttribute('data-visible','')
+    await expect(thumb).toHaveCSS('pointer-events','auto')
+    const box = (await thumb.boundingBox())!
+    const column = (await note.boundingBox())!
+    expect(box.x + box.width/2).toBeGreaterThan(column.x + column.width)
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width)
     await page.keyboard.press('Home')
     await expect.poll(offset).toBe(0)
+    await expect(thumb).toHaveCSS('opacity','0')
+    expect((await thumb.boundingBox())!.y).toBeLessThan(box.y)
     await expect(page).toHaveURL(/#tab5$/)
   }
+})
+
+test('the reading thumb adapts to expanded figures and can drag to the last line', async ({page}) => {
+  await page.setViewportSize({width:1280,height:720})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#games')
+  const section = page.locator('#games')
+  const thumb = section.locator('.reading-thumb')
+  await expect(thumb).toBeVisible()
+  await page.evaluate(()=>document.fonts.ready)
+  const length = (await thumb.boundingBox())!.height
+  await section.locator('figure button').first().click()
+  await expect.poll(async ()=>(await thumb.boundingBox())!.height).toBeLessThan(length)
+  await section.evaluate(el=>el.scrollTop = 60)
+  await expect(thumb).toHaveAttribute('data-visible','')
+  await thumb.hover()
+  const grip = (await thumb.boundingBox())!
+  await page.mouse.down()
+  await page.mouse.move(grip.x,680,{steps:6})
+  await page.mouse.up()
+  await expect.poll(()=>section.evaluate(el=>el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1)
+  await expect(page).toHaveURL(/#games$/)
+  await expect(thumb).toHaveCSS('opacity','0')
 })
 
 test('each display title and article scroll together at full opacity',async ({page})=>{
@@ -164,6 +197,7 @@ test('a short note sends the first wheel gesture directly to the page', async ({
   const note = page.locator('#stopwatch article')
   await note.evaluate(el => el.replaceChildren(el.querySelector('h2')!))
   expect(await page.locator('#stopwatch').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+  await expect(page.locator('#stopwatch .reading-thumb')).toBeHidden()
   await note.locator('h2').hover()
   await page.mouse.wheel(0,680)
   await expect(page).toHaveURL(/#ipod$/)
@@ -186,6 +220,62 @@ test('a short stacked viewport can bring an offscreen article into view', async 
   await expect(heading).toBeInViewport()
   await expect(page.locator('section:not([hidden])')).toHaveCount(1)
   await expect(page).toHaveURL(/#tab5$/)
+})
+
+test('the circle follows the starting page number across retries, resize and reversal', async ({page}) => {
+  await page.setViewportSize({width:1280,height:750})
+  await page.goto('./')
+  await page.waitForSelector('.enhanced')
+  const main = page.locator('main')
+  const overlay = page.locator('section:not([hidden])').last()
+  const offset = () => overlay.evaluate(el=>{
+    const count = document.querySelector('.count')!.getBoundingClientRect()
+    const [,x,y] = getComputedStyle(el).clipPath.match(/at ([\d.]+)px ([\d.]+)px/)!
+    const cx = count.x + count.width/2, cy = count.y + count.height/2
+    return [(Number(x)-cx)/(innerWidth-cx), (Number(y)-cy)/(innerHeight-cy)].map(v=>Math.round(v*100))
+  })
+  await page.mouse.move(35,420)
+  await page.mouse.wheel(0,300)
+  await expect(main).toHaveAttribute('data-navigation','held')
+  const first = await offset()
+  await page.setViewportSize({width:390,height:844})
+  await expect.poll(offset).toEqual(first)
+  await page.mouse.wheel(0,-65)
+  await expect(main).toHaveAttribute('data-navigation','held')
+  expect(await offset()).toEqual(first)
+  const preview = async (dy:number)=>{
+    await page.mouse.wheel(0,dy)
+    await expect(main).toHaveAttribute('data-navigation','preview')
+    await expect(overlay).toHaveCSS('clip-path',/circle/)
+    const point = await offset()
+    await page.waitForTimeout(180)
+    await page.keyboard.press('Escape')
+    await expect(main).toHaveAttribute('data-navigation','settled')
+    return point
+  }
+  await page.keyboard.press('Escape')
+  await expect(main).toHaveAttribute('data-navigation','settled')
+  expect(await preview(140)).toEqual(first)
+  // Use the desktop margin so a tall stacked note can't claim the wheel.
+  await page.setViewportSize({width:1280,height:750})
+  await page.mouse.move(10,420)
+  const points = [first]
+  const ids = ['cover','tab5','stopwatch','ipod','games']
+  // Visit out of order. Both directions from Stopwatch must share its point.
+  for (const i of [4,1,3,2]) {
+    await page.goto('./#'+ids[i])
+    await expect(page.locator('.count')).toHaveText((i+1)+'/5')
+    points[i] = await preview(i===4 ? -140 : 140)
+  }
+  expect(await preview(-140)).toEqual(points[2])
+  for (let i=1;i<5;i++) {
+    expect(points[i][0]).toBeLessThan(points[i-1][0])
+    expect(points[i][1]).toBeGreaterThan(points[i-1][1])
+  }
+  expect(points[2][0]).toBeGreaterThan(0)
+  expect(points[2][1]).toBeLessThan(0)
+  expect(points[3][0]).toBeLessThan(0)
+  expect(points[3][1]).toBeGreaterThan(0)
 })
 
 test('clicking a held turn flexes the circle once without taking over the game', async ({page}) => {
@@ -214,6 +304,7 @@ test('clicking a held turn flexes the circle once without taking over the game',
   })
   const radius = (clip: string) => parseFloat(clip.slice('circle('.length))
   expect(radius(peak)).toBeGreaterThan(radius(before))
+  expect(peak.split(' at ')[1]).toEqual(before.split(' at ')[1])
   await expect.poll(circle).toBe(before)
   await expect(main).toHaveAttribute('data-navigation','held')
   await expect(deck).toHaveAttribute('data-state','auto')
@@ -269,20 +360,21 @@ test('near misses in both directions settle and restore input without another ge
   }
 })
 
-test('small reverse notches keep the device interactive until they add up',async ({page})=>{
+test('small reverse notches add up across pauses while the device stays interactive',async ({page})=>{
   await page.setViewportSize({width:1280,height:720})
   await page.goto('./#ipod')
   await page.waitForSelector('#ipod .device[data-ready]')
-  const states = await page.evaluate(()=>{
-    const main = document.querySelector('main')!
-    return [-35,-10,-25].map(deltaY=>{
-      document.body.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true,bubbles:true}))
-      return [main.dataset.navigation,main.inert]
-    })
-  })
-  expect(states).toEqual([['settled',false],['settled',false],['preview',false]])
-  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  const main = page.locator('main')
+  await page.mouse.move(30,420)
+  for (let i=0;i<3;i++) {
+    await page.mouse.wheel(0,-35)
+    await page.waitForTimeout(240)
+    await expect(main).toHaveAttribute('data-navigation','preview')
+    await expect(main).toHaveJSProperty('inert',false)
+  }
   await expect(page).toHaveURL(/#ipod$/)
+  await page.mouse.wheel(0,-310)
+  await expect(page).toHaveURL(/#stopwatch$/)
 })
 
 test('a wheel above the outgoing note drives the whole transition until landing', async ({page}) => {
@@ -398,6 +490,7 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   const swipe=async (start:number,end:number,cancel:boolean,selector='section:not([hidden])')=>{
     await page.evaluate(({start,end,cancel,selector})=>{
       const el=document.querySelector(selector)!
+      el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'}))
       function send(name:string,y:number) {
         const e=new Event(name,{bubbles:true,cancelable:true})
         Object.defineProperty(e,'touches',{value:[{clientX:170,clientY:y}]})
@@ -410,7 +503,10 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   }
   await swipe(620,280,true)
   await expect(page.locator('#tab5')).toBeHidden()
-  await swipe(620,390,false,'.cards')
+  await swipe(620,510,false,'.cards')
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
+  await page.waitForTimeout(550)
+  await swipe(620,500,false,'.cards')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
   await expect(page.locator('#tab5')).toHaveCSS('clip-path',/circle/)
   await swipe(620,280,false,'#tab5 article p')

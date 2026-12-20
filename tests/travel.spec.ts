@@ -18,7 +18,7 @@ test('the full sequence owns progress through the last track, including reversal
       timeline.fromTo(to.body!.style, {opacity:0}, {opacity:1, duration:.4, ease:'none'}, .6)
     },
   )
-  const turn = compose(a, b, layer())
+  const turn = compose(a, b, layer(), 0)
   expect(turn.duration).toBe(1)
   turn.draw(.8)
   turn.measure()
@@ -120,11 +120,12 @@ test('cancelling a second drag returns to the first partial position', () => {
   expect(travel.position).toBe(.4)
 })
 
-test('release attracts near arrivals, returns accidental nudges and preserves the middle', () => {
+test('release assists arrival but preserves small steps away from either edge', () => {
   for (const source of ['wheel','touch'] as const) {
     const span = source === 'wheel' ? 800 : 600
     for (const sign of [-1,1]) {
-      for (const [fraction,end] of [[.035,0],[.18,0],[.29,0],[.45,.45],[.7,1],[.746,1],[.85,1],[1,1]]) {
+      for (const fraction of [.035,.18,.29,.3,.45,.7,.746,.85,1]) {
+        const end = fraction >= .7 ? 1 : fraction
         const travel = new Travel(4)
         travel.seek(1)
         travel.input(sign * fraction * span,1000,source,true)
@@ -137,6 +138,25 @@ test('release attracts near arrivals, returns accidental nudges and preserves th
         expect(travel.position).toBeCloseTo(1 + sign * end)
         expect(travel.moving).toBe(false)
       }
+    }
+  }
+})
+
+test('light gestures accumulate after each pause and can deliberately turn back', () => {
+  for (const source of ['wheel','touch'] as const) {
+    const span = source === 'wheel' ? 800 : 600
+    for (const sign of [-1,1]) {
+      const travel = new Travel(4)
+      travel.seek(1)
+      const step = (fraction:number) => {
+        travel.input(sign * fraction * span,1000,source,true)
+        travel.advance(140)
+        travel.release()
+        for (let i=0;i<120;i++) travel.advance(16)
+        return travel.position
+      }
+      for (let i=1;i<=7;i++) expect(step(.05)).toBeCloseTo(1 + sign * .05 * i)
+      expect(step(-.1)).toBe(1)
     }
   }
 })
