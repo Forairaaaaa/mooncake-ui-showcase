@@ -130,6 +130,25 @@ h1 {
 }
 h1 span { display: block }
 h1 span + span { text-align: right; margin-top: -.246em }
+
+/* Let the baselines appear first as the two lines settle into place. */
+.paged #cover[data-entry] h1 span {
+  animation: title-enter 1080ms cubic-bezier(.34, .46, .28, 1) backwards;
+}
+.paged #cover[data-entry] h1 span + span { animation-delay: 130ms }
+.paged #cover[data-entry] .faces {
+  animation: deck-enter 460ms cubic-bezier(.24, .43, .2, 1) 850ms backwards;
+}
+.typesetting #cover[data-entry] :is(h1 span, .faces) { animation-play-state: paused }
+@keyframes title-enter {
+  from { transform: translateY(-20%); clip-path: inset(100% -.1em 0) }
+  to { transform: translateY(0); clip-path: inset(0 -.1em 0) }
+}
+@keyframes deck-enter {
+  from { opacity: 0; translate: 0 9%; scale: .84 }
+  to { opacity: 1; translate: 0 0; scale: 1 }
+}
+
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }

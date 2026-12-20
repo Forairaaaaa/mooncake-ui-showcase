@@ -5,16 +5,13 @@ export class Spring {
   value: number
   constructor(value: number) { this.value = value }
 
-  // Exact damped spring step. Zero angular frequency is critical damping.
-  // A positive frequency lets the mass cross equilibrium with momentum.
-  advance(seconds: number, target: number, rate: number, frequency = 0) {
+  // Exact critically damped step, preserving velocity on reversal.
+  advance(seconds: number, target: number, rate: number) {
     const delta = this.value - target
     const v = this.speed + delta * rate
     const decay = Math.exp(-rate * seconds)
-    const cos = Math.cos(frequency * seconds)
-    const sin = frequency ? Math.sin(frequency * seconds) / frequency : seconds
-    const offset = delta * cos + v * sin
-    this.speed = (v * cos - delta * frequency * frequency * sin - rate * offset) * decay
+    const offset = delta + v * seconds
+    this.speed = (v - rate * offset) * decay
     this.value = target + offset * decay
     if (Math.abs(this.value - target) < .0002 && Math.abs(this.speed) < .005) {
       this.value = target
@@ -26,8 +23,7 @@ export class Spring {
 
 export class PanelSpring extends Spring {
   step(seconds: number, target: number) {
-    // A low crest at ~350 ms, then cut the subpixel tail on the way back.
-    this.advance(seconds, target, 8.6, 9)
+    this.advance(seconds, target, 17)
     if (Math.abs(this.value - target) < .004 && Math.abs(this.speed) < .14) {
       this.value = target
       this.speed = 0

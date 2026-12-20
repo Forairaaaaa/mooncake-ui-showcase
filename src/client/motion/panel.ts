@@ -12,12 +12,11 @@ export function panelMotion({body, panel}: Scene) {
   let onRest: (() => void) | undefined
 
   function paint() {
-    const p = Math.max(0, presence.value)
-    // Let the case take shape before the lift peaks. The same spring
-    // carries both the height and the scale through a change of direction.
+    const p = presence.value
+    // Let the case take shape before it reaches its final height.
     const y = `calc(clamp(18px, 8%, 32px) * ${1 - p * p})`
     device.style.transform = `translateY(${y}) scale(${.86 + .14 * p})`
-    device.style.opacity = String(Math.min(1, p))
+    device.style.opacity = String(p)
   }
 
   function reset() {
@@ -59,9 +58,8 @@ export function panelMotion({body, panel}: Scene) {
       if (!moving) gsap.ticker.add(tick)
       moving = true
     },
-    // Restore reading at full size. Power on only after the residual motion
-    // has decayed and navigation has committed this chapter.
-    get approaching() { return moving && presence.value < .995 },
+    // Restore reading within the last 2px of travel. Power on at rest.
+    get approaching() { return moving && presence.value < .97 },
     land(start: () => void) {
       if (moving && target === 1) onRest = start
       else {

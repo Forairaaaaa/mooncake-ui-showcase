@@ -35,7 +35,7 @@ test('spring velocity survives a quick reversal at both refresh rates', () => {
   expect(replay(60)).toBeCloseTo(replay(120),10)
 })
 
-test('the case crests once and preserves its momentum on reversal at 60 and 120 Hz', () => {
+test('the case approaches rest without overshoot and keeps reversal momentum at 60 and 120 Hz', () => {
   function replay(hz: number) {
     const spring = new PanelSpring(0)
     const samples = [0]
@@ -43,19 +43,15 @@ test('the case crests once and preserves its momentum on reversal at 60 and 120 
       spring.step(1/hz,1)
       samples.push(spring.value)
     }
-    const peak = Math.max(...samples)
-    const apex = samples.indexOf(peak)
-    expect(apex/hz).toBeGreaterThan(.3)
-    expect(apex/hz).toBeLessThan(.4)
-    expect(peak).toBeGreaterThan(1.04)
-    expect(peak).toBeLessThan(1.06)
-    expect(samples.slice(apex+1).every((v,i) => v <= samples[apex+i])).toBe(true)
-    expect(samples[Math.floor(.6*hz)]).toBe(1)
+    expect(samples.every((v,i) => v <= 1 && (!i || v >= samples[i-1]))).toBe(true)
+    const arrival = samples.indexOf(1) / hz
+    expect(arrival).toBeGreaterThan(.35)
+    expect(arrival).toBeLessThan(.5)
     for (let i=0; i<hz/10; i++) spring.step(1/hz,0)
     const before = spring.value
     spring.step(1/hz,1)
     expect(spring.value).toBeLessThan(before)
-    return samples[hz/2]
+    return samples[hz/5]
   }
   expect(replay(60)).toBeCloseTo(replay(120),10)
 })

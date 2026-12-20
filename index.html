@@ -40,7 +40,7 @@
         document.querySelector('.count').textContent = (index + 1) + '/' + pages.length
         page.scrollTop = history.state?.offset ?? 0
 
-        // Let the device and cards paint immediately. Reveal type in its final metrics.
+        // Start the cover sequence once the type has its final metrics.
         const timeout = setTimeout(() => {
           root.classList.add('system-type')
           root.classList.remove('typesetting')

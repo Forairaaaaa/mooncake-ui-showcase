@@ -37,6 +37,19 @@ export function deck(root: HTMLElement, src: string) {
   const motion = cardMotion(root, cards, swap, tap)
   const enabled = () => visible() && !root.closest('[inert]') && motion.canPlay()
 
+  // The cover can load the game during typesetting. Follow the actual card
+  // entrance so the opening moves are still visible after a slow font load.
+  const entrance = cards.querySelector('.faces')!.getAnimations().find(a =>
+    a instanceof CSSAnimation && a.animationName === 'deck-enter')
+  const waiting = () => entrance?.effect?.getComputedTiming().progress === 0
+  if (entrance) {
+    const reveal = () => {
+      if (entrance.playState === 'running' || entrance.playState === 'paused') entrance.finish()
+    }
+    root.addEventListener('focusin', reveal, {once:true})
+    root.addEventListener('pointerdown', reveal, {once:true})
+  }
+
   function releaseKeys() {
     held.clear()
     for (const cap of caps) cap.removeAttribute('data-down')
@@ -99,7 +112,7 @@ export function deck(root: HTMLElement, src: string) {
     if (reduced.matches) endIntro()
     else {
       intro = 0
-      root.dataset.starting = ''
+      root.dataset.starting = waiting() ? 'waiting' : ''
     }
     draw()
   }
@@ -132,6 +145,10 @@ export function deck(root: HTMLElement, src: string) {
       return
     }
     if (intro >= 0) {
+      if (root.dataset.starting === 'waiting') {
+        if (waiting()) return
+        root.dataset.starting = ''
+      }
       intro += delta * .75
       if (intro >= 620) endIntro()
       draw()

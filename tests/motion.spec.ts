@@ -1,5 +1,55 @@
 import { test, expect } from '@playwright/test'
 
+test('the opening title leads the deck once, then only the game replays',async ({page})=>{
+  await page.addInitScript(()=>{
+    const starts: string[] = []
+    Object.assign(window,{starts})
+    document.addEventListener('animationstart',e=>{
+      if (e.animationName === 'title-enter' || e.animationName === 'deck-enter') starts.push(e.animationName)
+    })
+  })
+  await page.goto('./')
+  const deck = page.locator('#cover .deck')
+  const starts = () => page.evaluate(() => (window as unknown as {starts:string[]}).starts)
+  await expect(deck).toHaveAttribute('data-starting','waiting')
+  await expect(deck.locator('.faces')).toHaveCSS('opacity','0')
+  await expect(deck.locator('.score')).toHaveCSS('animation-play-state','paused')
+  const pop = await deck.locator('.faces').evaluate(async faces=>{
+    const frames = []
+    const [entrance] = faces.getAnimations()
+    while (entrance?.playState === 'running') {
+      const style = getComputedStyle(faces)
+      frames.push({scale: Number(style.scale), y: parseFloat(style.translate.split(' ')[1] ?? '0')})
+      await new Promise(requestAnimationFrame)
+    }
+    return frames
+  })
+  expect(new Set(pop.map(f=>f.scale)).size).toBeGreaterThan(5)
+  expect(pop.every((f,i)=>f.scale <= 1 && f.y >= 0 &&
+    (!i || (f.scale >= pop[i-1].scale && f.y <= pop[i-1].y)))).toBe(true)
+  await expect(deck).not.toHaveAttribute('data-starting',/.*/)
+  const sequence = ['title-enter','title-enter','deck-enter']
+  expect(await starts()).toEqual(sequence)
+  await page.keyboard.press('PageDown')
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.keyboard.press('PageUp')
+  await expect(page).toHaveURL(/#cover$/)
+  await expect(deck).toHaveAttribute('data-starting','')
+  await expect(deck.locator('.faces')).toHaveCSS('opacity','1')
+  expect(await starts()).toEqual(sequence)
+})
+
+test('enabling motion after a static load keeps the cover in place',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const faces = page.locator('#cover .faces')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  // Read the first style update, before a late preference event can mask a replay.
+  expect(await faces.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
+  await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
+})
+
 test('one notch previews then returns without starting the next screen',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
@@ -200,7 +250,7 @@ for (const forward of [true,false]) {
   })
 }
 
-test('the panel rises past rest and settles once after a fast wipe',async ({page})=>{
+test('the panel rises and settles without overshoot after a fast wipe',async ({page})=>{
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./#stopwatch')
   await page.waitForSelector('#stopwatch .device[data-ready]')
@@ -228,12 +278,9 @@ test('the panel rises past rest and settles once after a fast wipe',async ({page
   expect(frames.some(f=>f.alpha > .1 && f.alpha < .9 && f.scale < .99)).toBe(true)
   expect(frames.every(f=>f.x === 0 && f.roll === 0)).toBe(true)
   expect(frames.some(f=>f.alpha > .4 && f.y > 10)).toBe(true)
-  const crest = Math.min(...frames.map(f=>f.y))
-  expect(crest).toBeLessThan(-2)
-  expect(crest).toBeGreaterThan(-4)
-  const apex = frames.findIndex(f=>f.y === crest)
-  expect(frames[apex].scale).toBeGreaterThan(1.005)
-  expect(frames.slice(apex).every(f=>f.y <= .25 && f.scale <= 1.01)).toBe(true)
+  const rise = frames.slice(frames.findIndex(f=>f.alpha > 0 && f.alpha < 1))
+  expect(rise.every((f,i)=>f.scale <= 1 && f.y >= 0 &&
+    (!i || (f.scale >= rise[i-1].scale && f.y <= rise[i-1].y)))).toBe(true)
   expect(frames.at(-1)).toMatchObject({started:true,scale:1,y:0})
   expect(new Set(frames.filter(f=>f.busy).map(f=>f.watch)).size).toBeGreaterThan(5)
   await expect(page).toHaveURL(/#ipod$/)

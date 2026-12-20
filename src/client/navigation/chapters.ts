@@ -94,6 +94,8 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
       if (page.hidden === visible) page.hidden = !visible
       if (entering) readers[i].restore()
       if (!visible && mounted.has(i)) {
+        // Replay only the game when returning to the cover.
+        page.removeAttribute('data-entry')
         mounted.get(i)!()
         mounted.delete(i)
       }
@@ -302,6 +304,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     if (turn) draw(turn.from, turn.to, turn.progress)
   })
   reduced.addEventListener('change', () => {
+    pages[index].removeAttribute('data-entry')
     if (turn) go(nearest())
     else if (reduced.matches) {
       panels[index]?.reset()
@@ -316,5 +319,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
   })
   root.classList.add('enhanced')
+  // Enabling motion later must not start an entrance we skipped on load.
+  if (reduced.matches) pages[index].removeAttribute('data-entry')
   go(index, 'init')
 }

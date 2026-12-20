@@ -74,6 +74,7 @@
 [data-started] [data-starting] .score, .deck[data-started][data-starting] .score {
   animation: score-in .4s .4s both;
 }
+.deck[data-started][data-starting=waiting] .score { animation-play-state: paused }
 @keyframes score-in {
   from { opacity: 0; scale: .6 }
   52% { opacity: 1; scale: 1.12 }

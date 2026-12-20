@@ -30,7 +30,7 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 #### Scenario: A device lands after the wipe
 
 - **WHEN** the wipe enters the final fifth of its radius
-- **THEN** the upper device rises from below and grows into view, then settles gently from a single crest even if scrolling stops or the wipe finishes
+- **THEN** the incoming device or game deck rises and grows into view, slowing to rest at its final height and size without overshooting, even if scrolling stops or the wipe finishes
 - **AND** crossing the threshold in reverse changes the spring target while preserving position and velocity
 - **AND** resizing preserves the positions of both the wipe and the device
 - **AND** neither scene accepts reading or device input until the requested chapter and its visible device have arrived
