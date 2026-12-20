@@ -1,9 +1,10 @@
 /** @jsxImportSource preact */
 import { demos } from '../catalog.ts'
+import { Panel } from './Panel.tsx'
 
 export function Tab5({ src }: { src: string }) {
   return (
-    <div class="device-anchor" data-layer="panel">
+    <Panel>
       <div class="device" data-src={src} data-label={demos.tab5.label}>
         <div class="shadow" aria-hidden="true"></div>
         <div class="tablet">
@@ -30,6 +31,6 @@ export function Tab5({ src }: { src: string }) {
           </div>
         </div>
       </div>
-    </div>
+    </Panel>
   )
 }

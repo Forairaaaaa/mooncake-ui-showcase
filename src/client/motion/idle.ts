@@ -13,7 +13,7 @@ function paintShadow(shade: HTMLElement, pose: ReturnType<ReturnType<typeof crea
   shade.style.opacity = String(pose.opacity)
 }
 
-function floatCards(deck: HTMLElement) {
+function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
   const shade = cards.querySelector<HTMLElement>('.shadow')
   const faces = cards.querySelector<HTMLElement>('.faces')!
@@ -44,9 +44,15 @@ function floatCards(deck: HTMLElement) {
       faces.style.transform = rx || ry ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : ''
       for (const {card,motion} of boards) {
         const pose = motion(dt,hovering || moving)
-        if (shade && card.dataset.depth === '0') paintShadow(shade, pose)
         card.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
         card.style.rotate = pose ? `${pose.roll}deg` : ''
+        if (shade && card.dataset.depth === '0') {
+          paintShadow(shade, pose)
+          if (placeholder && !placeholder.hidden) {
+            placeholder.style.translate = card.style.translate
+            placeholder.style.rotate = card.style.rotate
+          }
+        }
       }
     },
     stop() {
@@ -54,13 +60,14 @@ function floatCards(deck: HTMLElement) {
       cards.removeEventListener('pointerleave',leave)
       cards.removeEventListener('pointerdown',leave)
       faces.style.transform = ''
+      if (placeholder) placeholder.style.translate = placeholder.style.rotate = ''
       if (shade) paintShadow(shade, null)
       for (const {card} of boards) card.style.translate = card.style.rotate = card.style.willChange = ''
     },
   }
 }
 
-function floatDevice(panel: HTMLElement, device: HTMLElement) {
+function floatDevice(panel: HTMLElement, device: HTMLElement, placeholder: HTMLElement) {
   const face = device.querySelector<HTMLElement>('.tablet,.housing')!
   const shade = device.querySelector<HTMLElement>('.shadow')!
   const retry = device.querySelector<HTMLButtonElement>('[role=status] button')!
@@ -112,7 +119,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
   },{signal})
   function reset() {
     orientation.pitch = orientation.yaw = 0
-    face.style.transform = ''
+    face.style.transform = placeholder.style.transform = ''
     paintShadow(shade, null)
   }
   return {
@@ -135,6 +142,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
       orientation.yaw = pose.yaw
       face.style.transform = `perspective(${width * 1.55}px) translate(${pose.x}%, ${pose.y}%)
         rotateZ(${pose.roll}deg) rotateY(${pose.yaw}rad) rotateX(${pose.pitch}rad)`
+      if (!placeholder.hidden) placeholder.style.transform = face.style.transform
     },
     stop() {
       observer.disconnect()
@@ -148,6 +156,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
 export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
   const deck = root.querySelector<HTMLElement>('.deck')
+  const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')
   if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {
@@ -164,7 +173,7 @@ export function idle({root, panel}: Scene) {
     gsap.ticker.remove(tick)
     // Keep the visible shells floating independently of the simulators.
     if (document.hidden) return
-    effect ??= deck ? floatCards(deck) : floatDevice(panel, device!)
+    effect ??= deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
     gsap.ticker.add(tick)
   }
   const observer = new MutationObserver(sync)

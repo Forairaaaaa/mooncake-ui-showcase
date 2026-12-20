@@ -3,6 +3,7 @@ import { renderToString } from 'preact-render-to-string'
 import { demos, themes, type Story } from '../catalog.ts'
 import { Deck } from './Deck.tsx'
 import { Handheld } from './Handheld.tsx'
+import { Panel } from './Panel.tsx'
 import { Tab5 } from './Tab5.tsx'
 
 interface Props {
@@ -28,9 +29,9 @@ export function Chapter({story, body, base, src}: Props) {
           <span>{title}</span>
         </div>
         {demo === 'games' ? (
-          <div class="device-anchor" data-layer="panel">
+          <Panel>
             <Deck first="Bricks" chapter={slug}/>
-          </div>
+          </Panel>
         ) : demo === 'tab5' ? <Tab5 src={base + src}/> : <Handheld kind={demo} base={base} src={src}/>}
         <article data-layer="body" aria-labelledby={headingId} tabIndex={0}
           dangerouslySetInnerHTML={{__html: article}}/>

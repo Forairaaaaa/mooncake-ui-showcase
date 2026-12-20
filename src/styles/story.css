@@ -158,7 +158,33 @@ article a:hover { color: #275b98 }
   top: 0;
   height: 100dvh;
   display: grid;
+  grid-template-columns: var(--panel-width, 100%);
+  place-content: center;
   place-items: center;
+}
+/* The untransformed case sizes the grid cell throughout the reveal. */
+.device-anchor > * { grid-area: 1 / 1 }
+.panel-placeholder {
+  place-self: stretch;
+  position: relative;
+  pointer-events: none;
+  color: color-mix(in srgb, currentColor 65%, var(--paper));
+}
+.panel-placeholder svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: .56;
+}
+.panel-placeholder::after {
+  content: attr(data-figure);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  font: 500 clamp(10px, .72vw, 12px)/1 ui-monospace, monospace;
+  letter-spacing: .035em;
 }
 /* Let the tablet reach into the outside margin without moving the copy. */
 [data-side=left] .device-anchor:has(.tablet) {
@@ -269,6 +295,8 @@ html:not(.paged) article { padding-top: 1rem }
     width: min(100%, 90dvh);
     margin-inline: auto;
   }
+  /* The note starts directly below the floating panel in this layout. */
+  .panel-placeholder::after { content: none }
   [data-side=right] article { padding-inline-start: 0 }
   article { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.45 }
   article h2 { font-size: 1.3em }

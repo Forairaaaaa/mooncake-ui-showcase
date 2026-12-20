@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { demos } from '../catalog.ts'
+import { Panel } from './Panel.tsx'
 
 interface Props { kind: 'ipod' | 'stopwatch', base: string, src: string }
 
@@ -8,7 +9,7 @@ export function Handheld({ kind, base, src }: Props) {
   // Vite adds the project base to img URLs. Runtime data attributes need it explicitly.
   const poster = '/' + src.replace(/\.js$/, '.webp')
   return (
-    <div class="device-anchor" data-layer="panel">
+    <Panel>
       <div class="device handheld" data-kind={kind} data-src={base + src} role="group" aria-label={demos[kind].label}>
         <div class="shadow" aria-hidden="true"></div>
         <div class="housing">
@@ -81,6 +82,6 @@ export function Handheld({ kind, base, src }: Props) {
           </div>
         </div>
       </div>
-    </div>
+    </Panel>
   )
 }

@@ -3,9 +3,11 @@ import type { Scene } from '../scenes'
 import { PanelSpring } from './float'
 
 // The wipe only changes the target. The face and shadow float independently.
-export function panelMotion({body, panel}: Scene) {
+export function panelMotion({body, panel, index}: Scene) {
   if (!body) return
   const device = panel.querySelector<HTMLElement>('.device, .deck')!
+  const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')!
+  placeholder.dataset.figure = 'FIG. ' + String(index + 1).padStart(2,'0')
   const presence = new PanelSpring(0)
   let target = 0
   let prepared = false, moving = false
@@ -17,6 +19,12 @@ export function panelMotion({body, panel}: Scene) {
     const y = `calc(clamp(18px, 8%, 32px) * ${1 - p * p})`
     device.style.transform = `translateY(${y}) scale(${.86 + .14 * p})`
     device.style.opacity = String(p)
+    // Keep the frame at full size. Fade it on the same reversible clock.
+    const ink = 1 - p * 1.4
+    if (ink > 0) {
+      if (placeholder.hidden) placeholder.hidden = false
+      placeholder.style.opacity = String(ink)
+    } else if (!placeholder.hidden) placeholder.hidden = true
   }
 
   function reset() {
@@ -26,6 +34,8 @@ export function panelMotion({body, panel}: Scene) {
     onRest = undefined
     presence.speed = 0
     device.style.transform = device.style.opacity = ''
+    placeholder.hidden = true
+    placeholder.style.opacity = ''
   }
 
   function tick(_time: number, delta: number) {

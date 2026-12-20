@@ -1,5 +1,5 @@
+.composition, [data-demo=games] .device-anchor { --fan-step: 10.55% }
 .deck {
-  --fan-step: 10.55%;
   position: absolute;
   top: 49%;
   left: 17.75%;
@@ -162,10 +162,12 @@
     translate: calc(-1 * var(--fan-step)) 0;
   }
 }
+[data-demo=games] .device-anchor { --panel-width: min(52.2%, 42.3dvh, 26.1rem) }
+[data-demo=games] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
 .device-anchor .deck {
   position: relative;
   inset: auto;
-  width: min(52.2%, 42.3dvh, 26.1rem);
+  width: 100%;
   min-width: 0;
   /* Centre all three cards in the column, including the exposed edges. */
   translate: calc(-1 * var(--fan-step)) 0;

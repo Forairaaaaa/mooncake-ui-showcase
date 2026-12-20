@@ -1,6 +1,6 @@
 /* Both devices share the tablet's shadow and motion. */
+[data-demo=stopwatch] .device-anchor { --panel-width: min(52.78%, 48dvh, 33rem) }
 .handheld {
-  width: min(52.78%, 48dvh, 33rem);
   aspect-ratio: 1;
   -webkit-tap-highlight-color: transparent;
 }
@@ -48,8 +48,8 @@
 .enhanced[data-busy] .load-status > :not(img) { visibility: hidden }
 
 /* A1238. The aperture is 50.8 × 38.1 mm and the wheel is 38.2 mm across. */
+[data-demo=ipod] .device-anchor { --panel-width: var(--ipod-width) }
 .handheld[data-kind=ipod] {
-  width: var(--ipod-width);
   aspect-ratio: 61.8 / 103.5;
 }
 [data-kind=ipod] .shadow {
@@ -140,5 +140,5 @@
 .power { --angle: -135deg }
 
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
-  .handheld { width: min(75%, 45dvh, 23rem) }
+  [data-demo=stopwatch] .device-anchor { --panel-width: min(75%, 45dvh, 23rem) }
 }

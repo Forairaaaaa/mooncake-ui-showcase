@@ -168,6 +168,44 @@ test('the page and panel tracks leave the copy and cover game alone',async ({pag
   expect(isolated).toBe(true)
 })
 
+test('each chapter previews a floating frame at the final panel size',async ({page})=>{
+  await page.goto('./')
+  await page.waitForSelector('.enhanced')
+  for (const id of ['tab5','stopwatch','ipod','games']) {
+    const panel = page.locator('#'+id+' .device-anchor')
+    const frame = panel.locator('.panel-placeholder')
+    await page.evaluate(()=>document.body.dispatchEvent(new WheelEvent('wheel',{
+      deltaY:innerHeight * .8 * .65, bubbles:true, cancelable:true,
+    })))
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
+    await expect(frame).toBeVisible()
+    await expect(frame).toHaveCSS('pointer-events','none')
+    await expect(panel.locator('.device,.deck')).toHaveCSS('opacity','0')
+    await expect(panel).not.toHaveAttribute('data-started','')
+    for (const viewport of [{width:390,height:844},{width:1280,height:750}]) {
+      await page.setViewportSize(viewport)
+      const preview = await frame.evaluate(async (el:HTMLElement)=>{
+        const panel = el.parentElement!
+        const box = panel.querySelector<HTMLElement>('.device,.deck-shadow')!
+        const face = panel.querySelector<HTMLElement>('.housing,.tablet,.board[data-depth="0"]')!
+        const poses = new Set<string>()
+        const pose = (item:HTMLElement) => [item.style.transform,item.style.translate,item.style.rotate].join(' ')
+        for (let i=0; i<5; i++) {
+          await new Promise(requestAnimationFrame)
+          if (pose(el)!==pose(face)) return false
+          poses.add(pose(el))
+        }
+        return poses.size > 1 && Math.abs(el.offsetWidth-box.offsetWidth) <= 1 &&
+          Math.abs(el.offsetHeight-box.offsetHeight) <= 1
+      })
+      expect(preview, id + ' at ' + viewport.width).toBe(true)
+    }
+    await page.keyboard.press('PageDown')
+    await expect(panel).toHaveAttribute('data-started','')
+    await expect(frame).toBeHidden()
+  }
+})
+
 for (const forward of [true,false]) {
   test('the same spread and panel retrace a turn starting '+(forward?'below':'above'),async ({page})=>{
     await page.setViewportSize({width:1280,height:750})
@@ -209,6 +247,7 @@ for (const forward of [true,false]) {
     expect(behind.y).toBeGreaterThan(0)
     expect(behind.scale).toBeLessThan(.95)
     await expect(overlay.locator('.device')).toHaveCSS('opacity','0')
+    await expect(overlay.locator('.panel-placeholder')).toBeVisible()
     await expect(base.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.spread')).toHaveCSS('transform','none')
     await scrub(110)
@@ -224,6 +263,7 @@ for (const forward of [true,false]) {
     })
     await expect.poll(pose).toEqual({x:0,y:0,scale:1})
     await expect(overlay.locator('.device')).toHaveCSS('opacity','1')
+    await expect(overlay.locator('.panel-placeholder')).toBeHidden()
     await expect(incoming.locator('.housing')).not.toHaveCSS('transform','none')
     await expect(incoming.locator('.device-anchor')).not.toHaveAttribute('data-started','')
     await expect(outgoing.locator('.housing')).not.toHaveCSS('transform','none')
@@ -233,6 +273,7 @@ for (const forward of [true,false]) {
     await expect(main).toHaveAttribute('data-navigation','held')
     await scrub(-110)
     expect(await pose()).toEqual(behind)
+    await expect(overlay.locator('.panel-placeholder')).toBeVisible()
     expect(await shift()).toEqual(paper)
     await page.setViewportSize({width:390,height:844})
     expect(await pose()).toMatchObject({x:0,scale:behind.scale})
