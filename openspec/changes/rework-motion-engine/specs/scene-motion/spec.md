@@ -13,22 +13,23 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 #### Scenario: Reveal origin
 
 - **WHEN** a new turn starts
-- **THEN** the starting chapter determines the circle's position on a curve from the right edge through the page number toward the bottom edge
-- **AND** starting another turn from the same chapter uses the same point in either direction
-- **AND** reversing, clicking or resizing during the same turn preserves its stop relative to the page number
+- **THEN** the circle starts at a randomly sampled point within 16 CSS pixels of the page number's centre
+- **AND** reversing, clicking or resizing during the same turn preserves its offset from the number
 
 #### Scenario: Single step or nudge
 
-- **WHEN** a visitor opens the circle less than 30% of the way and stops
+- **WHEN** a visitor starts turning in either direction and stops before halfway
 - **THEN** the disc moves on consecutive frames and holds its position without adding a history entry
 - **AND** subsequent light wheel steps or swipes continue from that position in either direction
-- **AND** pressing a key or clicking during the preview starts its return and delivers the original action to the current page
+- **AND** the current device remains visible and accepts the first interaction on its exposed controls
+- **AND** a fresh reading gesture over the exposed article returns the preview and scrolls the text when there is room
 
-#### Scenario: Click during a held turn
+#### Scenario: Choose a visible chapter
 
-- **WHEN** a visitor clicks the spread while the reveal is paused between chapters
-- **THEN** only the circle briefly expands and returns to its original radius
-- **AND** neither chapter receives the click, the page count stays fixed and the visitor can resume scrolling immediately
+- **WHEN** a visitor clicks or taps the spread during a moving or paused turn
+- **THEN** the chapter visible at that point fills the viewport, in either direction
+- **AND** selecting the original chapter preserves its reading position and running device without adding a history entry
+- **AND** selecting the other chapter completes the turn without activating a control behind it
 
 #### Scenario: Reverse before completion
 
@@ -41,7 +42,7 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 - **THEN** the incoming device or game deck rises and grows into view, slowing to rest at its final height and size without overshooting, even if scrolling stops or the wipe finishes
 - **AND** crossing the threshold in reverse changes the spring target while preserving position and velocity
 - **AND** resizing preserves the positions of both the wipe and the device
-- **AND** neither scene accepts reading or device input until the requested chapter and its visible device have arrived
+- **AND** the incoming chapter accepts reading and device input only after it lands
 
 #### Scenario: A gesture ends just short of the chapter
 

@@ -315,7 +315,7 @@ test('a new circle starts near the number and keeps its point on resize and reve
   await page.setViewportSize({width:390,height:844})
   await expect.poll(delta).toBeLessThan(.02)
   await page.mouse.wheel(0,-65)
-  await expect(main).toHaveAttribute('data-navigation','held')
+  await expect(main).toHaveAttribute('data-navigation','preview')
   expect(await delta()).toBeLessThan(.02)
   const preview = async (dy:number)=>{
     await page.mouse.wheel(0,dy)
@@ -346,41 +346,86 @@ test('a new circle starts near the number and keeps its point on resize and reve
   expect(new Set(points.map(p=>p.join(','))).size).toBeGreaterThan(4)
 })
 
-test('clicking a held turn flexes the circle once without taking over the game', async ({page}) => {
+test('clicks on either side of the visible circle choose that page in both directions', async ({page}) => {
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
   const deck = page.locator('#cover .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
-  await page.mouse.move(35,420)
-  await page.mouse.wheel(0,240)
   const main = page.locator('main')
-  await expect(main).toHaveAttribute('data-navigation','held')
   const edge = page.locator('#ipod')
-  const circle = () => edge.evaluate(el => getComputedStyle(el).clipPath)
-  const before = await circle()
-  const card = (await deck.locator('.cards').boundingBox())!
-  await page.mouse.dblclick(card.x+card.width/2,card.y+card.height/2)
-  const peak = await edge.evaluate(el => {
-    const animations = el.getAnimations()
-    if (animations.length !== 1) throw Error('Expected one circle animation')
-    const [pulse] = animations
-    pulse.pause()
-    pulse.currentTime = 175
-    const clip = getComputedStyle(el).clipPath
-    pulse.finish()
-    return clip
-  })
-  const radius = (clip: string) => parseFloat(clip.slice('circle('.length))
-  expect(radius(peak)).toBeGreaterThan(radius(before))
-  expect(peak.split(' at ')[1]).toEqual(before.split(' at ')[1])
-  await expect.poll(circle).toBe(before)
-  await expect(main).toHaveAttribute('data-navigation','held')
+  const entries = await page.evaluate(()=>history.length)
+  const pick = async (dy:number, inside:boolean) => {
+    await page.mouse.move(12,410)
+    await page.mouse.wheel(0,dy)
+    await expect(main).toHaveAttribute('data-navigation','held')
+    const [r,x,y] = await edge.evaluate(el=>getComputedStyle(el).clipPath.match(/[\d.]+(?=px)/g)!.map(Number))
+    // Sample either side of the same arc, only a few pixels apart.
+    await page.mouse.click(x-r+(inside ? 5 : -5),y)
+    await expect(main).toHaveAttribute('data-navigation','settled')
+    await expect(page.locator('section:not([hidden])')).toHaveAttribute('id',inside ? 'ipod' : 'cover')
+  }
+  await pick(325,false)
   await expect(deck).toHaveAttribute('data-state','auto')
   await expect(page.locator('.count')).toHaveText('1/6')
-  await page.mouse.click(35,420)
-  await page.mouse.wheel(0,-240)
-  await expect(main).toHaveAttribute('data-navigation','settled')
-  await expect(edge).toBeHidden()
+  expect(await page.evaluate(()=>history.length)).toBe(entries)
+  await pick(325,true)
+  await expect(page).toHaveURL(/#ipod$/)
+  await expect(edge.locator('.device')).toHaveAttribute('data-ready','')
+  const player = await edge.locator('canvas').elementHandle()
+  await pick(-325,true)
+  expect(await player.evaluate(el=>el.isConnected)).toBe(true)
+  expect(await page.evaluate(()=>history.length)).toBe(entries+1)
+  await pick(-325,false)
+  await expect(page).toHaveURL(/#cover$/)
+  expect(await page.evaluate(()=>history.length)).toBe(entries+2)
+})
+
+test('a click can follow a small preview, even before the page number changes', async ({browser,baseURL}) => {
+  const page = await browser.newPage({viewport:{width:1280,height:750},hasTouch:true})
+  await page.goto(baseURL+'#monica')
+  const main = page.locator('main')
+  await page.waitForSelector('#monica .device[data-ready]')
+  await page.mouse.move(12,410)
+  await page.mouse.wheel(0,160)
+  await expect(main).toHaveAttribute('data-navigation','preview')
+  const count = page.locator('.count')
+  const box = (await count.boundingBox())!
+  await expect.poll(()=>page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeGreaterThan(50)
+  await expect(count).toHaveText('3/6')
+  await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.mouse.move(12,410)
+  await page.mouse.wheel(0,-220)
+  await expect(main).toHaveAttribute('data-navigation','preview')
+  await expect.poll(()=>page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeLessThan(1280)
+  await expect(count).toHaveText('4/6')
+  await page.touchscreen.tap(32,45)
+  await expect(page).toHaveURL(/#monica$/)
+  await page.close()
+})
+
+test('a moving circle crossing the pointer before mouseup keeps the pressed page', async ({page})=>{
+  await page.setViewportSize({width:1280,height:750})
+  await page.goto('./#monica')
+  const main = page.locator('main')
+  await page.waitForSelector('#monica .device[data-ready]')
+  for (const dy of [370,-370]) {
+    await page.mouse.move(10,400)
+    await page.mouse.wheel(0,dy)
+    const sheet = page.locator(dy>0 ? '#tab5' : '#monica')
+    await expect(main).toHaveAttribute('data-navigation','scrubbing')
+    await expect(sheet).toHaveCSS('clip-path',/circle/)
+    // This spot is about 680px from the number. Let the mask pass right
+    // through the press while both chapters are still on screen.
+    await page.mouse.move(550,700)
+    await page.mouse.down()
+    const radius = () => sheet.evaluate(el=>parseFloat(el.style.clipPath.slice(7)))
+    if (dy>0) await expect.poll(radius).toBeGreaterThan(750)
+    else await expect.poll(radius).toBeLessThan(600)
+    await page.mouse.up()
+    await expect(main).toHaveAttribute('data-navigation','settled')
+    await expect(page).toHaveURL(/#monica$/)
+  }
 })
 
 test('a held transition keeps the wheel over the incoming note and reverses without losing the round', async ({page}) => {
@@ -445,7 +490,7 @@ test('small reverse notches add up across pauses while the device stays interact
   await expect(page).toHaveURL(/#cover$/)
 })
 
-test('a wheel above the outgoing note drives the whole transition until landing', async ({page}) => {
+test('a fresh wheel reads the live note during a preview and turns the page past halfway', async ({page}) => {
   await page.goto('./#tab5')
   const section = page.locator('#tab5')
   await section.evaluate(el => el.scrollTop = 85)
@@ -458,13 +503,22 @@ test('a wheel above the outgoing note drives the whole transition until landing'
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
   await expect(section).toHaveJSProperty('scrollTop',85)
   await page.waitForTimeout(180)
-  await page.mouse.wheel(0,195)
+  await page.mouse.wheel(0,220)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
+  await page.mouse.move(950,420)
+  await page.waitForTimeout(240)
+  await page.mouse.wheel(0,70)
+  await expect.poll(()=>section.evaluate(el=>el.scrollTop)).toBeGreaterThan(85)
+  await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+  const line = await section.evaluate(el=>el.scrollTop)
+  await page.mouse.move(20,420)
+  await page.mouse.wheel(0,310)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','scrubbing')
   await page.mouse.move(950,420)
   await page.waitForTimeout(240)
-  await page.mouse.wheel(0,140)
+  await page.mouse.wheel(0,60)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
-  expect(await section.evaluate(el => el.scrollTop)).toBe(85)
+  expect(await section.evaluate(el => el.scrollTop)).toBe(line)
   await page.mouse.wheel(0,400)
   await expect(page).toHaveURL(/#stopwatch$/)
   await page.goBack()
@@ -591,7 +645,7 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   await swipe(620,510,false,'.cards')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
   await page.waitForTimeout(550)
-  await swipe(620,500,false,'.cards')
+  await swipe(620,450,false,'.cards')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
   await expect(page.locator('#ipod')).toHaveCSS('clip-path',/circle/)
   await swipe(620,280,false,'#ipod article p')
@@ -774,7 +828,10 @@ test('the circle covers the GitHub icon independently of the chapter label',asyn
     const clip = (await link.boundingBox())!
     await page.mouse.move(18,400)
     await page.mouse.wheel(0, Math.round(height * .8 * progress))
-    await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
+    await expect(page.locator('main')).toHaveAttribute('data-navigation',covered ? 'preview' : 'held')
+    if (covered) {
+      await expect.poll(()=>page.locator('#ipod').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeGreaterThan(height)
+    }
     await expect(page.locator('.current')).toHaveText(covered ? 'Cover' : 'iPod')
     const corner = await page.screenshot({clip})
     const withoutIcon = await page.screenshot({clip,style:'.github { visibility: hidden }'})

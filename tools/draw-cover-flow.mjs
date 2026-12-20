@@ -34,8 +34,9 @@ const frames = [
   [[-127.452, 59.931, -1.46474], [-93.4, 56.145, -1.39338], [0.527, 0.538, 0.03689], [93.972, 57.105, 1.41192]],
 ]
 
-const blue = '#215de1'
-const orange = '#d84a1c'
+const sleeve = '#6a8195'
+const slide = '#466580'
+const turn = '#725e50'
 const timeX = ms => 76 + ms * .82
 const round = value => +value.toFixed(2)
 
@@ -47,51 +48,50 @@ function scene(poses, index) {
       return [round(scale * (x + u * Math.cos(yaw))), round(scale * (v - 16))]
     }
     const quad = [project(-64,-64), project(64,-64), project(64,64), project(-64,64)]
-    const paint = i === 2 ? `fill="${blue}"` : 'fill="#e6e9ee" stroke="#b2bac5" stroke-width="1.1"'
+    const paint = i === 2 ? `fill="${sleeve}"` : 'fill="#dfe0e2" stroke="#a9adb1" stroke-width="1.25"'
     return {depth, shape: `<polygon points="${quad.join(' ')}" ${paint}/>`}
   })
   const time = index * 200
   const focus = time === 200
   return `  <g transform="translate(${timeX(time)} 0)">
-    <g transform="translate(0 63)">
+    <g transform="translate(0 49)">
       ${covers.sort((a,b) => b.depth - a.depth).map(c => c.shape).join('\n      ')}
     </g>
-    <path d="M0 108V273" stroke="${focus ? '#9aa3af' : '#d8dce3'}" stroke-dasharray="4 5" stroke-width="1.25"/>
-    <text y="303"${focus ? ' font-weight="600" fill="#282c32"' : ''}>${time} ms</text>
+    <path d="M0 88V246" stroke="${focus ? '#979da3' : '#cdced0'}" stroke-dasharray="3 6" stroke-width="1.25"/>
+    <text y="279"${focus ? ' font-weight="600" fill="#3d4147"' : ''}>${time} ms</text>
   </g>`
 }
 
 function curve(axis, color) {
   const points = motion.map((row, i) => {
     const remaining = row[axis] / motion[0][axis]
-    return [round(timeX(i * 8)), round(121 + remaining * 149)]
+    return [round(timeX(i * 8)), round(102 + remaining * 140)]
   })
   const [x, y] = points[200 / 8]
-  return `  <polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="3.5"/>
-  <circle cx="${x}" cy="${y}" r="5.8" fill="${color}" stroke="white" stroke-width="2"/>`
+  return `  <polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="3"${axis === 1 ? ' stroke-dasharray="7 6"' : ''}/>
+  <circle cx="${x}" cy="${y}" r="6" fill="${color}" stroke="#ececec" stroke-width="2"/>`
 }
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="324" viewBox="0 0 640 324"
-  font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="19"
-  text-anchor="middle" fill="#575c65" stroke-linejoin="round" stroke-linecap="round">
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="292" viewBox="0 0 640 292"
+  font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" font-size="22"
+  text-anchor="middle" fill="#575c63" stroke-linejoin="round" stroke-linecap="round">
   <title>One step in Cover Flow</title>
   <desc>The blue sleeve moves from the right to the centre. At 200 milliseconds it has completed 53% of its slide and 31% of its turn.</desc>
   <!-- Drawn by tools/draw-cover-flow.mjs from the MooncakeUI player. -->
-  <rect width="640" height="324" fill="white"/>
-  <path d="M76 121H568M76 195.5H568M76 270H568" stroke="#dadee3" stroke-width="1.25"/>
+  <path d="M76 102H568M76 172H568M76 242H568" stroke="#c9cbce" stroke-width="1.25"/>
   <g text-anchor="end">
-    <text x="63" y="127">100%</text>
-    <text x="63" y="202">50%</text>
-    <text x="63" y="276">0%</text>
+    <text x="64" y="110">100%</text>
+    <text x="64" y="180">50%</text>
+    <text x="64" y="250">0%</text>
   </g>
 ${frames.map(scene).join('\n')}
-${curve(0, blue)}
-${curve(1, orange)}
-  <g font-size="22" font-weight="550">
-    <text x="214" y="163" text-anchor="end" fill="${blue}">Slide</text>
-    <path d="M221 164L233 180" stroke="${blue}" stroke-width="1.5"/>
-    <text x="289" y="246" text-anchor="start" fill="#be3d13">Turn</text>
-    <path d="M251 228L281 239" stroke="${orange}" stroke-width="1.5"/>
+${curve(0, slide)}
+${curve(1, turn)}
+  <g font-family="Georgia, serif" font-size="26" font-style="italic">
+    <text x="214" y="144" text-anchor="end" fill="${slide}">Slide</text>
+    <path d="M220 144L233 160" stroke="${slide}" stroke-width="1.5"/>
+    <text x="289" y="222" text-anchor="start" fill="${turn}">Turn</text>
+    <path d="M251 203L281 214" stroke="${turn}" stroke-width="1.5"/>
   </g>
 </svg>
 `

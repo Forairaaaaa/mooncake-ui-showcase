@@ -111,6 +111,27 @@ test('a denied clipboard leaves the original selected for manual copy on mobile'
   await page.close()
 })
 
+test('the Cover Flow plot and caption share a narrower measure except on a phone', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#ipod')
+  const plot = page.locator('#ipod figure img')
+  await expect(plot).toHaveCSS('opacity','1')
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:900})
+    const sizes = await plot.evaluate(image=>{
+      const chart = image.getBoundingClientRect()
+      const column = image.closest('article')!.getBoundingClientRect()
+      const label = image.closest('figure')!.querySelector('figcaption')!.getBoundingClientRect()
+      return {fraction:chart.width/column.width, left:chart.x-column.x,
+        right:column.right-chart.right, caption:label.width, width:chart.width}
+    })
+    expect(sizes.left).toBeCloseTo(sizes.right,1)
+    expect(sizes.width).toBeCloseTo(sizes.caption,1)
+    if (width===1440) expect(sizes.fraction).toBeLessThan(.8)
+    else expect(sizes.fraction).toBeCloseTo(1)
+  }
+})
+
 test('only the selected thumbnail expands in the article',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#tab5')
@@ -184,7 +205,7 @@ test('article photos wait for the panel and return to frames when a turn reverse
   await page.keyboard.press('PageDown')
   await expect(photos.last().locator('img')).toHaveCSS('opacity','1')
   await expect(main).toHaveAttribute('data-navigation','settled')
-  await scrub(-.42)
+  await scrub(-.55)
   await expect(photos.last().locator('.cross-frame')).toHaveCSS('opacity','0.56')
   await page.keyboard.press('Escape')
   await expect(photos.first().locator('img')).toHaveCSS('opacity','1')

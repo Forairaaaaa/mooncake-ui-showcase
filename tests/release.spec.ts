@@ -144,6 +144,8 @@ test('a shallow wheel preview yields the first click to the live LCD',async ({pa
   await page.mouse.move(x,y)
   await expect(page.locator('#tab5 .tablet')).toHaveCSS('transform','none')
   await page.mouse.wheel(0,115)
+  await page.waitForTimeout(200)
+  await page.mouse.wheel(0,115)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
   await page.mouse.click(x,y)
   await expect.poll(async ()=>Math.max(...await pixel(screen,644,240))).toBeLessThan(55)

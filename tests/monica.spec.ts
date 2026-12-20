@@ -21,6 +21,34 @@ async function foliage(face: Locator) {
   return (await pixels(face)).leaves
 }
 
+test('two wheel notches leave the watch live and the first click replays the wreath', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./#monica')
+  const main = page.locator('main')
+  const watch = page.locator('#monica .device')
+  const face = watch.locator('canvas')
+  await expect(watch).toHaveAttribute('data-ready','')
+  for (const dy of [135,-135]) {
+    await page.mouse.move(10,400)
+    await page.mouse.wheel(0,dy)
+    await page.waitForTimeout(220)
+    await page.mouse.wheel(0,dy)
+    // 270px is 37.5% of this turn, beyond the automatic arrival range.
+    await expect(main).toHaveAttribute('data-navigation','preview')
+    await expect.poll(()=>foliage(face)).toBeGreaterThan(8000)
+    const box = (await watch.boundingBox())!
+    const x = box.x+box.width/2, y = box.y+box.height/2
+    await page.mouse.move(x,y)
+    await expect(watch.locator('.housing')).toHaveCSS('transform','none')
+    await expect(watch).toHaveCSS('opacity','1')
+    await page.mouse.click(x,y)
+    expect(await foliage(face)).toBeLessThan(4000)
+    await expect(main).toHaveAttribute('data-navigation','settled')
+    await expect(page).toHaveURL(/#monica$/)
+  }
+})
+
 test('Monica keeps local time across midnight and allows keyboard replay under reduced motion', async ({page})=>{
   const modules: string[] = []
   page.on('request',r=>{ if (r.url().includes('.wasm')) modules.push(r.url()) })

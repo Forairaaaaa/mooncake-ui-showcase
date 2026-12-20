@@ -2,7 +2,7 @@ import type { Input } from './travel'
 
 interface Handlers {
   dismiss(): void
-  canRead(dy: number): boolean
+  read(dy: number): boolean
   move(dy: number, source: Input, fresh: boolean): void
   release(cancel: boolean): void
 }
@@ -33,7 +33,7 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
     // Resolve direction once. The tail of a gesture that reached the last
     // line still belongs to the note. A new outward gesture can turn the page.
     if (fresh) {
-      owner = !main.inert && startsInNote(target) && handlers.canRead(e.deltaY) ? 'reading' : 'chapter'
+      owner = !main.inert && startsInNote(target) && handlers.read(e.deltaY) ? 'reading' : 'chapter'
     }
     if (owner === 'reading' && !main.inert && (fresh || startsInNote(target))) return
     e.preventDefault()
@@ -62,7 +62,7 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
     const dy = lastY - clientY
     const fresh = touch !== 'chapter'
     if ((fresh && Math.abs(dy) < Math.abs(clientX-startX)) ||
-        (touch === 'note' && dy && !main.inert && handlers.canRead(dy))) {
+        (touch === 'note' && dy && !main.inert && handlers.read(dy))) {
       touch = undefined
       return
     }
@@ -76,12 +76,14 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
   // A same-origin LCD is its own event tree. Route its native events to
   // the same gesture owner, including momentum and cancellation.
   function listen(view: Window, frame?: HTMLIFrameElement) {
-    // A finger may be continuing a paused swipe. Only its tap dismisses it.
-    view.addEventListener('pointerdown', e => {
+    // Only interaction with the live content dismisses a preview. The other
+    // visible sheet can be clicked to open it or swiped to keep turning.
+    const content = frame ? view.document.documentElement : main
+    content.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch') handlers.dismiss()
     }, true)
     view.addEventListener('keydown', handlers.dismiss, true)
-    view.addEventListener('click', handlers.dismiss, true)
+    content.addEventListener('click', handlers.dismiss, true)
     view.addEventListener('wheel', e => wheel(e, frame ?? e.target as Element), {passive:false})
     view.addEventListener('touchstart', e => start(e, frame ?? e.target as Element), {passive:true})
     view.addEventListener('touchmove', move, {passive:false})

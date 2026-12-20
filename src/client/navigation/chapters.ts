@@ -33,10 +33,9 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   const readers = scenes.map(reading)
   let turn: {from: number, to: number, progress: number, transition: Transition} | undefined
   let jump: gsap.core.Tween | undefined
-  let edgeMotion: Animation | undefined
   let touching = false, reducedDistance = 0, wheelTimer = 0
 
-  // A click during a turn should always take the visitor back to the cover.
+  // During a turn the brand always leads back to the cover.
   function setBrandLink(onCover: boolean) {
     brand.href = onCover ? brand.dataset.repository! : '#cover'
     brand.target = onCover ? '_blank' : '_self'
@@ -59,25 +58,33 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     })
   }
 
-  function resetEdge() {
-    edgeMotion?.cancel()
-    edgeMotion = undefined
+  // Catch clicks just underneath each sheet, outside the inert subtree.
+  // A live page gets the real pointer event first, including inside its LCD.
+  function turnTarget(side: 'from' | 'to') {
+    const target = document.createElement('div')
+    target.className = 'turn-target'
+    target.ariaHidden = 'true'
+    // The moving circle can pass under a stationary pointer before mouseup.
+    target.onpointerdown = e => {
+      if (e.isPrimary && e.button === 0) target.setPointerCapture(e.pointerId)
+    }
+    target.onclick = () => { if (turn) go(turn[side]) }
+    return target
   }
+  const lower = turnTarget('from'), upper = turnTarget('to')
 
-  // A shallow preview retains real click targets (including the iframe).
-  // Once the gesture commits to scrubbing, neither page can receive input.
   const active = () => main.dataset.navigation !== 'settled'
   function phase(next: Phase) {
     if (main.dataset.navigation === next) return
-    resetEdge()
     if (!active() && next !== 'settled') {
       menu.open = false
       setBrandLink(false)
-      controls.resetInput()
     }
+    const busy = next !== 'settled' && next !== 'preview'
+    if (busy && !main.inert) controls.resetInput()
     main.dataset.navigation = next
-    main.inert = next !== 'settled' && next !== 'preview'
-    root.toggleAttribute('data-busy', main.inert)
+    main.inert = busy
+    root.toggleAttribute('data-busy', busy)
   }
 
   function mount(i: number) {
@@ -112,6 +119,8 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
     turn?.transition.reset()
     turn = undefined
+    lower.remove()
+    upper.remove()
     menu.open = false
     show(next)
     const panel = panels[next]
@@ -143,6 +152,10 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   function draw(from: number, to: number, progress: number) {
     if (!turn || turn.from !== from || turn.to !== to) {
       const returning = nearest() >= to
+      if (!turn) {
+        main.before(lower)
+        main.after(upper)
+      }
       turn?.transition.reset()
       // Prepare the frame before measuring the circle.
       panels[to]?.prepare(returning)
@@ -155,7 +168,12 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     // Only expose the case here. A slow drag must not spend the boot sequence.
     turn.progress = progress
     turn.transition.draw(progress)
-    panels[to]?.reveal(progress >= (turn.transition.entry ?? 1))
+    // Use the exact visible clip for hit testing, even after a resize or a reversal.
+    upper.style.clipPath = pages[to].style.clipPath
+    // The upper panel enters late on arrival, but a small reverse gesture
+    // must keep the live device visible for as long as it can be operated.
+    const keepLive = to === index && travel.previewing(index)
+    panels[to]?.reveal(keepLive || progress >= (turn.transition.entry ?? 1))
     showLabel(progress < .5 ? from : to)
   }
 
@@ -176,7 +194,8 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     const from = turn && (page === turn.from || page === turn.to)
       ? turn.from : Math.min(Math.floor(page), pages.length - 2)
     draw(from, from + 1, page - from)
-    if (!travel.moving && !touching) phase(travel.previewing(index) ? 'preview' : 'held')
+    if (!touching && travel.previewing(index)) phase('preview')
+    else if (!touching && !travel.moving) phase('held')
   }
 
   function stop() {
@@ -240,7 +259,11 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     number.addEventListener(event,() => count.removeAttribute('data-hit'))
   }
   const input = gestures(main, {
-    canRead: dy => !active() && readers[index].canRead(dy),
+    read(dy) {
+      if (!readers[index].canRead(dy)) return false
+      if (active()) release('dismiss')
+      return true
+    },
     dismiss() {
       if (main.dataset.navigation !== 'preview') return
       input.consume()
@@ -286,12 +309,6 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   document.addEventListener('pointerdown', e => {
     if (!menu.contains(e.target as Node)) menu.open = false
   })
-  document.addEventListener('click', e => {
-    if (!turn || main.dataset.navigation !== 'held' || reduced.matches || e.button !== 0 ||
-        (e.target as Element).closest('header')) return
-    if (edgeMotion?.playState === 'running') return
-    edgeMotion = turn.transition.nudge(turn.progress)
-  })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (menu.open) {
@@ -318,7 +335,6 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
   })
   addEventListener('resize', () => {
-    resetEdge()
     turn?.transition.measure()
     if (turn) draw(turn.from, turn.to, turn.progress)
   })

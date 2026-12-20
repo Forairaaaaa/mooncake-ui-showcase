@@ -61,22 +61,21 @@ export class Travel {
 
   cancel() { this.target(this.origin) }
 
-  // A shallow peek still belongs to the current page. Check the visible
-  // position as well as intent so a fast flick cannot be mistaken for a peek.
+  // Keep the original page live until halfway. Check intent too, so the
+  // start of a fast flick never activates a control on the way past it.
   previewing(index: number) {
-    return Math.abs(this.position - index) <= snapDistance &&
-      Math.abs(this.destination - index) <= snapDistance
+    return Math.abs(this.position - index) < .5 && Math.abs(this.destination - index) < .5
   }
 
   release(action: 'pause' | 'dismiss' = 'pause') {
     if (this.settling) return
     const page = this.destination
-    if (Math.abs(page - Math.round(page)) > snapDistance + 1e-8) return
     if (!Number.isInteger(page)) {
       // Only assist arrival in the direction of the gesture. Pausing near
       // the starting edge leaves the full distance for the next light swipe.
       const end = Math.round(this.aim)
-      if (action === 'pause' && (end - this.aim) * (this.aim - this.origin) <= 0) return
+      if (action === 'pause' && (Math.abs(end - this.aim) > snapDistance + 1e-8 ||
+          (end - this.aim) * (this.aim - this.origin) <= 0)) return
       this.target(end)
     }
     // Carry the current velocity into the shorter final approach.

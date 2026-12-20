@@ -287,10 +287,10 @@ for (const forward of [true,false]) {
     const overlay = page.locator('#monica')
     const main = page.locator('main')
     await expect(page.locator('section:not([hidden]) .housing')).not.toHaveCSS('transform','none')
-    const scrub = async (deltaY:number) => {
+    const scrub = async (deltaY:number, phase = 'held') => {
       await page.evaluate(deltaY => document.body.dispatchEvent(
         new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY})),deltaY)
-      await expect(main).toHaveAttribute('data-navigation','held')
+      await expect(main).toHaveAttribute('data-navigation',phase)
     }
     const pose = () => overlay.locator('.device').evaluate(device => {
       const m = new DOMMatrix(getComputedStyle(device).transform)
@@ -312,6 +312,7 @@ for (const forward of [true,false]) {
     await expect(outgoing.locator('.device')).toHaveAttribute('data-ready','')
     const player = await base.locator('canvas').elementHandle()
     const watch = await overlay.locator('canvas').elementHandle()
+    await expect(overlay.locator('.device')).toHaveCSS('opacity','0')
     const behind = await pose()
     const paper = await shift()
     const upper = await shift(overlay)
@@ -326,14 +327,15 @@ for (const forward of [true,false]) {
     expect(behind.x).toBe(0)
     expect(behind.y).toBeGreaterThan(0)
     expect(behind.scale).toBeLessThan(.95)
-    await expect(overlay.locator('.device')).toHaveCSS('opacity','0')
     await expect(overlay.locator('.panel-placeholder')).toBeVisible()
     await expect(base.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.spread')).toHaveCSS('transform','none')
-    await scrub(110)
+    const phase = forward ? 'held' : 'preview'
+    await scrub(110,phase)
     expect((await shift(overlay)).x).toBeLessThan(upper.x)
     expect((await shift(overlay)).y).toBeLessThan(upper.y)
-    expect(await pose()).toEqual(behind)
+    if (forward) expect(await pose()).toEqual(behind)
+    else await expect.poll(pose).toEqual({x:0,y:0,scale:1})
     // Hold a finger just past the threshold. The case can land while the
     // paper stays under the finger. Cancelling restores the earlier hold.
     await page.evaluate(() => {
@@ -352,9 +354,9 @@ for (const forward of [true,false]) {
     expect((await shift()).x).toBeLessThan(paper.x)
     await expect(main).toHaveJSProperty('inert',true)
     await page.evaluate(()=>document.body.dispatchEvent(new Event('touchcancel',{bubbles:true})))
-    await expect(main).toHaveAttribute('data-navigation','held')
+    await expect(main).toHaveAttribute('data-navigation',phase)
     await scrub(-110)
-    expect(await pose()).toEqual(behind)
+    await expect.poll(pose).toEqual(behind)
     await expect(overlay.locator('.panel-placeholder')).toBeVisible()
     expect(await shift()).toEqual(paper)
     expect(await shift(overlay)).toEqual(upper)

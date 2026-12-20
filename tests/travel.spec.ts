@@ -142,6 +142,27 @@ test('release assists arrival but preserves small steps away from either edge', 
   }
 })
 
+test('the live page can dismiss a preview up to halfway without changing automatic arrival', () => {
+  for (const sign of [-1,1]) {
+    const travel = new Travel(4)
+    travel.seek(1)
+    travel.input(sign*390,1000,'wheel',true)
+    travel.release()
+    travel.advance(2000)
+    expect(travel.previewing(1)).toBe(true)
+    expect(travel.destination).toBeCloseTo(1+sign*.4875)
+    travel.release('dismiss')
+    expect(travel.destination).toBe(1)
+    travel.advance(1000)
+    expect(travel.position).toBe(1)
+    // A committed flick locks the controls even while the image catches up.
+    travel.input(sign*400,1000,'wheel',true)
+    expect(travel.previewing(1)).toBe(false)
+    travel.advance(2000)
+    expect(travel.previewing(1)).toBe(false)
+  }
+})
+
 test('light gestures accumulate after each pause and can deliberately turn back', () => {
   for (const source of ['wheel','touch'] as const) {
     const span = source === 'wheel' ? 800 : 600
