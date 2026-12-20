@@ -4,8 +4,8 @@
 #include <memory>
 #include <new>
 
+#include "bricks.h"
 #include "renderer.h"
-
 #include "stack.h"
 #include "trail.h"
 
@@ -36,11 +36,11 @@ void TestRenderer() {
   const auto pixel = [&](int x, int y) { return rgba + (y * 360 + x) * 4; };
   const int initial = allocations;
   for (int i = 0; i < 10; ++i) {
-    assert(renderer->Paint(trail, stack, false));
+    assert(renderer->Paint(trail));
     const auto* head = pixel(9 * 18 + 8, 8 * 18 + 8);
     assert(head[2] > head[0] && head[0] < 155 && head[3] == 255);
     assert(pixel(10, 10)[0] > 220);
-    assert(renderer->Paint(trail, stack, true));
+    assert(renderer->Paint(stack));
     assert(pixel(31, 332)[0] < 125 && pixel(31, 332)[2] > 155);
     assert(pixel(31, 351)[0] > 220);
     assert(head[0] > 220 && rgba == renderer->pixels());
@@ -48,7 +48,7 @@ void TestRenderer() {
   for (int shape = 0; shape < 4; ++shape) {
     auto board = stack;
     board.next.shape = shape;
-    assert(renderer->Paint(trail, board, true));
+    assert(renderer->Paint(board));
     int left = 360, top = 360, right = 0, bottom = 0;
     for (int y = 0; y < 120; ++y) {
       for (int x = 270; x < 360; ++x) {
@@ -60,6 +60,72 @@ void TestRenderer() {
       }
     }
     assert(left + right == 2 * 315 - 1 && top + bottom == 2 * 66 - 1);
+  }
+  Bricks bricks;
+  bricks.Start(17);
+  assert(renderer->Paint(bricks));
+  // The paddle has Stack's four cells and the ball matches Trail's red dot.
+  for (int i = 0; i < 4; ++i) {
+    const int x = 44 + bricks.paddle + 16 * i;
+    assert(pixel(x, 324)[0] == 0x49 && pixel(x + 7, 324)[0] == 0xdf);
+  }
+  const auto [x, y] = bricks.ball;
+  for (int dx = -7; dx < 7; ++dx) {
+    const auto* dot = pixel(x + dx, y);
+    assert(dot[0] == 0xfa && dot[1] == 0x47 && dot[2] == 0x4b);
+  }
+  assert(pixel(x - 9, y)[0] == 0xdf && pixel(x + 8, y)[0] == 0xdf);
+  for (auto& row : bricks.wall) row.fill(true);
+  // Read through the straight middle of each rounded tile. Both gaps are 2 px.
+  assert(renderer->Paint(bricks));
+  for (int px = 36; px < 324; ++px) {
+    const int local = (px - 36) % 48;
+    assert((pixel(px, 84)[0] == 0x49) == (local > 0 && local < 47));
+  }
+  for (int py = 60; py < 108; ++py) {
+    const int local = (py - 60) % 16;
+    assert((pixel(60, py)[0] == 0x49) == (local > 0 && local < 15));
+  }
+  // All three rows enter together from the wall centre.
+  assert(renderer->Paint(bricks, 0, false, 165));
+  assert(pixel(50, 84)[0] == 0xdf);
+  int rows = 0;
+  for (int py = 60; py < 108; ++py) {
+    if (pixel(170, py)[0] == 0x49 && pixel(170, py - 1)[0] != 0x49) ++rows;
+  }
+  assert(rows == 3);
+  // Look for a pair of strokes on either side of the returning ball.
+  // No ink should travel into the brick or through the centre of the hit.
+  for (const Cell dir : {Cell{1,0}, Cell{-1,0}, Cell{0,1}, Cell{0,-1}}) {
+    for (auto& row : bricks.wall) row.fill(false);
+    bricks.wall[1][2] = true;
+    const auto center = Bricks::Center(2, 1);
+    bricks.ball = {center.x - dir.x * 32, center.y - dir.y * 16};
+    bricks.velocity = {dir.x ? dir.x : 1, dir.y ? dir.y : 1};
+    assert(bricks.Step() && !bricks.wall[1][2] && bricks.normal == (Cell{-dir.x, -dir.y}));
+    assert(bricks.velocity.x * dir.x + bricks.velocity.y * dir.y == -1);
+    assert(renderer->Paint(bricks, 0, false, -1, .35f));
+    int marks[2]{};
+    for (int py = 45; py < 125; ++py) {
+      for (int px = 90; px < 220; ++px) {
+        if (pixel(px, py)[0] != 0x49) continue;
+        const int dx = px - bricks.hit.x, dy = py - bricks.hit.y;
+        assert(dx * dir.x + dy * dir.y < 0);
+        const int side = dx * dir.y - dy * dir.x;
+        assert(std::abs(side) > Bricks::kRadius);
+        ++marks[side > 0];
+      }
+    }
+    assert(marks[0] > 40 && marks[1] > 40);
+  }
+  bricks.Start(17);
+  for (int i = 0; i < 200; ++i) {
+    if (bricks.state != State::kPlaying) bricks.Start(i);
+    bricks.Step(true);
+    assert(renderer->Paint(bricks));
+    for (int x = 270; x < 360; ++x) {
+      for (int y = 0; y < 36; ++y) assert(pixel(x, y)[1] == 0xf5);
+    }
   }
   assert(allocations == initial);
 }
@@ -131,6 +197,73 @@ void TestPickupMargin() {
   }
   game.PlacePickup();
   assert(game.state == State::kWon);
+}
+
+void TestBricks() {
+  Bricks game;
+  const int initial = allocations;
+  game.Start(17);
+  const auto start = game;
+  assert(!game.Press(Direction::kUp) && !game.Press(Direction::kDown));
+  assert(game.Press(Direction::kLeft) && game.paddle_target == start.paddle - Bricks::kPitch);
+  assert(game.ball == start.ball && game.paddle == start.paddle);
+  for (int i = 1; i <= 8; ++i) {
+    assert(game.Step() && game.paddle == start.paddle - 2*i);
+  }
+  assert(game.Press(Direction::kRight) && game.Step() && game.Step());
+  assert(game.paddle == start.paddle - 12);
+  assert(game.Press(Direction::kLeft) && game.Step());
+  assert(game.paddle == start.paddle - 14);
+  for (int i = 0; i < 20; ++i) game.Press(Direction::kRight);
+  assert(game.paddle_target == Bricks::kPaddleLimit && !game.Press(Direction::kRight));
+
+  game.Start(17);
+  assert(game.wall == start.wall && game.ball == start.ball);
+  for (int i = 0; i < 32; ++i) {
+    const Cell before = game.ball;
+    assert(game.Step());
+    assert(game.ball.y == before.y - 1 && std::abs(game.ball.x - before.x) == 1);
+    assert(game.score == 0);
+  }
+  assert(game.Step() && game.score == 1 && game.remaining == 14);
+  assert(game.normal == (Cell{0, 1}) && game.velocity.y == 1);
+  assert(game.hit == (Cell{game.ball.x, game.ball.y - Bricks::kRadius}));
+  const auto hit = game.hit;
+  assert(game.Step() && game.hit == hit);
+
+  game.ball = {Bricks::kLeft + Bricks::kRadius, Bricks::kTop};
+  game.velocity = {-1, -1};
+  assert(game.Step() && game.velocity == (Cell{1,1}));
+  game.ball = {Bricks::kLeft + game.paddle + 6, 308};
+  game.velocity = {1, 1};
+  assert(game.Step() && game.velocity == (Cell{-1, -1}) && game.state == State::kPlaying);
+  game.ball = {55, 308};
+  game.velocity = {1, 1};
+  assert(game.Step() && game.state == State::kLost && !game.Press(Direction::kRight) && !game.Step());
+
+  // A queued move cannot catch a ball outside the visible paddle.
+  game.Start(17);
+  game.ball = {Bricks::kLeft + game.paddle - 10, 308};
+  game.velocity = {1, 1};
+  assert(game.Press(Direction::kLeft) && game.Step() && game.state == State::kLost);
+
+  for (int seed = 1; seed <= 128; ++seed) {
+    game.Start(seed);
+    assert(game.score == 0 && game.hit.x < 0);
+    for (int i = 0; i < 60000 && game.state == State::kPlaying; ++i) {
+      const auto previous = game.ball;
+      const int paddle = game.paddle;
+      assert(game.Step(true));
+      assert(std::abs(previous.x - game.ball.x) == 1 && std::abs(previous.y - game.ball.y) == 1);
+      assert(std::abs(paddle - game.paddle) <= 1);
+      assert(game.paddle >= 0 && game.paddle <= Bricks::kPaddleLimit);
+      assert(game.paddle_target == game.paddle);
+      assert(game.ball.x >= 44 && game.ball.x <= 316);
+      assert(game.ball.y >= Bricks::kTop && game.ball.y < Bricks::kPaddleY);
+    }
+    assert(game.state == State::kWon && game.remaining == 0 && game.score == 15);
+  }
+  assert(initial == allocations);
 }
 
 void TestStack() {
@@ -233,4 +366,5 @@ int main() {
   showcase::TestTrail();
   showcase::TestPickupMargin();
   showcase::TestStack();
+  showcase::TestBricks();
 }

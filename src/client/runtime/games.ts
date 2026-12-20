@@ -12,14 +12,22 @@ type BoardModule = {
   _Score(h: Handle): number
 }
 
-export async function createGame(src: string, canvas: HTMLCanvasElement) {
+async function loadModule(src: string): Promise<BoardModule> {
   // Keep the module and its binary on the same client ABI after a site update.
   const url = new URL(src, location.href)
   url.searchParams.set('v', new URL(import.meta.url).pathname.split('/').pop()!)
   const {default: create} = await import(/* @vite-ignore */ url.href)
-  const api: BoardModule = await create({
+  return create({
     locateFile: (file:string) => new URL(file + url.search, url).href,
   })
+}
+
+// The cover and final chapter use one build. Cache only a successful load so
+// a failed or timed-out request never prevents a new attempt.
+let engine: BoardModule | undefined
+
+export async function createGame(src: string, canvas: HTMLCanvasElement) {
+  const api = engine ??= await loadModule(src)
   const image = new ImageData(360,360)
   const context = canvas.getContext('2d')
   if (!context) throw Error('Missing canvas context')
@@ -38,9 +46,9 @@ export async function createGame(src: string, canvas: HTMLCanvasElement) {
       image.data.set(api.HEAPU8.subarray(address, address + bytes))
       context.putImageData(image,0,0)
     },
-    restart(blocks: boolean) {
+    restart(board: number) {
       const seed = Math.floor(Math.random() * 0x100000000)
-      api._Restart(handle, Number(blocks), seed)
+      api._Restart(handle, board, seed)
     },
     step: (automatic: boolean) => api._Step(handle, Number(automatic)),
     ended: () => !!api._Ended(handle),

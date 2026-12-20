@@ -19,15 +19,16 @@ class Axis {
   }
 }
 
-function pose(el: HTMLElement, width: number) {
+function pose(el: HTMLElement) {
   const style = getComputedStyle(el)
-  const x = new Axis(parseFloat(style.getPropertyValue('--x')) / 100 * width)
+  // Read the resolved slot, including percentage calculations and subpixels.
+  const x = new Axis(new DOMMatrixReadOnly(style.transform).m41)
   const y = new Axis(0)
   const roll = new Axis(parseFloat(style.getPropertyValue('--roll')))
   function paint() {
     el.style.transform = `translate(${x.value}px,${y.value}px) rotate(${roll.value}deg)`
   }
-  return {x,y,roll,paint,clear: () => { el.style.transform = '' }}
+  return {x,y,roll,home:x.value,angle:roll.value,paint,clear: () => { el.style.transform = '' }}
 }
 
 export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => void,
@@ -45,7 +46,13 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
 
   function release(commit: boolean, card: ReturnType<typeof pose>, width: number) {
     const index = front()
-    const back = pose(boards[1-index], width)
+    const pile = [card]
+    if (commit) {
+      for (let i = 1; i < boards.length; i++) {
+        pile.push(pose(boards[(index+i) % boards.length]))
+      }
+    }
+    const last = pile[pile.length-1]
     const dir = Math.sign(card.x.value) || -1
     passing = commit
     root.dataset.moving = commit ? 'switch' : 'return'
@@ -61,26 +68,23 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
     function finish() {
       gsap.ticker.remove(tick)
       if (passing) flip()
-      card.clear()
-      back.clear()
+      for (const board of pile) board.clear()
       delete root.dataset.moving
       settle = undefined
     }
-    // Move the rear card forward while the front one clears its edge.
+    // Each card advances to the preceding slot. The front goes to the back.
     // Retarget the same spring as soon as the cards can pass one another.
     function tick(_time: number, delta: number) {
       if (passing && dir * card.x.value >= width * 1.02) flip()
       const dt = Math.min(.05, delta / 1000)
-      const home = commit ? (index ? .1055 : -.06) * width : 0
-      const angle = index ? .06 : commit ? -4 : -3.27
-      const doneX = card.x.advance(passing ? dir * width * 1.12 : home, dt)
+      const doneX = card.x.advance(passing ? dir * width * 1.12 : last.home, dt)
       const doneY = card.y.advance(0, dt)
-      const doneRoll = card.roll.advance(passing ? dir * 11 : angle, dt)
+      const doneRoll = card.roll.advance(passing ? dir * 11 : last.angle, dt)
       card.paint()
-      if (commit) {
-        back.x.advance(0, dt)
-        back.roll.advance(index ? -3.27 : .06, dt)
-        back.paint()
+      for (let i = 1; i < pile.length; i++) {
+        pile[i].x.advance(pile[i-1].home, dt)
+        pile[i].roll.advance(pile[i-1].angle, dt)
+        pile[i].paint()
       }
       if (!passing && doneX && doneY && doneRoll) finish()
     }
@@ -117,7 +121,7 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
         cards.releasePointerCapture(e.pointerId)
         return
       }
-      drag.card = pose(boards[front()], drag.width)
+      drag.card = pose(boards[front()])
       drag.angle = drag.card.roll.value
       root.dataset.moving = 'drag'
     }
@@ -162,7 +166,7 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
     switchGame() {
       if (settle || drag) return
       const width = cards.offsetWidth
-      release(true,pose(boards[front()],width),width)
+      release(true,pose(boards[front()]),width)
     },
   }
 }

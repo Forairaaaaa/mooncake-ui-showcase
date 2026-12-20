@@ -1,8 +1,9 @@
 .deck {
+  --fan-step: 10.55%;
   position: absolute;
-  top: 51.39%;
-  left: 17.87%;
-  width: 16.667%;
+  top: 49%;
+  left: 17.75%;
+  width: 15%;
   font-size: clamp(.75rem, .82cqw, 1rem);
   text-align: center;
 }
@@ -15,6 +16,20 @@
   container-type: inline-size;
 }
 .cards:active { cursor: grabbing }
+.deck-shadow {
+  /* One shadow under the whole stack, including the two exposed edges. */
+  position: absolute;
+  inset: 0 calc(-2 * var(--fan-step)) 0 0;
+  pointer-events: none;
+}
+.deck-shadow .shadow {
+  border-radius: 5% / 6%;
+  --shadow-ink: 24%;
+}
+.device-anchor .board {
+  outline: 1px solid rgb(28 50 45 / 8%);
+  outline-offset: -1px;
+}
 .cards, .switch { -webkit-tap-highlight-color: transparent }
 .cards:focus, .switch:focus { outline: none }
 .faces, .board {
@@ -29,23 +44,20 @@
   transform: translateX(var(--x)) rotate(var(--roll));
   background: #e8f0ff;
 }
-.deck:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
+[data-layer=panel]:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
 .playfield {
   position: absolute;
   inset: 3.125%;
   container-type: inline-size;
 }
 .playfield canvas { display: block; width: 100%; height: 100% }
-.board + .board {
-  background: #e8e2fc;
-  --roll: .06deg;
-}
-[data-face="0"] .board:first-child, [data-face="1"] .board:last-child { z-index: 1 }
-[data-face="0"] .board:last-child { --x: 10.55% }
-[data-face="1"] .board:first-child { --x: -6%; --roll: -4deg }
-[data-moving=drag][data-face="0"] .board:first-child,
-[data-moving=drag][data-face="1"] .board:last-child {
-  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / 7%);
+.board:nth-child(2) { background: #e8e2fc }
+.board:nth-child(3) { background: #dff5e8 }
+.board[data-depth="0"] { z-index: 2 }
+.board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
+.board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
+[data-moving=drag] .board[data-depth="0"] {
+  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / calc(7% * var(--shadow-strength, 1)));
 }
 /* The score shares the preview's centerline at 315 on the 360px board. */
 [data-face="1"] .score, .deck:not([data-state=auto],[data-state=manual]) .score { display: none }
@@ -59,7 +71,9 @@
   font-variant-numeric: tabular-nums;
   color: #6282b6;
 }
-.deck[data-started][data-starting] .score { animation: score-in .4s .4s both }
+[data-started] [data-starting] .score, .deck[data-started][data-starting] .score {
+  animation: score-in .4s .4s both;
+}
 @keyframes score-in {
   from { opacity: 0; scale: .6 }
   52% { opacity: 1; scale: 1.12 }
@@ -68,21 +82,23 @@
 }
 .deck[data-face="0"] { --ink: #6282b6 }
 .deck[data-face="1"] { --ink: #816cbe }
+.deck[data-face="2"] { --ink: #498f73 }
+[data-face="2"] .score { top: 5%; color: var(--ink) }
 .key-hint {
   position: absolute;
   right: 105%;
   bottom: 3%;
-  width: max(2rem, 17.778cqw);
+  /* Fit the guide in the left margin even with enlarged reading text. */
+  width: max(17.778cqw, clamp(32px, 2rem, 23cqw));
   color: var(--ink);
   opacity: 0;
 }
-[data-face="1"] .key-hint { right: 107% }
 .takeover {
   position: absolute;
   right: .65em;
   bottom: calc(100% + 1.3em);
   width: max-content;
-  font: italic 700 max(.6875rem, 5.556cqw)/1.1 var(--reading);
+  font: italic 700 max(5.556cqw, clamp(11px, .6875rem, 7cqw))/1.1 var(--reading);
 }
 .hint-rays {
   position: absolute;
@@ -108,16 +124,22 @@
 .key-map text { font: 700 11px var(--reading) }
 .key-map [data-code] { transform-box: fill-box; transform-origin: center }
 .key-map [data-down] rect { fill-opacity: .5 }
+[data-face="2"] .key-map :is([data-code=KeyS], [data-code=KeyW], [data-code=ArrowUp], [data-code=ArrowDown]) {
+  visibility: hidden;
+}
+[data-face="2"] [data-code=KeyA] { translate: 9px 30px }
+[data-face="2"] [data-code=KeyD] { translate: -9px 30px }
+[data-face="2"] [data-code=ArrowLeft] { translate: 9px 0 }
+[data-face="2"] [data-code=ArrowRight] { translate: -9px 0 }
 /* The exposed edge of the rear card is the switch target. */
 .switch {
   position: absolute;
   top: 8%;
   height: 84%;
   left: 98%;
-  width: 12%;
-  z-index: 2;
+  width: 23%;
+  z-index: 3;
 }
-[data-face="1"] .switch { left: auto; right: 98% }
 .retry {
   position: absolute;
   inset: 0;
@@ -128,8 +150,22 @@
   text-decoration: underline;
 }
 @media (height < 540px) and (aspect-ratio >= 6/5) {
-  .deck { width: 20%; left: 13.5% }
+  .deck { width: 18%; left: 14.5% }
 }
 @media (width < 900px) and (aspect-ratio < 6/5) {
-  .deck { position: relative; top: auto; left: auto; width: min(52vw, 32dvh, 18rem); min-width: 182px }
+  .deck {
+    position: relative;
+    inset: auto;
+    width: min(46.8vw, 28.8dvh, 16.2rem);
+    min-width: 164px;
+    translate: calc(-1 * var(--fan-step)) 0;
+  }
+}
+.device-anchor .deck {
+  position: relative;
+  inset: auto;
+  width: min(52.2%, 42.3dvh, 26.1rem);
+  min-width: 0;
+  /* Centre all three cards in the column, including the exposed edges. */
+  translate: calc(-1 * var(--fan-step)) 0;
 }

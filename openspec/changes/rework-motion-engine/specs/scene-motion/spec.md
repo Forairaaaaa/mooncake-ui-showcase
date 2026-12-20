@@ -16,6 +16,12 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 - **THEN** the disc moves on consecutive frames and retracts without adding a history entry
 - **AND** pressing a key or clicking during the preview starts its return and delivers the original action to the current page
 
+#### Scenario: Click during a held turn
+
+- **WHEN** a visitor clicks the spread while the reveal is paused between chapters
+- **THEN** only the circle briefly expands and returns to its original radius
+- **AND** neither chapter receives the click, the page count stays fixed and the visitor can resume scrolling immediately
+
 #### Scenario: Reverse before completion
 
 - **WHEN** a visitor reverses a partial turn or cancels a touch
@@ -50,7 +56,7 @@ A completed transition SHALL expose the destination immediately. The interval be
 
 - **WHEN** a note extends beyond the viewport
 - **THEN** the article scrolls natively by wheel, touch or keyboard without a visible scrollbar
-- **AND** the fixed title changes contrast gradually during scrolling, or immediately with reduced motion
+- **AND** the display title scrolls with the article at full opacity, including with reduced motion
 
 #### Scenario: Fresh input after the tail
 

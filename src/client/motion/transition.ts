@@ -13,13 +13,30 @@ const duration = .57
 const expand = gsap.parseEase('power1.inOut')
 const remaining = .2
 
-const reveal: Track = (timeline, {from, to, count}) => {
+function revealCircle(count: HTMLElement) {
   const box = count.getBoundingClientRect()
   const x = box.x + box.width/2, y = box.y + box.height/2
   const radius = Math.hypot(Math.max(x,innerWidth-x), Math.max(y,innerHeight-y)) + 2
-  const clip = (r: number) => `circle(${r}px at ${x}px ${y}px)`
   const start = 50 / radius
   const mask = (t: number) => t < .12 ? start * t / .12 : start + (1-start) * expand((t-.12)/.88)
+  const clip = (r: number) => `circle(${r}px at ${x}px ${y}px)`
+  return {clip, radius, start, mask}
+}
+
+// Briefly flex the visible edge, leaving the scroll position and timeline intact.
+export function nudgeReveal(page: HTMLElement, count: HTMLElement, progress: number) {
+  const {clip,radius,mask} = revealCircle(count)
+  const r = radius * mask(progress)
+  const lift = Math.max(14, Math.min(32, innerHeight * .035))
+  return page.animate([
+    {clipPath:clip(r),easing:'cubic-bezier(.16, 1, .3, 1)'},
+    {clipPath:clip(r + lift),offset:.37,easing:'cubic-bezier(.35, 0, .18, 1)'},
+    {clipPath:clip(r)},
+  ], 480)
+}
+
+const reveal: Track = (timeline, {from, to, count}) => {
+  const {clip,radius,start,mask} = revealCircle(count)
   // The upper paper always belongs to the later chapter. Going back seeks
   // this same circle and returns the underlying spread to its starting point.
   // Transforming the spread would trap its device below the page's reading

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test('one notch previews then returns without starting the next screen',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
     const section = document.querySelector<HTMLElement>('#tab5')!
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}))
@@ -29,7 +29,7 @@ test('one notch previews then returns without starting the next screen',async ({
 test('a long wheel tail is consumed while the destination is usable',async ({page})=>{
   await page.setViewportSize({width:1920,height:1080})
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   const data = await page.evaluate(async ()=>{
     const previous = history.length
     const steps = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
@@ -58,9 +58,9 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
 
 test('motion preference can finish one card throw and clear idle effects',async ({page})=>{
   await page.goto('./')
-  const deck = page.locator('.deck')
+  const deck = page.locator('#cover .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
-  await page.locator('.switch').click()
+  await page.locator('#cover .switch').click()
   await expect(deck).toHaveAttribute('data-moving','switch')
   await page.emulateMedia({reducedMotion:'reduce'})
   await expect(deck).toHaveAttribute('data-face','1')
@@ -69,14 +69,14 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await expect(deck).toHaveAttribute('data-state','manual')
   await page.waitForTimeout(450)
   await expect(deck).toHaveAttribute('data-face','1')
-  await expect(page.locator('.board').first()).toHaveCSS('translate','none')
-  await expect(page.locator('.board').first()).toHaveCSS('will-change','auto')
-  await expect(page.locator('.count')).toHaveText('1/4')
+  await expect(page.locator('#cover .board').first()).toHaveCSS('translate','none')
+  await expect(page.locator('#cover .board').first()).toHaveCSS('will-change','auto')
+  await expect(page.locator('.count')).toHaveText('1/5')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   await page.keyboard.press('a')
   await page.keyboard.press('PageDown')
   await expect(page.locator('html')).toHaveAttribute('data-busy','')
@@ -87,7 +87,7 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await page.waitForTimeout(640)
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','manual')
   await expect(page.locator('iframe')).toHaveCount(0)
   await expect(page.locator('h1 span').first()).toHaveCSS('opacity','1')
   await expect(page.locator('html')).not.toHaveAttribute('data-busy','')
@@ -103,7 +103,7 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
 
 test('the page and panel tracks leave the copy and cover game alone',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
     const page = document.querySelector<HTMLElement>('#tab5')!
@@ -246,7 +246,7 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   const screen = await page.locator('#tab5 iframe').elementHandle()
   const entries = await page.evaluate(() => history.length)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '3/4')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '3/5')
   await expect(page.locator('.current')).toHaveText('Stopwatch')
   await page.keyboard.press('PageUp')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
@@ -259,25 +259,25 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
 
 test('the deck tilts toward the pointer and settles on leave or reduced motion',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   await expect(page.locator('.controls,.directions')).toHaveCount(0)
-  const cards = page.locator('.cards')
+  const cards = page.locator('#cover .cards')
   const b = (await cards.boundingBox())!
-  const pose = () => page.locator('.faces').evaluate(el => {
+  const pose = () => page.locator('#cover .faces').evaluate(el => {
     const t = new DOMMatrix(getComputedStyle(el).transform)
     return [Math.sign(t.m13), Math.sign(t.m23)]
   })
   await page.mouse.move(b.x+b.width*.2,b.y+b.height*.2)
   await expect.poll(pose).toEqual([1,1])
   await page.keyboard.press('ArrowLeft')
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','manual')
   await expect(cards).toHaveCSS('outline-style','none')
   expect(await pose()).toEqual([1,1])
   await page.mouse.move(b.x+b.width*.8,b.y+b.height*.8)
   await expect.poll(pose).toEqual([-1,-1])
   await page.mouse.move(10,10)
-  await expect(page.locator('.faces')).toHaveCSS('transform','none')
+  await expect(page.locator('#cover .faces')).toHaveCSS('transform','none')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.mouse.move(b.x+b.width*.2,b.y+b.height*.2)
-  await expect(page.locator('.faces')).toHaveCSS('transform','none')
+  await expect(page.locator('#cover .faces')).toHaveCSS('transform','none')
 })

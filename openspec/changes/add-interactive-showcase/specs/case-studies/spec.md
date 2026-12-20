@@ -15,6 +15,12 @@ Each published case SHALL have a stable slug, editorial order, title, theme, dev
 - **WHEN** the visitor opens Tab5
 - **THEN** the pale blue chapter presents a working Tab5 alongside instructions for trying RTC Setting and GPIO TEST, an explanation of touch mapping and links to the implementation. The live screen demonstrates the interaction without inline screenshots
 
+#### Scenario: Play the final chapter
+
+- **WHEN** the visitor opens Games after iPod
+- **THEN** the three cards use the cover’s stacking order and controls with Bricks initially on top
+- **AND** the note includes expandable screenshots of the Glyph Matrix and the honk in Untitled Goose Game
+
 #### Scenario: Optional article figures
 
 - **WHEN** an author includes a captioned figure with dimensions and alternative text

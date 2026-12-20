@@ -3,8 +3,19 @@ import { createMotion, Spring } from './float'
 import type { Scene } from '../scenes'
 import { reduced } from './preferences'
 
+function paintShadow(shade: HTMLElement, pose: ReturnType<ReturnType<typeof createMotion>>) {
+  if (!pose) {
+    if (shade.style.willChange) shade.style.transform = shade.style.opacity = shade.style.willChange = ''
+    return
+  }
+  if (!shade.style.willChange) shade.style.willChange = 'transform, opacity'
+  shade.style.transform = `translate(${pose.shadowX}%, ${pose.shadowY}%) scale(.98, .975)`
+  shade.style.opacity = String(pose.opacity)
+}
+
 function floatCards(deck: HTMLElement) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
+  const shade = cards.querySelector<HTMLElement>('.shadow')
   const faces = cards.querySelector<HTMLElement>('.faces')!
   const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
   // Keep the moving cards off the static cover's paint layer.
@@ -33,6 +44,7 @@ function floatCards(deck: HTMLElement) {
       faces.style.transform = rx || ry ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : ''
       for (const {card,motion} of boards) {
         const pose = motion(dt,hovering || moving)
+        if (shade && card.dataset.depth === '0') paintShadow(shade, pose)
         card.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
         card.style.rotate = pose ? `${pose.roll}deg` : ''
       }
@@ -42,6 +54,7 @@ function floatCards(deck: HTMLElement) {
       cards.removeEventListener('pointerleave',leave)
       cards.removeEventListener('pointerdown',leave)
       faces.style.transform = ''
+      if (shade) paintShadow(shade, null)
       for (const {card} of boards) card.style.translate = card.style.rotate = card.style.willChange = ''
     },
   }
@@ -99,7 +112,8 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
   },{signal})
   function reset() {
     orientation.pitch = orientation.yaw = 0
-    face.style.transform = shade.style.transform = shade.style.opacity = shade.style.willChange = ''
+    face.style.transform = ''
+    paintShadow(shade, null)
   }
   return {
     tick(dt: number) {
@@ -116,13 +130,11 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
         return
       }
       // Composite the blurred silhouette while floating, then release it at rest.
-      if (!shade.style.willChange) shade.style.willChange = 'transform, opacity'
+      paintShadow(shade, pose)
       orientation.pitch = pose.pitch
       orientation.yaw = pose.yaw
       face.style.transform = `perspective(${width * 1.55}px) translate(${pose.x}%, ${pose.y}%)
         rotateZ(${pose.roll}deg) rotateY(${pose.yaw}rad) rotateX(${pose.pitch}rad)`
-      shade.style.transform = `translate(${pose.shadowX}%, ${pose.shadowY}%) scale(.98, .975)`
-      shade.style.opacity = String(pose.opacity)
     },
     stop() {
       observer.disconnect()
@@ -135,7 +147,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
 
 export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
-  const deck = panel.matches('.deck') ? panel : null
+  const deck = root.querySelector<HTMLElement>('.deck')
   if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {

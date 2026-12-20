@@ -9,16 +9,19 @@ import { attachHandheld } from './runtime/handheld'
 
 const main = document.querySelector('main')!
 const scenes = readScenes(main)
-const cover = scenes[0]
-const games = deck(cover.panel, main.dataset.games!)
+const decks = scenes.map(scene => {
+  const root = scene.root.querySelector<HTMLElement>('.deck')
+  return root && deck(root, main.dataset.games!)
+})
 activateFigures()
 
 chapters(main, scenes, {
   transition: sceneTransition,
-  resetInput: games.resetInput,
+  resetInput: () => decks.forEach(games => games?.resetInput()),
   mount(scene, resume) {
     scene.panel.setAttribute('data-started', '')
-    if (scene === cover) games.visit(true, resume)
+    const games = decks[scene.index]
+    games?.visit(true, resume)
     const device = scene.panel.querySelector<HTMLElement>('.device')
     // Leave the cover free of device downloads. In a story, warm only the
     // neighbouring stills so even an immediate page change has a first frame.
@@ -33,7 +36,7 @@ chapters(main, scenes, {
     return () => {
       scene.panel.removeAttribute('data-started')
       dispose?.()
-      if (scene === cover) games.visit(false, false)
+      games?.visit(false, false)
     }
   },
 })

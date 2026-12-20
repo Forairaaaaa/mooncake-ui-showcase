@@ -63,7 +63,8 @@ export function checkSite(dir) {
     const asset = file(name.endsWith('/') ? name+'index.html' : name)
     if (name.endsWith('.css')) {
       for (const [, ref] of readFileSync(asset, 'utf8').matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
-        if (!ref.startsWith(base)) throw Error('Wrong font base for ' + ref)
+        if (ref.startsWith('data:image/png;base64,')) continue
+        if (!ref.startsWith(base)) throw Error('Wrong CSS asset base for ' + ref)
         file(ref.slice(base.length))
       }
     }

@@ -25,7 +25,7 @@
 - [x] 4.2 Implement Trail and fixed-step input. Run native CTest cases for first turn, queued turns, reversal, boundary and self collisions, vacating tail, pickup growth, full-board win and deterministic restart.
 - [x] 4.3 Implement Stack with separate state and fixed-step gravity. Verify seeded previews, legal and blocked rotations, soft drop, locking, simultaneous line clears, scoring, failed spawn and restart in CTest.
 - [x] 4.4 Render both games with MooncakeUI L1 on a reusable 32-bit surface. Test reference pixels, allocation-free redraws, frame length, invalid handles, seeded openings, scoring effects and cleanup.
-- [x] 4.5 Start Stack on the shared canvas, advance the front game once per second in autoplay and start a fresh seeded round on each swap and cover return. Verify off-cover suspension, retry and abandoned loads.
+- [x] 4.5 Start Stack on the shared canvas, advance Stack and Trail once per second in autoplay and keep the ball moving continuously in Bricks and start a fresh seeded round on each swap and cover return. Verify off-cover suspension, retry and abandoned loads.
 - [x] 4.6 Test card hover, both drag axes, short pulls, fast flings, lost capture, rear-edge taps and keyboard selection. Verify one swap at most, unchanged chapter history and takeover taps before and after the cards cross.
 - [x] 4.7 Test WASD, arrows, centre and edge taps, takeover hints and the eight-second fade after the first direction. Check held input, focus loss, hidden tabs, modifiers, automatic restarts, the inactivity deadline and reduced motion.
 

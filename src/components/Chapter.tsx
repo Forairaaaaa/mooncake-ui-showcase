@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { renderToString } from 'preact-render-to-string'
 import { demos, themes, type Story } from '../catalog.ts'
+import { Deck } from './Deck.tsx'
 import { Handheld } from './Handheld.tsx'
 import { Tab5 } from './Tab5.tsx'
 
@@ -26,7 +27,11 @@ export function Chapter({story, body, base, src}: Props) {
           style={{'--title-scale': titleScale}}>
           <span>{title}</span>
         </div>
-        {demo === 'tab5' ? <Tab5 src={base + src}/> : <Handheld kind={demo} base={base} src={src}/>}
+        {demo === 'games' ? (
+          <div class="device-anchor" data-layer="panel">
+            <Deck first="Bricks" chapter={slug}/>
+          </div>
+        ) : demo === 'tab5' ? <Tab5 src={base + src}/> : <Handheld kind={demo} base={base} src={src}/>}
         <article data-layer="body" aria-labelledby={headingId} tabIndex={0}
           dangerouslySetInnerHTML={{__html: article}}/>
       </div>

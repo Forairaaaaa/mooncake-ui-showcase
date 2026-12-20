@@ -29,6 +29,7 @@ test('all published scenes expose their layers before device startup',async ({br
     {id:'tab5', title:'Tab5', panels:1, articles:1},
     {id:'stopwatch', title:'Stopwatch', panels:1, articles:1},
     {id:'ipod', title:'iPod', panels:1, articles:1},
+    {id:'games', title:'Games', panels:1, articles:1},
   ])
   await page.close()
 })
@@ -45,7 +46,7 @@ test('blocked screen, retry and departure',async ({page}) => {
   await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
   await page.locator('.brand').click()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
 })
 
 test('abandoned startup cannot reactivate the previous chapter',async ({page}) => {
@@ -59,13 +60,13 @@ test('abandoned startup cannot reactivate the previous chapter',async ({page}) =
   await page.locator('.brand').click()
   release()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
 })
 
 test('a cold chapter displays the initial LCD until its renderer paints',async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  await page.waitForSelector('.deck[data-state=auto]')
+  await page.waitForSelector('#cover .deck[data-state=auto]')
   for (const id of ['tab5','stopwatch','ipod']) {
     let release!: () => void
     const gate = new Promise<void>(resolve => release = resolve)

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import factory from '../build/web/games.js'
 const api = await factory()
-assert.equal(api._Create(2), 0)
+assert.equal(api._Create(3), 0)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
-for (const face of [0,1]) {
+const papers = [[0xe8,0xe2,0xfc,255], [0xe8,0xf0,0xff,255], [0xdf,0xf5,0xe8,255]]
+for (const [face,paper] of papers.entries()) {
   const handle = api._Create(face)
   assert.ok(handle)
   const seed = 123456789
@@ -14,7 +15,6 @@ for (const face of [0,1]) {
   assert.ok(pixels)
   const frame = () => api.HEAPU8.slice(pixels, pixels + api._Length(handle))
   const before = frame()
-  const paper = face ? [0xe8,0xf0,0xff,255] : [0xe8,0xe2,0xfc,255]
   assert.deepEqual([...before.subarray(0,4)],paper)
   assert.equal(paint(),0)
   paint(1)
@@ -24,7 +24,7 @@ for (const face of [0,1]) {
   api._Step(handle,1)
   assert.ok(paint())
   assert.notDeepEqual(frame(),before)
-  // Both games draw one transient burst at the first scoring event.
+  // Each game draws a transient burst at the first scoring event.
   let steps = 0
   while (!api._Score(handle) && steps < 360) {
     api._Step(handle,1)
@@ -61,7 +61,7 @@ for (const face of [0,1]) {
   api._Restart(handle,face,987654321)
   paint()
   assert.notDeepEqual(frame(),before)
-  api._Restart(handle,1-face,seed)
+  api._Restart(handle,(face+1)%papers.length,seed)
   paint()
   assert.notDeepEqual(frame(),before)
   api._Restart(handle,face,seed)

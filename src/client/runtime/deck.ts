@@ -1,10 +1,10 @@
 import { gsap } from 'gsap'
+import { games } from '../../games'
 import { createGame } from './games'
 import { cardMotion } from '../motion/card-motion'
 import { reduced } from '../motion/preferences'
 
 const keys = ['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','KeyW','KeyD','KeyS','KeyA']
-const names = ['Stack', 'Trail']
 const autoBeat = 1000
 const burstDuration = 280
 const idleTime = 60_000
@@ -26,8 +26,9 @@ export function deck(root: HTMLElement, src: string) {
   const retry = root.querySelector<HTMLButtonElement>('.retry')!
   const held = new Map<number, number>()
   let game: Awaited<ReturnType<typeof createGame>> | undefined
-  let generation = 0, face = 0, elapsed = 0
-  const blocks = () => names[face] === 'Stack'
+  let generation = 0, face = Number(root.dataset.face), elapsed = 0
+  const blocks = () => games[face].name === 'Stack'
+  const bricks = () => games[face].name === 'Bricks'
   let active = false, loading = false
   let manualUntil = 0, pulse = 0, flash = 0, intro = -1
   let previousScore = 0, burst = 0
@@ -52,9 +53,9 @@ export function deck(root: HTMLElement, src: string) {
   }
   function takeover() {
     if (!manualUntil) {
-      elapsed = 0
+      if (!bricks()) elapsed = 0
       root.dataset.state = 'manual'
-      announce.textContent = names[face] + '. ' + cue.textContent
+      announce.textContent = games[face].name + '. ' + cue.textContent
       if (!reduced.matches) {
         pulse = 1
         cue.animate([
@@ -91,7 +92,8 @@ export function deck(root: HTMLElement, src: string) {
     if (!game) return
     releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
-    game.restart(blocks())
+    game.restart(games[face].id)
+    keyMap.setAttribute('viewBox', bricks() ? '0 48 52 40' : '0 0 52 88')
     // On a committed return the deck mounts before navigation releases input.
     // A cancelled turn resumes the current round without calling newRound.
     if (reduced.matches) endIntro()
@@ -108,13 +110,14 @@ export function deck(root: HTMLElement, src: string) {
     if (value > previousScore && !reduced.matches) burst = 1
     previousScore = value
     const amount = pulse && !reduced.matches ? Math.sin(pulse * .02) * 1.75 * Math.exp(-pulse / 130) : 0
-    game.draw(amount, flash > 0 && Math.floor(flash / 9) % 2 === 0, intro, burst / burstDuration)
+    game.draw(amount, flash > 0 && Math.floor(flash / 180) % 2 === 0, intro, burst / burstDuration)
     const points = String(value)
-    if (cards.dataset.score === points && cards.dataset.game === names[face]) return
+    const name = games[face].name
+    if (cards.dataset.score === points && cards.dataset.game === name) return
     cards.dataset.score = points
-    cards.dataset.game = names[face]
-    cards.setAttribute('aria-label', names[face] + ', score ' + points)
-    if (blocks()) {
+    cards.dataset.game = name
+    cards.setAttribute('aria-label', name + ', score ' + points)
+    if (blocks() || bricks()) {
       const total = points.padStart(3,'0')
       score.textContent = total
       score.style.fontSize = Math.min(7, 29 / total.length) + 'cqw'
@@ -140,7 +143,7 @@ export function deck(root: HTMLElement, src: string) {
       burst += delta
       if (burst >= burstDuration) burst = 0
     }
-    if (!manualUntil && !game.ended()) {
+    if (!bricks() && !manualUntil && !game.ended()) {
       elapsed += delta
       if (elapsed >= autoBeat) {
         elapsed %= autoBeat
@@ -153,24 +156,29 @@ export function deck(root: HTMLElement, src: string) {
       pulse += delta
       if (pulse > 510) pulse = 0
     }
+    // Bricks travels a pixel every 10 ms in both modes. Simulate the
+    // intervening contacts, then paint once per display frame.
+    const step = bricks() ? 10 : 20
     elapsed = Math.min(100, elapsed + delta)
-    while (elapsed >= 20) {
-      elapsed -= 20
+    while (elapsed >= step) {
+      elapsed -= step
       if (game.ended()) {
         // A new round doesn't revoke control or extend the inactivity deadline.
-        if (reduced.matches || ++flash >= 36) return newRound()
+        flash += step
+        if (reduced.matches || flash >= 720) return newRound()
         continue
       }
-      if (blocks()) {
+      if (blocks() || bricks()) {
         for (const [dir, age] of held) {
-          const ticks = age + 1
-          held.set(dir, ticks)
-          if ((dir === 2 && ticks % 3 === 0) || (dir % 2 && ticks >= 10 && ticks % 4 === 2)) {
+          const ms = age + step
+          held.set(dir, ms)
+          const repeat = ms >= 200 && (ms - 200) % 80 === 0
+          if ((dir % 2 && repeat) || (blocks() && dir === 2 && ms % 60 === 0)) {
             game.input(dir)
           }
         }
       }
-      game.step(false)
+      game.step(!manualUntil)
     }
     draw()
   }
@@ -202,15 +210,19 @@ export function deck(root: HTMLElement, src: string) {
   }
   function tap(x:number,y:number) {
     const center = Math.max(Math.abs(x),Math.abs(y)) < .15
+    if (bricks()) return press(Math.abs(x) < .15 ? undefined : x < 0 ? 3 : 1)
     const dir = Math.abs(x) > Math.abs(y) ? (x < 0 ? 3 : 1) : (y < 0 ? 0 : 2)
     press(center ? undefined : dir)
   }
   function swap() {
     automatic()
-    face = 1-face
+    face = (face + 1) % games.length
     root.dataset.face = String(face)
+    boards.forEach((board, i) => {
+      board.dataset.depth = String((i - face + boards.length) % boards.length)
+    })
     boards[face].append(playfield,hint)
-    announce.textContent = names[face] + (blocks() ? '. Up rotates. Down drops.' : '. Steer to the dot.')
+    announce.textContent = games[face].name + '. ' + games[face].hint
     newRound()
   }
   function switchGame() {
@@ -269,7 +281,7 @@ export function deck(root: HTMLElement, src: string) {
       return
     }
     const key = keys.indexOf(e.code)
-    if (key < 0) return
+    if (key < 0 || (bricks() && key % 2 === 0)) return
     e.preventDefault()
     if (!e.repeat) press(key,true)
   })

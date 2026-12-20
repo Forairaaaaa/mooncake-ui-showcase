@@ -23,7 +23,8 @@ function renderArticle(file: string, body: string) {
         }
         const {width, height} = imageSize(readFileSync(path))
         return renderToString(
-          <figure data-size={thumbnail ? 'thumbnail' : 'full'}>
+          <figure data-size={thumbnail ? 'thumbnail' : 'full'}
+            style={thumbnail ? {'--thumbnail-ratio': String(width / height)} : undefined}>
             <span class="illustration" style={{aspectRatio: width + ' / ' + height}}>
               <img src={'/' + path.replaceAll('\\', '/')} width={width} height={height} alt={alt} loading="lazy"/>
             </span>

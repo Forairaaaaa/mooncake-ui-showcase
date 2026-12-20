@@ -6,7 +6,7 @@ test('chapters, offsets and focus', async ({page}) => {
   await expect(page.locator('#cover')).toBeVisible()
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(page.locator('.count')).toHaveText('2/4')
+  await expect(page.locator('.count')).toHaveText('2/5')
   const reader = page.locator('#tab5')
   await reader.evaluate(el => el.scrollTop = 130)
   await expect.poll(() => page.evaluate(() => history.state?.offset)).toBe(130)
@@ -57,13 +57,9 @@ for (const compact of [false, true]) {
       await page.waitForTimeout(210)
       await expect(page).toHaveURL(/#tab5$/)
       await expect(page.locator('section:not([hidden])')).toHaveCount(1)
-      expect((await title.boundingBox())!.y).toBeCloseTo(titleY, 0)
+      expect((await title.boundingBox())!.y).toBeCloseTo(titleY - await offset(), 0)
       expect((await note.boundingBox())!.y).toBeCloseTo(noteY - await offset(), 0)
-      const opacity = await title.evaluate(el => Number(getComputedStyle(el).opacity))
-      if (dy > 0) {
-        expect(opacity).toBeGreaterThan(0)
-        expect(opacity).toBeLessThan(1)
-      } else await expect(title).toHaveCSS('opacity','1')
+      await expect(title).toHaveCSS('opacity','1')
     }
     await page.mouse.wheel(0,650)
     await expect(page).toHaveURL(/#stopwatch$/)
@@ -104,24 +100,40 @@ test('a long article scrolls by keyboard without a visible scrollbar', async ({p
   }
 })
 
-test('a large reading step fades the fixed title over multiple frames', async ({page}) => {
-  await page.goto('./#tab5')
-  await page.waitForSelector('.enhanced')
-  const values = await page.locator('#tab5').evaluate(async section => {
-    const title = section.querySelector('.display')!
-    section.scrollTop = 145
-    const samples = []
-    for (let i=0; i<12; i++) {
-      await new Promise(requestAnimationFrame)
-      samples.push(Number(getComputedStyle(title).opacity))
+test('each display title and article scroll together at full opacity',async ({page})=>{
+  for (const slug of ['tab5','stopwatch','ipod','games']) {
+    await page.goto('./#'+slug)
+    await page.waitForSelector('.enhanced')
+    await page.evaluate(()=>document.fonts.ready)
+    const section = page.locator('#'+slug)
+    for (const size of [{width:1280,height:720},{width:390,height:730}]) {
+      await page.setViewportSize(size)
+      const result = await section.evaluate(async el=>{
+        const title = el.querySelector('.display')!
+        const note = el.querySelector('article')!
+        const top = (node:Element)=>node.getBoundingClientRect().top
+        el.scrollTop = 0
+        const y = top(title), bodyY = top(note)
+        el.scrollTop = 145
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return {title:y-top(title),body:bodyY-top(note),offset:el.scrollTop,
+          opacity:getComputedStyle(title).opacity}
+      })
+      expect(result.title).toBeCloseTo(result.offset,0)
+      expect(result.body).toBeCloseTo(result.offset,0)
+      expect(result.opacity).toBe('1')
     }
-    return samples
-  })
-  expect(new Set(values).size).toBeGreaterThan(5)
-  expect(values.at(-1)!).toBeLessThan(values[0])
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await page.locator('#tab5').evaluate(el => el.scrollTop=0)
-  await expect(page.locator('#tab5 .display')).toHaveCSS('opacity','1')
+  }
+})
+
+test('a wheel gesture over the title reads the note',async ({page})=>{
+  await page.goto('./#games')
+  await page.waitForSelector('.enhanced')
+  await page.locator('#games .display span').hover()
+  await page.mouse.wheel(0,90)
+  await expect.poll(()=>page.locator('#games').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  await expect(page).toHaveURL(/#games$/)
 })
 
 test('a note keeps the wheel tail at its boundary and releases a fresh navigation key', async ({page}) => {
@@ -176,9 +188,45 @@ test('a short stacked viewport can bring an offscreen article into view', async 
   await expect(page).toHaveURL(/#tab5$/)
 })
 
+test('clicking a held turn flexes the circle once without taking over the game', async ({page}) => {
+  await page.setViewportSize({width:1280,height:750})
+  await page.goto('./')
+  const deck = page.locator('#cover .deck')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await page.mouse.move(35,420)
+  await page.mouse.wheel(0,240)
+  const main = page.locator('main')
+  await expect(main).toHaveAttribute('data-navigation','held')
+  const edge = page.locator('#tab5')
+  const circle = () => edge.evaluate(el => getComputedStyle(el).clipPath)
+  const before = await circle()
+  const card = (await deck.locator('.cards').boundingBox())!
+  await page.mouse.dblclick(card.x+card.width/2,card.y+card.height/2)
+  const peak = await edge.evaluate(el => {
+    const animations = el.getAnimations()
+    if (animations.length !== 1) throw Error('Expected one circle animation')
+    const [pulse] = animations
+    pulse.pause()
+    pulse.currentTime = 175
+    const clip = getComputedStyle(el).clipPath
+    pulse.finish()
+    return clip
+  })
+  const radius = (clip: string) => parseFloat(clip.slice('circle('.length))
+  expect(radius(peak)).toBeGreaterThan(radius(before))
+  await expect.poll(circle).toBe(before)
+  await expect(main).toHaveAttribute('data-navigation','held')
+  await expect(deck).toHaveAttribute('data-state','auto')
+  await expect(page.locator('.count')).toHaveText('1/5')
+  await page.mouse.click(35,420)
+  await page.mouse.wheel(0,-240)
+  await expect(main).toHaveAttribute('data-navigation','settled')
+  await expect(edge).toBeHidden()
+})
+
 test('a held transition keeps the wheel over the incoming note and reverses without losing the round', async ({page}) => {
   await page.goto('./')
-  const deck = page.locator('.deck')
+  const deck = page.locator('#cover .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
   await page.keyboard.press('d')
   const entries = await page.evaluate(() => history.length)
@@ -293,7 +341,7 @@ test('touch uses the initial direction and requires another swipe to leave a not
 test('short notches accumulate across pauses and menu links jump directly',async ({page})=>{
   await page.goto('./')
   const count=page.locator('.count')
-  await expect(count).toHaveText('1/4')
+  await expect(count).toHaveText('1/5')
   const pulse = async (values:number[]) => {
     await page.evaluate(values=>{
       for (const deltaY of values) document.body.dispatchEvent(
@@ -306,14 +354,15 @@ test('short notches accumulate across pauses and menu links jump directly',async
   await expect(page.locator('#tab5')).toHaveCSS('clip-path',/circle/)
   await pulse([100,100,100,100,100,100])
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(count).toHaveText('2/4')
+  await expect(count).toHaveText('2/5')
   await pulse([124,140,130,90,70,42,30,20,10,7,4,3,1])
   await expect(page).toHaveURL(/#stopwatch$/)
-  await expect(count).toHaveText('3/4')
+  await expect(count).toHaveText('3/5')
   await pulse([420,201,120,56,21,8])
   await expect(page).toHaveURL(/#ipod$/)
   await pulse([420,201,120,56,21,8])
-  await expect(count).toHaveText('4/4')
+  await expect(page).toHaveURL(/#games$/)
+  await expect(count).toHaveText('5/5')
   await page.locator('summary').click()
   await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
@@ -326,7 +375,7 @@ test('short notches accumulate across pauses and menu links jump directly',async
 test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  await page.locator('.cards').hover()
+  await page.locator('#cover .cards').hover()
   await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#tab5$/)
   await page.locator('#tab5 iframe').hover()
@@ -369,7 +418,7 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   await expect(page.locator('#tab5')).toHaveJSProperty('scrollTop',0)
   await swipe(100,700,false)
   await expect(page).toHaveURL(/#cover$/)
-  await expect(page.locator('.deck')).toHaveAttribute('data-face','0')
+  await expect(page.locator('#cover .deck')).toHaveAttribute('data-face','0')
 })
 
 test('only the article is selectable and only the menu links turn the page on click',async ({page})=>{

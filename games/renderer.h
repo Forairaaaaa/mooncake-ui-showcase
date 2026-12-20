@@ -3,6 +3,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <variant>
+
+#include "bricks.h"
 
 #include "mooncake_ui/render/compositor.h"
 #include "mooncake_ui/render/display_backend.h"
@@ -12,10 +15,12 @@
 
 namespace showcase {
 
+using Board = std::variant<Trail, Stack, Bricks>;
+
 class Renderer final : private mcui::render::IDisplayBackend {
  public:
   Renderer();
-  bool Paint(const Trail& trail, const Stack& stack, bool blocks,
+  bool Paint(const Board& board,
              float pop = 0, bool dim = false, int intro_ms = -1, float burst = 0);
   const uint8_t* pixels() const { return rgba_.data(); }
   std::size_t length() const { return rgba_.size(); }

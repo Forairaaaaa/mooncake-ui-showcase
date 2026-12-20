@@ -5,6 +5,7 @@ export const themes = {
   butter: ['#fffef8', '#fee57c'],
   lilac: ['#f9f7ff', '#d0c3f4'],
   silver: ['#ececec', '#c1c1c1'],
+  mint: ['#f6fbf7', '#9ddbbd'],
 }
 
 export const demos = {
@@ -23,6 +24,11 @@ export const demos = {
     label: 'iPod classic Cover Flow',
     link: 'Explore the Cover Flow source',
   },
+  games: {
+    url: 'https://github.com/Forairaaaaa/mooncake-ui-showcase/tree/main/games',
+    label: 'Game cards',
+    link: 'Explore the game code',
+  },
 }
 
 export const story = z.object({
@@ -35,9 +41,9 @@ export const story = z.object({
   heading: z.string().trim().min(1),
   description: z.string().trim().min(1),
   lang: z.string().min(2),
-  theme: z.enum(['ice', 'butter', 'lilac', 'silver']),
+  theme: z.enum(['ice', 'butter', 'lilac', 'silver', 'mint']),
   side: z.enum(['left', 'right']),
-  demo: z.enum(['tab5', 'stopwatch', 'ipod']),
+  demo: z.enum(['tab5', 'stopwatch', 'ipod', 'games']),
 })
 
 export type Story = z.infer<typeof story>

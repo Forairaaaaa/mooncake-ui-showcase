@@ -32,13 +32,26 @@ struct Entrance {
     scale = 1 - std::exp(-14 * t) * (std::cos(26 * t) + 14.f / 26 * std::sin(26 * t));
   }
 
+  // Round shared grid lines once so neighbouring cells leave the same gap
+  // horizontally and vertically, including during the overshoot.
+  void DrawCell(Canvas& canvas, uint32_t id, Rect cell, Color color) const {
+    const auto x = [&](int px) { return int(std::round(cx + (px - cx) * scale)); };
+    const auto y = [&](int py) { return int(std::round(cy + (py - cy) * scale + 8 * (1 - scale))); };
+    const int gap = std::max(1, int(std::round(2 * scale)));
+    const int left = x(cell.x), top = y(cell.y);
+    const int width = x(cell.Right()) - left - gap, height = y(cell.Bottom()) - top - gap;
+    if (width <= 0 || height <= 0) return;
+    canvas.RoundRect(id, {int16_t(left + gap / 2), int16_t(top + gap / 2),
+                          int16_t(width), int16_t(height)}, 2, color);
+  }
+
   void Draw(Canvas& canvas, uint32_t id, Rect rect, Color color, bool circle = false) const {
     if (scale != 1) {
-      const auto size = int16_t(std::round(rect.width * scale));
-      if (size == 0) return;
+      rect.width = int16_t(std::round(rect.width * scale));
+      rect.height = int16_t(std::round(rect.height * scale));
+      if (!rect.width || !rect.height) return;
       rect.x = int16_t(std::round(cx + (rect.x - cx) * scale));
       rect.y = int16_t(std::round(cy + (rect.y - cy) * scale + 8 * (1 - scale)));
-      rect.width = rect.height = size;
     }
     canvas.RoundRect(id, rect, circle ? rect.width / 2 : 2, color);
   }
@@ -68,14 +81,12 @@ void Flick(Canvas& canvas, uint32_t id, Cell origin, Cell forward, Stroke mark,
   canvas.Line(id, point(tail), point(tip), 3, ink);
 }
 
-void BiteMarks(Canvas& canvas, const Trail& trail, float progress, Color ink) {
-  // Leave the neck open. Keep the fan at the bite even after a quick turn.
+void HitMarks(Canvas& canvas, Cell center, Cell step, float progress, Color ink) {
+  // Leave the incoming path open. Keep the fan anchored at the hit.
   constexpr Stroke fan[] = {
       {-3, -14, -2, -6, .13f}, {6, -14, 4, -10, .05f}, {14, -7, 11, -6, 0},
       {15, 1, 15, 1, .02f}, {12, 10, 8, 7, .09f}, {2, 14, 1, 6, .15f},
   };
-  const Cell center{trail.eaten.x * 18 + 9, trail.eaten.y * 18 + 9};
-  const auto step = trail.bite_direction;
   const int space = step.x ? (step.x > 0 ? 360 - center.x : center.x)
                            : (step.y > 0 ? 360 - center.y : center.y);
   uint32_t id = 403;
@@ -98,13 +109,18 @@ void ClearMarks(Canvas& canvas, Rect band, float progress, Color ink) {
   Flick(canvas, 408, right, {1, 0}, {4, half, 8, 6, .15f}, ink, progress);
 }
 
-void DrawTrail(Canvas& canvas, const Trail& trail, float pop, bool dim, int intro_ms, float burst) {
+constexpr int kDotSize = 16;
+constexpr auto kDotRed = Color::FromHex(0xfa474b);
+
+void Draw(Canvas& canvas, const Trail& trail, float pop, bool dim, int intro_ms, float burst) {
   canvas.Clear(1, Color::FromHex(0xe8e2fc));
-  constexpr auto red = Color::FromHex(0xfa474b);
   constexpr auto violet = Color::FromHex(0x816cbe);
-  if (burst > 0 && trail.eaten.x >= 0) BiteMarks(canvas, trail, burst, violet);
+  if (burst > 0 && trail.eaten.x >= 0) {
+    const Cell center{trail.eaten.x * 18 + 9, trail.eaten.y * 18 + 9};
+    HitMarks(canvas, center, trail.bite_direction, burst, violet);
+  }
   const auto cell = [](Cell p) {
-    return Rect{int16_t(p.x * 18 + 1), int16_t(p.y * 18 + 1), 16, 16};
+    return Rect{int16_t(p.x * 18 + 1), int16_t(p.y * 18 + 1), kDotSize, kDotSize};
   };
   const auto head = trail.body[0];
   // The opening snake is straight, so its endpoints enclose the whole group.
@@ -118,13 +134,16 @@ void DrawTrail(Canvas& canvas, const Trail& trail, float pop, bool dim, int intr
   }
   if (trail.state != State::kWon) {
     const auto dot = cell(trail.pickup);
-    Entrance(intro_ms, 210, dot).Draw(canvas, 402, dot, red, true);
+    Entrance(intro_ms, 210, dot).Draw(canvas, 402, dot, kDotRed, true);
   }
 }
 
-void DrawStack(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms, float burst) {
+// Stack and Bricks use the same matrix cells.
+constexpr int kPitch = Bricks::kPitch, kTile = kPitch - 2;
+static_assert(Bricks::kRadius * 2 == kDotSize);
+
+void Draw(Canvas& canvas, const Stack& stack, float pop, bool dim, int intro_ms, float burst) {
   canvas.Clear(1, Color::FromHex(0xe8f0ff));
-  constexpr int kPitch = 16, kTile = kPitch - 2;
   const auto blue = Color::FromHex(dim ? 0xc3d4ef : 0x6282b6);
   constexpr auto red = Color::FromHex(0xf56e6e);
   constexpr int kDivider = 270, kCenter = (360 + kDivider) / 2;
@@ -181,6 +200,46 @@ void DrawStack(Canvas& canvas, const Stack& stack, float pop, bool dim, int intr
   }
 }
 
+void Draw(Canvas& canvas, const Bricks& game, float pop, bool dim, int intro_ms, float burst) {
+  canvas.Clear(1, Color::FromHex(0xdff5e8));
+  constexpr auto green = Color::FromHex(0x498f73);
+  uint32_t id = 2;
+
+  constexpr int paddleY = Bricks::kPaddleY;
+  const int paddleX = Bricks::kLeft + game.paddle;
+  const Rect paddle{int16_t(paddleX), paddleY - kPitch / 2, Bricks::kPaddleSpan, kPitch};
+  const Entrance bar(intro_ms, 0, paddle);
+  for (int i = 0; i < Bricks::kPaddleWidth; ++i) {
+    const auto tile = Tile(paddleX + i * kPitch + 1, paddleY - kTile / 2,
+                           paddleX + paddle.width / 2, paddleY, kTile, pop);
+    bar.Draw(canvas, id++, tile, dim ? Color::FromHex(0xbadfce) : green);
+  }
+
+  // Scale the gaps and the bricks about one pivot, as in Stack's opening.
+  constexpr auto brick = [](int x, int y) {
+    const auto [cx, cy] = Bricks::Center(x, y);
+    return Rect{int16_t(cx - Bricks::kBrickPitch / 2), int16_t(cy - kPitch / 2),
+                Bricks::kBrickPitch, kPitch};
+  };
+  const Entrance wall(intro_ms, 110, brick(0, 0).Union(brick(Bricks::kColumns - 1, Bricks::kRows - 1)));
+  for (int y = 0; y < Bricks::kRows; ++y) {
+    for (int x = 0; x < Bricks::kColumns; ++x) {
+      if (game.wall[y][x]) wall.DrawCell(canvas, id, brick(x, y), green);
+      ++id;
+    }
+  }
+  if (burst > 0 && game.hit.x >= 0) {
+    // Two pairs flare back from the face, leaving the ball clear in the middle.
+    Flick(canvas, 403, game.hit, game.normal, {3, -20, 6, -10, .06f}, green, burst);
+    Flick(canvas, 404, game.hit, game.normal, {5, -14, 11, -5, 0}, green, burst);
+    Flick(canvas, 405, game.hit, game.normal, {4, 14, 11, 5, .03f}, green, burst);
+    Flick(canvas, 406, game.hit, game.normal, {3, 20, 6, 10, .08f}, green, burst);
+  }
+  const Rect ball{int16_t(game.ball.x - Bricks::kRadius), int16_t(game.ball.y - Bricks::kRadius),
+                  kDotSize, kDotSize};
+  Entrance(intro_ms, 260, ball).Draw(canvas, id, ball, kDotRed, true);
+}
+
 }
 
 Renderer::Renderer()
@@ -195,7 +254,7 @@ mcui::render::DisplayCaps Renderer::Caps() const {
 }
 
 void Renderer::Present(const Rect& area, const mcui::render::Surface& src) {
-  // Both boards have opaque backgrounds. Only reorder changed pixels for ImageData.
+  // All boards have opaque backgrounds. Only reorder changed pixels for ImageData.
   for (int y = 0; y < area.height; ++y) {
     const auto* row = src.RowArgb8888(y);
     auto* out = rgba_.data() + ((area.y + y) * kSide + area.x) * 4;
@@ -209,13 +268,12 @@ void Renderer::Present(const Rect& area, const mcui::render::Surface& src) {
   }
 }
 
-bool Renderer::Paint(const Trail& trail, const Stack& stack, bool blocks,
+bool Renderer::Paint(const Board& board,
                      float pop, bool dim, int intro_ms, float burst) {
   auto& list = current_.List();
   list.Clear();
   Canvas canvas(list, {0, 0, kSide, kSide});
-  if (blocks) DrawStack(canvas, stack, pop, dim, intro_ms, burst);
-  else DrawTrail(canvas, trail, pop, dim, intro_ms, burst);
+  std::visit([&](const auto& game) { Draw(canvas, game, pop, dim, intro_ms, burst); }, board);
   return compositor_.RenderFrame(list).status == mcui::render::RenderStatus::kOk;
 }
 

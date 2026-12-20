@@ -5,7 +5,7 @@ import { PanelSpring } from './float'
 // The wipe only changes the target. The face and shadow float independently.
 export function panelMotion({body, panel}: Scene) {
   if (!body) return
-  const device = panel.querySelector<HTMLElement>('.device')!
+  const device = panel.querySelector<HTMLElement>('.device, .deck')!
   const presence = new PanelSpring(0)
   let target = 0
   let prepared = false, moving = false

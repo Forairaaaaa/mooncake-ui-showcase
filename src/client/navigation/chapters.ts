@@ -1,6 +1,7 @@
 import { gsap } from 'gsap'
 import { panelMotion } from '../motion/panel'
 import { reduced } from '../motion/preferences'
+import { nudgeReveal } from '../motion/transition'
 import type { Scene, Transition } from '../scenes'
 import { Travel } from './travel'
 import { gestures } from './gestures'
@@ -35,6 +36,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   }))
   let turn: {from: number, to: number, progress: number, transition: Transition} | undefined
   let jump: gsap.core.Tween | undefined
+  let edgeMotion: Animation | undefined
   let touching = false, reducedDistance = 0, wheelTimer = 0
   history.scrollRestoration = 'manual'
 
@@ -58,11 +60,17 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     })
   }
 
+  function resetEdge() {
+    edgeMotion?.cancel()
+    edgeMotion = undefined
+  }
+
   // A small wheel preview retains real click targets (including the iframe).
   // Once the gesture commits to scrubbing, neither page can receive input.
   const active = () => main.dataset.navigation !== 'settled'
   function phase(next: Phase) {
     if (main.dataset.navigation === next) return
+    resetEdge()
     if (!active() && next !== 'settled') {
       menu.open = false
       controls.resetInput()
@@ -260,6 +268,12 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   document.addEventListener('pointerdown', e => {
     if (!menu.contains(e.target as Node)) menu.open = false
   })
+  document.addEventListener('click', e => {
+    if (!turn || main.dataset.navigation !== 'held' || reduced.matches || e.button !== 0 ||
+        (e.target as Element).closest('header')) return
+    if (edgeMotion?.playState === 'running') return
+    edgeMotion = nudgeReveal(pages[turn.to], count, turn.progress)
+  })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (menu.open) {
@@ -283,6 +297,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
     }
   })
   addEventListener('resize', () => {
+    resetEdge()
     turn?.transition.measure()
     if (turn) draw(turn.from, turn.to, turn.progress)
   })

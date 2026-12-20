@@ -110,7 +110,7 @@
 
 /* The C152 has a 44.45 mm circular display inside a 52 mm body. */
 /* A curved edge covers less of the blur kernel than a straight one. */
-[data-kind=stopwatch] .shadow { background: rgb(24 23 29 / 34%) }
+[data-kind=stopwatch] .shadow { --shadow-ink: 34% }
 [data-kind=stopwatch] :is(canvas,.load-status) {
   inset: 7.259615%;
   width: 85.48077%;

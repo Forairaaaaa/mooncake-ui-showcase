@@ -1,4 +1,5 @@
 section[data-side] {
+  --shadow-strength: calc(2 / 3);
   --spread-width: min(87.5vw, 160dvh, 127rem);
   --margin: max(var(--mast), 3.5rem, 5.5dvh);
   --fade: clamp(1.25rem, 4dvh, 3rem);
@@ -19,7 +20,14 @@ section[data-side] {
 .paged section[data-side]::before {
   top: 0;
   height: var(--edge);
-  background: linear-gradient(to top, transparent, var(--paper) var(--fade));
+  background: var(--paper);
+  /* Keep the grain in the narrow fade below the masthead. */
+  --grain: url('./paper-fade.png?inline');
+  mask-image: var(--grain),
+    linear-gradient(transparent calc(var(--fade) - 2px), black calc(var(--fade) - 1px));
+  mask-size: auto var(--fade), 100% 100%;
+  mask-repeat: repeat-x, no-repeat;
+  transform: scaleY(-1);
 }
 .paged section[data-side]::after {
   bottom: 0;
@@ -68,9 +76,9 @@ section[data-side] {
   text-rendering: geometricPrecision;
   pointer-events: none;
 }
-.paged .display { position: sticky; top: var(--title-top) }
 .display span {
   display: inline-block;
+  pointer-events: auto;
   max-width: 100%;
   vertical-align: top;
   text-wrap: balance;
@@ -116,7 +124,8 @@ figure button {
 figure button[aria-expanded=false] { cursor: zoom-in }
 figure:has(button[aria-expanded=false]) {
   display: grid;
-  grid-template-columns: 44% minmax(0,1fr);
+  /* Square and landscape references share a height in the reading column. */
+  grid-template-columns: min(44%, calc(24.75% * var(--thumbnail-ratio, 16 / 9))) minmax(0,1fr);
   align-items: center;
   gap: 1em;
 }
@@ -169,7 +178,7 @@ article a:hover { color: #275b98 }
   inset: 0;
   inset-inline: calc((var(--ipod-width) - 100%) * .01);
   translate: 0 calc((var(--ipod-height) - 100%) * .0175);
-  background: rgb(24 23 29 / 32%);
+  background: rgb(24 23 29 / calc(var(--shadow-ink, 32%) * var(--shadow-strength)));
   border-radius: 6% / 9.6%;
   filter: blur(calc(var(--ipod-width) * .067));
   transform: translateY(3%) scale(.98, .975);
@@ -250,7 +259,6 @@ html:not(.paged) article { padding-top: 1rem }
   .display, .display[data-wide], [data-side=right] .display {
     align-self: stretch;
     margin: 0;
-    --title-top: var(--edge);
     --title-size: min(22cqw, 12dvh, 9rem);
   }
   .device-anchor, [data-side=left] .device-anchor:has(.tablet) {

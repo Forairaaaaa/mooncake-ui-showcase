@@ -7,10 +7,8 @@
 namespace showcase {
 
 struct GameHost {
-  Trail trail;
-  Stack stack;
+  Board board;
   Renderer renderer;
-  bool blocks = false;
   bool dirty = true;
   bool dim = false;
   float pop = 0;
@@ -18,40 +16,50 @@ struct GameHost {
   int intro_ms = -1;
 };
 
+static bool Select(Board& board, int kind) {
+  switch (kind) {
+    case 0: board.emplace<Trail>(); break;
+    case 1: board.emplace<Stack>(); break;
+    case 2: board.emplace<Bricks>(); break;
+    default: return false;
+  }
+  return true;
+}
+
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE GameHost* Create(int board) {
-  if (board < 0 || board > 1) return nullptr;
   auto* host = new (std::nothrow) GameHost;
-  if (host) host->blocks = board == 1;
+  if (host && !Select(host->board, board)) {
+    delete host;
+    return nullptr;
+  }
   return host;
 }
 
 EMSCRIPTEN_KEEPALIVE void Destroy(GameHost* host) { delete host; }
 
 EMSCRIPTEN_KEEPALIVE void Restart(GameHost* host, int board, uint32_t seed) {
-  if (!host || board < 0 || board > 1) return;
-  host->blocks = board == 1;
-  if (host->blocks) host->stack.Start(seed);
-  else host->trail.Start(seed);
+  if (!host || !Select(host->board, board)) return;
+  std::visit([seed](auto& game) { game.Start(seed); }, host->board);
   host->dirty = true;
 }
 
 EMSCRIPTEN_KEEPALIVE void Input(GameHost* host, int key) {
   if (!host || key < 0 || key > 3) return;
   const auto direction = static_cast<Direction>(key);
-  if (host->blocks) host->dirty |= host->stack.Press(direction);
-  else host->trail.Press(direction);
+  std::visit([direction](auto& game) { game.Press(direction); }, host->board);
+  host->dirty = true;
 }
 
 EMSCRIPTEN_KEEPALIVE void Step(GameHost* host, int automatic) {
-  if (host) host->dirty |= host->blocks ? host->stack.Step(automatic) : host->trail.Step(automatic);
+  if (host) host->dirty |= std::visit([automatic](auto& game) { return game.Step(automatic); }, host->board);
 }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t* Paint(GameHost* host, float pop, int dim, int intro_ms, float burst) {
   if (!host || (!host->dirty && host->pop == pop && host->dim == dim &&
                 host->intro_ms == intro_ms && host->burst == burst)) return nullptr;
-  if (!host->renderer.Paint(host->trail, host->stack, host->blocks, pop, dim, intro_ms, burst)) return nullptr;
+  if (!host->renderer.Paint(host->board, pop, dim, intro_ms, burst)) return nullptr;
   host->burst = burst;
   host->intro_ms = intro_ms;
   host->dirty = false;
@@ -65,11 +73,14 @@ EMSCRIPTEN_KEEPALIVE size_t Length(GameHost* host) {
 }
 
 EMSCRIPTEN_KEEPALIVE int Ended(GameHost* host) {
-  return host && (host->blocks ? host->stack.state : host->trail.state) != State::kPlaying;
+  return host && std::visit([](const auto& game) { return game.state != State::kPlaying; }, host->board);
 }
 
 EMSCRIPTEN_KEEPALIVE int Score(GameHost* host) {
-  return host ? (host->blocks ? host->stack.score : host->trail.length - 4) : 0;
+  if (!host) return 0;
+  if (const auto* trail = std::get_if<Trail>(&host->board)) return trail->length - 4;
+  if (const auto* stack = std::get_if<Stack>(&host->board)) return stack->score;
+  return std::get<Bricks>(host->board).score;
 }
 
 }

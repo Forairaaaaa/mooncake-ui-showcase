@@ -6,20 +6,20 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     await page.setViewportSize({width,height})
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.goto('./')
-    await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
+    await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
     await page.evaluate(() => document.fonts.ready)
     const save = (name: string) => page.screenshot({path:testInfo.outputPath(name+'.png')})
     await save('cover')
     if (width === 1920) {
-      const deck = (await page.locator('.cards').boundingBox())!
-      expect(deck.width).toBeCloseTo(320,0)
-      expect(deck.x + deck.width/2).toBeCloseTo(503,0)
-      expect(deck.y + deck.height/2).toBeCloseTo(715,0)
-      await expect(page.locator('.cards canvas')).toHaveAttribute('width','360')
+      const deck = (await page.locator('#cover .cards').boundingBox())!
+      expect(deck.width).toBeCloseTo(288,0)
+      expect(deck.x + deck.width/2).toBeCloseTo(485,0)
+      expect(deck.y + deck.height/2).toBeCloseTo(673,0)
+      await expect(page.locator('#cover .cards canvas')).toHaveAttribute('width','360')
       await expect(page.locator('.count')).toHaveCSS('font-size','14px')
     }
     await expect(page.locator('h1')).toBeInViewport({ratio:.99})
-    await expect(page.locator('.cards')).toBeInViewport({ratio:.99})
+    await expect(page.locator('#cover .cards')).toBeInViewport({ratio:.99})
     const cover = page.locator('#cover')
     expect(await cover.evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBeTruthy()
     await page.locator('summary').click()
@@ -32,11 +32,16 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     for (const layer of ['::before','::after']) {
       const edge = await section.evaluate((el,layer) => {
         const css = getComputedStyle(el,layer)
-        return [css.pointerEvents,css.backgroundImage,css.backdropFilter]
+        return {events:css.pointerEvents, mask:css.maskImage, background:css.backgroundImage, filter:css.backdropFilter}
       },layer)
-      expect(edge[0]).toBe('none')
-      expect(edge[1]).toContain('linear-gradient')
-      expect(edge[2]).toBe('none')
+      expect(edge.events).toBe('none')
+      expect(edge.filter).toBe('none')
+      if (layer === '::before') {
+        expect(edge.mask).toContain('data:image/png;base64,')
+      } else {
+        expect(edge.mask).toBe('none')
+        expect(edge.background).toMatch(/^linear-gradient\(/)
+      }
     }
     const demo = section.locator('.demo-link')
     const canClick = (link = demo) => link.evaluate(el => {
@@ -103,6 +108,45 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
   })
 }
 
+test('the full card stack is centred in Games and on narrow covers',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.waitForSelector('.enhanced')
+  for (const id of ['cover','games']) {
+    if (id === 'games') {
+      await page.locator('summary').click()
+      await page.locator('nav a[href="#games"]').click()
+    }
+    const deck = page.locator('#'+id+' .deck')
+    for (const [width,height] of [[320,568],[390,844],[768,1024],[1440,900],[1920,1080]]) {
+      if (id === 'cover' && width >= 900) continue
+      await page.setViewportSize({width,height})
+      const box = await deck.evaluate(el=>{
+        const front = el.getBoundingClientRect()
+        const col = el.parentElement!.getBoundingClientRect()
+        const edges = Array.from(el.querySelectorAll('.board'),n=>n.getBoundingClientRect())
+        const mid = (Math.min(...edges.map(b=>b.left)) + Math.max(...edges.map(b=>b.right)))/2
+        return {width:front.width, col:col.width, offset:mid - col.left - col.width/2}
+      })
+      const target = id === 'cover' ? Math.max(164,Math.min(.468*width,.288*height,259.2))
+        : Math.min(.522*box.col,.423*height,417.6)
+      expect(box.width).toBeCloseTo(target,0)
+      expect(Math.abs(box.offset)).toBeLessThan(1.1)
+      const switchWidth = await deck.locator('.switch').evaluate((el:HTMLElement)=>el.offsetWidth)
+      expect(switchWidth).toBeGreaterThanOrEqual(44)
+      const guideLeft = await deck.evaluate(el=>{
+        const root = document.documentElement
+        root.style.fontSize = '200%'
+        const left = Math.min(...Array.from(el.querySelectorAll('.key-map,.takeover'),
+          node=>node.getBoundingClientRect().left))
+        root.style.fontSize = ''
+        return left
+      })
+      expect(guideLeft).toBeGreaterThan(0)
+    }
+  }
+})
+
 test('resting shadows share the iPod diffusion and drop across case sizes',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#ipod')
@@ -110,16 +154,20 @@ test('resting shadows share the iPod diffusion and drop across case sizes',async
   for (const size of [{width:1280,height:750},{width:390,height:844}]) {
     await page.setViewportSize(size)
     const shadows = []
-    for (const id of ['ipod','tab5','stopwatch']) {
+    for (const id of ['ipod','tab5','stopwatch','games']) {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+id+'"]').click()
       shadows.push(await page.locator('#'+id+' .shadow').evaluate(el=>{
         const box = el.getBoundingClientRect()
         const device = el.parentElement!.getBoundingClientRect()
-        return {blur:getComputedStyle(el).filter,drop:box.bottom-device.bottom,inset:box.left-device.left}
+        const css = getComputedStyle(el)
+        const alpha = parseFloat(css.backgroundColor.split(',')[3])
+        return {alpha,blur:css.filter,drop:box.bottom-device.bottom,inset:box.left-device.left}
       }))
     }
     const [ipod,...others] = shadows
+    const ink = [.32,.32,.34,.24]
+    shadows.forEach((shade,i) => expect(shade.alpha).toBeCloseTo(ink[i]*2/3,2))
     expect(ipod.blur).toMatch(/^blur\(/)
     expect(ipod.drop).toBeGreaterThan(0)
     for (const shade of others) {

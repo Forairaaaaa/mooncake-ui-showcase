@@ -8,7 +8,7 @@ interface Handlers {
 }
 
 function startsInNote(target: Element) {
-  if (target.closest('article')) return true
+  if (target.closest('article,.display')) return true
   if (target.closest('.device,.cards')) return false
   // On short stacked screens the device can push the first paragraph below
   // the fold. Let a drag on the lead-in bring it into view.

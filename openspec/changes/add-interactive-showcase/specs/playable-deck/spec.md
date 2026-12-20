@@ -2,24 +2,24 @@
 
 ## Purpose
 
-Let visitors watch two MooncakeUI games, take control of the current round and switch games without leaving the cover.
+Let visitors watch three MooncakeUI games, take control of the current round and switch games on the cover and in the Games chapter.
 
 ## ADDED Requirements
 
 ### Requirement: One active game
 
-The cover SHALL run one game at a time on a single 360 × 360 canvas rendered by MooncakeUI WebAssembly. Each new round SHALL start with a randomized opening and zero points. After the opening, autoplay SHALL make one move per second until takeover or round end.
+Each deck SHALL run one game at a time on a single 360 × 360 canvas rendered by MooncakeUI WebAssembly. Each new round SHALL start with a randomized opening and zero points. After the opening, Stack and Trail SHALL make one move per second in autoplay. Bricks SHALL animate both the ball and paddle continuously in both modes.
 
 #### Scenario: First visit
 
 - **WHEN** the game module loads on the cover
-- **THEN** blue Stack starts in front with a grounded piece, a falling piece, a preview and a score, with the violet Trail card peeking out behind it
+- **THEN** blue Stack starts in front with a grounded piece, a falling piece, a preview and a score, with violet Trail and mint Bricks peeking out behind it
 
 #### Scenario: Switch and switch back
 
-- **WHEN** the visitor brings Trail forward and later switches back to Stack
+- **WHEN** the visitor cycles from Stack through Trail and Bricks back to Stack
 - **THEN** each swap moves the same canvas, score element and hint to the incoming card, clears prior input and starts that game in autoplay
-- **AND** the visible numeric score appears only on Stack, and each card keeps its own paper colour
+- **AND** the visible numeric score appears on Stack and Bricks, and each card keeps its own paper colour
 
 ### Requirement: Direct card manipulation
 
@@ -35,7 +35,7 @@ The cards SHALL drift independently at rest and tilt toward a hovering mouse. A 
 #### Scenario: Select without dragging
 
 - **WHEN** the visitor taps the exposed edge, activates its switch button or presses Enter on the focused play surface
-- **THEN** the other game comes forward and its name and controls are announced
+- **THEN** the next game comes forward and its name and controls are announced
 
 #### Scenario: Reduced motion
 
@@ -44,7 +44,7 @@ The cards SHALL drift independently at rest and tilt toward a hovering mouse. A 
 
 ### Requirement: Take over the visible round
 
-An eligible direction or tap SHALL focus the play surface, end any opening animation and take over the current round. WASD and the arrows SHALL map to up, left, down and right. A tap outside the central square SHALL use the dominant axis from the centre. A centre tap SHALL take over without steering.
+An eligible direction or tap SHALL focus the play surface, end any opening animation and take over the current round. WASD and the arrows SHALL map to up, left, down and right. Stack and Trail SHALL use the dominant axis for a tap outside the central square. Bricks SHALL use horizontal position only. A centre tap SHALL take over without steering.
 
 #### Scenario: First direction
 
@@ -102,6 +102,23 @@ Stack SHALL move left and right, rotate clockwise on up and soft-drop on down. M
 - **WHEN** the piece lands and completes a row
 - **THEN** the rows above compact, the score updates and the cleared area receives visual feedback with ordinary motion
 - **AND** a blocked spawn ends the round
+
+### Requirement: Bricks rules
+
+Bricks SHALL use a four-cell paddle and a red ball. Each brick cleared SHALL award one point. Clearing the wall SHALL win the round and a missed return SHALL end it.
+
+#### Scenario: Wall opening and contact
+
+- **WHEN** Bricks opens with motion enabled
+- **THEN** the wall grows about a single centre and settles with a two-pixel gap on both axes
+- **WHEN** the ball breaks a brick
+- **THEN** the ball reflects at the contacted face and two pairs of strokes fan out from the brick on either side of the returning ball
+
+#### Scenario: Take control during autoplay
+
+- **WHEN** the visitor taps a side of the card or presses Left, Right, A or D during autoplay
+- **THEN** the paddle starts sliding from its visible position, travels one cell in 80 ms and repeats like Stack’s horizontal controls
+- **AND** the ball keeps moving at the same speed and bounces off the visible paddle
 
 ### Requirement: Round and chapter lifecycle
 
