@@ -1,9 +1,9 @@
 .composition, [data-demo=games] .device-anchor { --fan-step: 10.55% }
 .deck {
   position: absolute;
-  top: 49%;
-  left: 17.75%;
-  width: 15%;
+  top: calc(50% + 1.46cqw);
+  left: 24.3%;
+  width: 12.75%;
   font-size: clamp(.75rem, .82cqw, 1rem);
   text-align: center;
 }
@@ -53,7 +53,7 @@
 .board:nth-child(3) { background: #dff5e8 }
 [data-mono] .board {
   background: white;
-  outline-color: #d5d5d5;
+  outline-color: #aaa;
 }
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
@@ -154,8 +154,8 @@
   text-decoration: underline;
 }
 [data-mono] .retry { color: var(--ink); outline-color: currentColor }
-@media (height < 540px) and (aspect-ratio >= 6/5) {
-  .deck { width: 18%; left: 14.5% }
+@media (width < 960px) and (aspect-ratio >= 6/5) {
+  .deck { width: 16%; left: 20% }
 }
 @media (width < 900px) and (aspect-ratio < 6/5) {
   .deck {

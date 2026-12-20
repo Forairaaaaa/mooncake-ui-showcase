@@ -28,8 +28,13 @@ test('the opening title leads the deck once, then only the game replays',async (
   expect(pop.every((f,i)=>f.scale <= 1 && f.y >= 0 &&
     (!i || (f.scale >= pop[i-1].scale && f.y <= pop[i-1].y)))).toBe(true)
   await expect(deck).not.toHaveAttribute('data-starting',/.*/)
-  const sequence = ['title-enter','title-enter','deck-enter']
+  const sequence = ['title-enter','title-enter','title-enter','deck-enter']
   expect(await starts()).toEqual(sequence)
+  const title = page.locator('h1 span').last()
+  const copy = page.locator('.cover-copy')
+  await expect(copy).toHaveCSS('animation-name','title-enter')
+  expect(await copy.evaluate(el=>getComputedStyle(el).animation))
+    .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#tab5$/)
   await page.keyboard.press('PageUp')
@@ -48,6 +53,7 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   // Read the first style update, before a late preference event can mask a replay.
   expect(await faces.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
   await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
+  await expect(page.locator('.cover-copy')).toHaveCSS('animation-name','none')
 })
 
 test('a light step holds its preview and the next step continues from there',async ({page})=>{

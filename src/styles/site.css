@@ -139,30 +139,59 @@ section {
 }
 :where(#cover) { position: relative; display: grid; place-items: center }
 .composition {
-  width: min(100%, 177.778dvh);
-  aspect-ratio: 16/9;
+  width: min(100%, 208.333dvh);
+  aspect-ratio: 25/12;
   container-type: inline-size;
   position: relative;
 }
 h1 {
   position: absolute;
-  inset: 17.13% 11.77% auto;
-  font: 700 13.02083cqw / 1.17 var(--display);
+  inset: 6.3cqw 8.5% auto;
+  font: 700 15.2cqw / 1.17 var(--display);
   color: #414141;
   white-space: nowrap;
 }
 h1 span { display: block }
-h1 span + span { text-align: right; margin-top: -.246em }
+h1 span + span {
+  text-align: right;
+  font-size: .645em;
+  margin: 2.25cqw 9.75cqw 0 0;
+}
+.cover-copy {
+  position: absolute;
+  left: 51.8%;
+  width: 40%;
+  top: 25.75cqw;
+  translate: 0 -50%;
+  font-size: 1.08cqw;
+  line-height: 1;
+  color: #191819;
+  text-align: center;
+  white-space: nowrap;
+}
+.cover-copy p { margin: 0; font-size: clamp(1em, 12px, 1.7cqw); line-height: 1.5 }
+/* Confine the overlaps to the two bands flanking the readable line. */
+.overprint { position: relative; height: 2em }
+.overprint span { position: absolute; left: 50%; translate: -50% 0 }
+.overprint:first-child span:nth-child(1) { top: 0; font-size: .93em }
+.overprint:first-child span:nth-child(2) { bottom: 0; left: 57%; font-size: .85em }
+.overprint:first-child span:nth-child(3) { top: 13%; left: 26%; font-size: .83em }
+.overprint:first-child span:nth-child(4) { top: 34%; left: 47%; font-size: 1.12em; letter-spacing: .07em }
+.overprint:last-child span:nth-child(1) { top: 0; left: 53%; font-size: 1.12em }
+.overprint:last-child span:nth-child(2) { top: 18%; left: 38%; font-size: .85em }
+.overprint:last-child span:nth-child(3) { top: 48%; left: 52%; font-size: .8em }
+.overprint:last-child span:nth-child(4) { bottom: 3%; left: 41%; font-size: .85em; letter-spacing: .18em }
+.overprint:last-child span:nth-child(5) { bottom: 0; left: 66%; font-size: .8em }
 
 /* Let the baselines appear first as the two lines settle into place. */
-.paged #cover[data-entry] h1 span {
+.paged #cover[data-entry] :is(h1 span, .cover-copy) {
   animation: title-enter 1080ms cubic-bezier(.34, .46, .28, 1) backwards;
 }
-.paged #cover[data-entry] h1 span + span { animation-delay: 130ms }
+.paged #cover[data-entry] :is(h1 span + span, .cover-copy) { animation-delay: 130ms }
 .paged #cover[data-entry] .faces {
   animation: deck-enter 460ms cubic-bezier(.24, .43, .2, 1) 850ms backwards;
 }
-.typesetting #cover[data-entry] :is(h1 span, .faces) { animation-play-state: paused }
+.typesetting #cover[data-entry] :is(h1 span, .cover-copy, .faces) { animation-play-state: paused }
 @keyframes title-enter {
   from { transform: translateY(-20%); clip-path: inset(100% -.1em 0) }
   to { transform: translateY(0); clip-path: inset(0 -.1em 0) }
@@ -175,12 +204,12 @@ h1 span + span { text-align: right; margin-top: -.246em }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.github,.count,h1,.display,article) { visibility: hidden }
+.typesetting :is(header,.github,.count,h1,.cover-copy,.display,article) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;
 }
-.system-type h1 { font-size: 10cqw }
+.system-type h1 { font-size: 12cqw; line-height: 1.48 }
 .system-type .count { font-family: Georgia, serif }
 html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 .paged section {
@@ -204,17 +233,30 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   :root { --corner-x: calc(3vw + 24px) }
   :where(#cover) { display: block }
   .composition {
+    --copy-size: min(4.15cqw, 1.125rem);
+    --first-line: min(20cqw, 8.8rem);
     aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 100%;
+    justify-items: center;
+    align-content: center;
     width: 100%;
-    padding: max(12dvh, 5rem) 6% 5.5rem;
+    padding: max(12dvh, 80px) 6% 88px;
     min-height: 100dvh;
-    gap: clamp(2.2rem, 8dvh, 6rem);
+    gap: clamp(35px, 8dvh, 96px);
   }
-  h1 { position: static; width: 100%; font-size: min(17cqw, 7.5rem); align-self: center }
+  h1, .cover-copy { position: static; grid-area: 1 / 1; width: 100% }
+  h1 { font-size: min(17cqw, 7.5rem) }
+  h1 span:first-child { line-height: var(--first-line) }
+  h1 span + span { margin: calc(5.5 * var(--copy-size)) 0 0; font-size: .8em }
+  .cover-copy {
+    align-self: start;
+    margin-top: var(--first-line);
+    translate: none;
+    font-size: var(--copy-size);
+  }
+  .overprint { overflow: clip }
+  .overprint span { scale: .75 }
   .system-type h1 { font-size: min(13cqw, 6rem) }
   .count { bottom: var(--foot); font-size: .8125rem }
 }

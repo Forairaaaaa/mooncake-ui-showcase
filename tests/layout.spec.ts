@@ -12,9 +12,9 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     await save('cover')
     if (width === 1920) {
       const deck = (await page.locator('#cover .cards').boundingBox())!
-      expect(deck.width).toBeCloseTo(288,0)
-      expect(deck.x + deck.width/2).toBeCloseTo(485,0)
-      expect(deck.y + deck.height/2).toBeCloseTo(673,0)
+      expect(deck.width).toBeCloseTo(245,0)
+      expect(deck.x + deck.width/2).toBeCloseTo(589,0)
+      expect(deck.y + deck.height/2).toBeCloseTo(690,0)
       await expect(page.locator('#cover .cards canvas')).toHaveAttribute('width','360')
       await expect(page.locator('.count')).toHaveCSS('font-size','14px')
     }
@@ -103,6 +103,33 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     }
   })
 }
+
+test('the cover keeps the README line clear of both overprints',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const copy = page.locator('.cover-copy')
+  const line = copy.locator('p')
+  await expect(line).toHaveText('Game-engine creative freedom for embedded UI')
+  await expect(copy.locator('.overprint[aria-hidden=true]')).toHaveCount(2)
+  const fragments = await copy.locator('.overprint span').allTextContents()
+  expect(new Set(fragments).size).toBe(fragments.length)
+  await page.evaluate(()=>document.fonts.ready)
+  for (const [width,height] of [[320,568],[390,844],[667,375],[844,390],[1090,522],[1440,900],[1920,1080]]) {
+    await page.setViewportSize({width,height})
+    await expect(line).toBeInViewport({ratio:1})
+    const clear = await line.evaluate(el=>{
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      const box = text.getBoundingClientRect()
+      return text.getClientRects().length === 1 && box.left >= 0 && box.right <= innerWidth &&
+        [...document.querySelectorAll('.overprint span')].every(fragment=>{
+          const r = fragment.getBoundingClientRect()
+          return r.bottom <= box.top || r.top >= box.bottom
+        })
+    })
+    expect(clear, width+'×'+height).toBe(true)
+  }
+})
 
 test('the full card stack is centred in Games and on narrow covers',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})

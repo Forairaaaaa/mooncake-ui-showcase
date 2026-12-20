@@ -7,6 +7,28 @@ import { Deck } from '../components/Deck.tsx'
 import { Masthead } from '../components/Masthead.tsx'
 import { loadStories } from './stories.tsx'
 
+// Interleave the two opening sentences and the strapline from the MooncakeUI README.
+function CoverCopy() {
+  return (
+    <div class="cover-copy">
+      <div class="overprint" aria-hidden="true">
+        <span>MooncakeUI is an Agent-native C++20 graphics engine</span>
+        <span>and UI toolkit for embedded devices.</span>
+        <span>Built around a lightweight 2D compositor</span>
+        <span>with opt-in interaction and widget layers,</span>
+      </div>
+      <p>Game-engine creative freedom for embedded UI</p>
+      <div class="overprint" aria-hidden="true">
+        <span>with full control over every pixel, byte, and frame.</span>
+        <span>it leaves how the interface looks, moves, and feels</span>
+        <span>up to your application—while keeping memory layout,</span>
+        <span>rendering paths, and display updates</span>
+        <span>directly tunable for your hardware.</span>
+      </div>
+    </div>
+  )
+}
+
 export function renderShowcase(base: string) {
   const stories = loadStories()
   const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data)]
@@ -32,6 +54,7 @@ export function renderShowcase(base: string) {
           </a>
           <div class="composition">
             <h1 id="cover-title" data-layer="title"><span>MooncakeUI</span> <span>showcase</span></h1>
+            <CoverCopy />
             <Deck />
           </div>
         </section>
