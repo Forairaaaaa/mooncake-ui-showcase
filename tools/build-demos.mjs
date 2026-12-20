@@ -83,7 +83,7 @@ cpSync(moon + '/LICENSE', 'public/notices/mooncake-ui.txt')
 cpSync(tab + '/dependencies/mooncake-ui/third_party/THIRD_PARTY_LICENSES.md', 'public/notices/third-party.txt')
 writeFileSync('public/notices/revisions.json', JSON.stringify({
   ...versions, gsap:gsap.version, tabMoon:JSON.parse(readFileSync(tab + '/repos.json','utf8'))[0].commit,
-  tabMedia: 'Tab5 UserDemo at the revision above, including embedded artwork, LCD captures and platforms/tab5/audio/canon_in_d.mp3',
+  tabMedia: 'Tab5 UserDemo at the revision above, including embedded artwork and platforms/tab5/audio/canon_in_d.mp3',
   fonts: Object.fromEntries(Object.entries(JSON.parse(readFileSync('package.json','utf8')).dependencies)
     .filter(([name])=>name.startsWith('@fontsource/'))),
 }, null, 2))

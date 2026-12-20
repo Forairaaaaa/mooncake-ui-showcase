@@ -2,96 +2,130 @@
 
 ## Purpose
 
-Let visitors discover and play small MooncakeUI games on the cover while keeping each board independent of card motion and chapter navigation.
+Let visitors watch two MooncakeUI games, take control of the current round and switch games without leaving the cover.
 
 ## ADDED Requirements
 
-### Requirement: Playable MooncakeUI surfaces
+### Requirement: One active game
 
-The first release SHALL provide a violet trail game and a blue falling-block game rendered by MooncakeUI compiled to WebAssembly. Each front card SHALL display a real initial board before play. Only the front board SHALL receive gameplay input or advance its simulation.
+The cover SHALL run one game at a time on a single 360 × 360 canvas rendered by MooncakeUI WebAssembly. Each new round SHALL start with a randomized opening and zero points. After the opening, autoplay SHALL make one move per second until takeover or round end.
 
 #### Scenario: First visit
 
-- **WHEN** the game module becomes ready on the cover
-- **THEN** the violet card displays a short segmented trail and a contrasting pickup, the offset blue card is partly visible behind it and waiting does not cost a life
+- **WHEN** the game module loads on the cover
+- **THEN** blue Stack starts in front with a grounded piece, a falling piece, a preview and a score, with the violet Trail card peeking out behind it
 
-#### Scenario: Play a second board
+#### Scenario: Switch and switch back
 
-- **WHEN** the visitor brings the blue card to the front and plays
-- **THEN** the falling piece, next-piece preview and score reflect that game, while the violet board and score remain unchanged
+- **WHEN** the visitor brings Trail forward and later switches back to Stack
+- **THEN** each swap moves the same canvas, score element and hint to the incoming card, clears prior input and starts that game in autoplay
+- **AND** the visible numeric score appears only on Stack, and each card keeps its own paper colour
 
 ### Requirement: Direct card manipulation
 
-Idle cards SHALL float subtly and independently, settle for play and follow a horizontal drag with a small tilt. Releasing a committed drag SHALL bring the next card forward once. Short or cancelled drags SHALL restore the original order. Keyboard and touch users SHALL have a non-drag selection action.
+The cards SHALL drift independently at rest and tilt toward a hovering mouse. A primary pointer drag SHALL follow both axes and retain ownership until release or cancellation. A drag SHALL switch games only on a committed sideways release. Each switch SHALL change depth once and leave chapter history untouched.
 
-#### Scenario: Commit and cancel
+#### Scenario: Commit or return
 
-- **WHEN** the visitor pulls the front card sideways past the release threshold and lets go
-- **THEN** that card moves behind its neighbor, the new front settles and the chapter does not change
-- **WHEN** the next drag is cancelled or released below threshold at low speed
-- **THEN** the current card returns to its resting pose without changing the board or triggering a click
+- **WHEN** the visitor pulls the front card far enough sideways or flings it sideways
+- **THEN** it clears the incoming card, passes behind it and springs into place
+- **WHEN** a short, predominantly vertical or cancelled pull ends
+- **THEN** the card returns to its original position without switching, tapping or turning the page
 
-#### Scenario: Touch and keyboard alternatives
+#### Scenario: Select without dragging
 
-- **WHEN** a visitor taps the switch control or activates it with Enter or Space
-- **THEN** the same switch occurs once and the new game name and controls are available without hover
+- **WHEN** the visitor taps the exposed edge, activates its switch button or presses Enter on the focused play surface
+- **THEN** the other game comes forward and its name and controls are announced
 
-#### Scenario: Reduced motion with direct manipulation
+#### Scenario: Reduced motion
 
-- **WHEN** reduced motion is enabled and the visitor changes cards
-- **THEN** idle drift and automatic tilt are absent, direct dragging still tracks the pointer and the final order is applied without an animated throw
+- **WHEN** reduced motion is active
+- **THEN** the card keeps its resting slant, follows direct input and resolves releases immediately, with drift, hover tilt, openings and decorative feedback disabled
 
-### Requirement: Equivalent direction controls
+### Requirement: Take over the visible round
 
-The ready front card SHALL accept W/A/S/D and Up/Left/Down/Right respectively. The first eligible direction SHALL start or resume play and apply the requested action. A concise hint and accessible touch controls SHALL expose the same actions. Consumed arrow keys SHALL leave the page in place.
+An eligible direction or tap SHALL focus the play surface, end any opening animation and take over the current round. WASD and the arrows SHALL map to up, left, down and right. A tap outside the central square SHALL use the dominant axis from the centre. A centre tap SHALL take over without steering.
 
-#### Scenario: First move from the cover
+#### Scenario: First direction
 
-- **WHEN** the ready cover itself or its active game has focus and the visitor presses A or Left
-- **THEN** the front game applies the same legal left action without a preliminary click, a card switch or a chapter scroll
+- **WHEN** the visitor presses A or Left on the bare cover or focused play surface
+- **THEN** the game receives the same left action immediately and the page stays put
+
+#### Scenario: Tap during a switch
+
+- **WHEN** a tap lands before the committed cards cross
+- **THEN** the latest pending tap applies to the incoming game once it becomes frontmost
+- **WHEN** a tap lands while that card is settling
+- **THEN** the incoming game accepts it immediately
 
 #### Scenario: Respect another input owner
 
-- **WHEN** focus is on an unrelated control, an editable field or another chapter, a browser modifier is held, text composition is active or the deck is in motion
-- **THEN** game shortcuts do not consume those keystrokes or replay them later
+- **WHEN** another control owns focus, a menu is open, text is being composed, Ctrl, Alt or Meta is held, or a drag or crossing is in progress
+- **THEN** game shortcuts leave those keystrokes alone and never replay them later
 
-#### Scenario: Touch-only play
+### Requirement: Takeover feedback
 
-- **WHEN** the visitor taps a direction on the touch controls
-- **THEN** only that direction reaches the front game and no card drag or page transition starts
+With ordinary motion the first takeover SHALL show “Over to You!” above a combined WASD and arrow guide beside the front card. The caption and guide SHALL stay aligned with the card and fade together over 250 ms starting eight seconds after the first direction. The play surface SHALL expose accessible instructions, game name and score.
+
+#### Scenario: Take over before steering
+
+- **WHEN** the visitor taps the centre of the card
+- **THEN** the caption and guide stay visible until the first direction starts the timer
+- **AND** later directions highlight the corresponding keys while the guide is visible without restarting the timer or replaying the caption
+
+#### Scenario: Take over with reduced motion
+
+- **WHEN** the visitor takes control with reduced motion enabled
+- **THEN** manual play starts with the status announcement and the animated hint stays hidden
 
 ### Requirement: Trail rules
 
-The trail SHALL move one cell per tick, eat pickups to grow and score, reject an immediate reversal, and end on boundary or body collision. Pickups SHALL occupy free cells. Filling the board SHALL end in a win.
+Trail SHALL steer a four-cell starting trail on a 20 × 20 board, queue at most two perpendicular turns and advance every 160 ms in manual play. A pickup SHALL grow the trail by one, add one point and trigger directional feedback with ordinary motion.
 
 #### Scenario: Turn, grow and finish
 
 - **WHEN** a turn reaches a pickup
-- **THEN** the trail grows by one, the score increases and the next pickup appears in a free cell or the full board wins
-- **WHEN** the player requests the opposite direction while moving or steers into a wall
-- **THEN** reversal is ignored and a wall collision stops the game with its result visible
+- **THEN** the next pickup occupies a free interior cell when possible, and manual play may use the outer margin
+- **WHEN** the visitor requests a reversal
+- **THEN** the trail keeps its accepted heading
+- **WHEN** the head hits the boundary or its body, or fills the playable area
+- **THEN** the round ends in a loss or a full-board win respectively
 
-### Requirement: Falling-block rules
+### Requirement: Stack rules
 
-The second game SHALL move the piece left or right with A/D, rotate clockwise with W and soft-drop with S, with equivalent arrows. Gravity SHALL settle pieces, clear complete rows and increase the score. A blocked spawn SHALL end the round.
+Stack SHALL move left and right, rotate clockwise on up and soft-drop on down. Manual gravity SHALL advance every 600 ms. Blocked descent SHALL lock the piece, clear full rows together, award ten points per row up to 999999 and promote the previewed piece.
 
 #### Scenario: Rotate, land and clear
 
-- **WHEN** a move would overlap a settled cell or cross the board edge
-- **THEN** the piece retains its last legal pose
-- **WHEN** a piece lands and completes a row
-- **THEN** the row clears, higher cells descend, the score updates and the previewed piece takes its turn unless its spawn is blocked
+- **WHEN** a turn or lateral move would overlap a settled cell or cross the board edge
+- **THEN** the piece keeps its last legal pose
+- **WHEN** the piece lands and completes a row
+- **THEN** the rows above compact, the score updates and the cleared area receives visual feedback with ordinary motion
+- **AND** a blocked spawn ends the round
 
-### Requirement: Game state and interruptions
+### Requirement: Round and chapter lifecycle
 
-Games SHALL pause on deck drag, loss of gameplay focus, chapter exit, window blur or a hidden document. The site SHALL clear held keys and preserve each board during the current visit. A visible restart action SHALL reset only the selected board. Escape SHALL pause play and allow normal focus navigation.
+When a round ends, the game SHALL start the next round in the current mode. Manual control SHALL return to autoplay after 60 seconds of inactivity with no direction held. A committed chapter departure SHALL stop game updates and clear manual control.
 
-#### Scenario: Resume safely
+#### Scenario: End a manual round
 
-- **WHEN** the visitor holds a direction, switches away, waits and returns
-- **THEN** the board is paused at its saved state with no accumulated ticks or stuck direction until an eligible action resumes it
+- **WHEN** a collision ends manual play
+- **THEN** the board flashes twice with ordinary motion or restarts immediately with reduced motion
+- **AND** the next round keeps manual control and the existing inactivity deadline
 
-#### Scenario: Restart after a loss
+#### Scenario: Release focus or hide the document
 
-- **WHEN** a round ends and the visitor activates Restart
-- **THEN** the selected game returns to a ready initial board with zero score while the other game retains its state
+- **WHEN** the visitor presses Escape on the card or moves focus away
+- **THEN** held directions clear and manual control remains active until its normal timeout
+- **WHEN** the document is hidden
+- **THEN** simulation stops and hidden time produces no backlog of game steps
+
+#### Scenario: Return to the cover
+
+- **WHEN** the visitor leaves for a story and later returns
+- **THEN** the selected game starts a fresh automatic round on the same front card
+
+#### Scenario: Cancel a chapter turn
+
+- **WHEN** a turn away from the cover reverses before commitment
+- **THEN** the ongoing round remains in place

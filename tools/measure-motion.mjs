@@ -1,12 +1,12 @@
 import { chromium, webkit } from '@playwright/test'
+import { origin, ready } from './measure-config.mjs'
 
-const origin = 'http://127.0.0.1:4321/mooncake-ui-showcase/'
 const quick = [200,190,180,170,160]
 const inertia = [...quick,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
 
 async function sample(page, deltas) {
   await page.goto(origin)
-  await page.waitForSelector('.deck[data-state=ready]')
+  await page.waitForSelector(ready.cover)
   await page.evaluate(() => document.fonts.ready)
   return page.evaluate(async deltas => {
     const next = () => new Promise(resolve => requestAnimationFrame(resolve))

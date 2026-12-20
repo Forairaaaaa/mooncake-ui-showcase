@@ -10,7 +10,7 @@
 
 ## 3. Scene choreography
 
-- [x] 3.1 Bind chapter and idle tracks, game steps and card releases to the shared ticker. Document scene extension and verify interruption, history, touch, tail consumption, article reading, game independence and reduced motion in both browsers.
+- [x] 3.1 Drive the chapter clip, idle motion, front game and card releases from the shared ticker. Check interruption, history, touch, wheel tails, reading, fresh rounds on chapter return and reduced motion in both browsers.
 
 ## 4. Integration
 

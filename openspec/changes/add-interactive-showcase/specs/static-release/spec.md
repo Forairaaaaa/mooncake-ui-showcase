@@ -18,7 +18,7 @@ The release SHALL work from `/mooncake-ui-showcase/` on a static host without se
 #### Scenario: Read without client scripting
 
 - **WHEN** JavaScript is disabled
-- **THEN** cover text, case titles, articles, figures, sources, chapter links and a link to the external Tab5 experience remain accessible in document order
+- **THEN** cover text, case titles, articles, any authored figures, sources, chapter links and a link to the external Tab5 experience remain accessible in document order
 
 ### Requirement: Independent startup and recovery
 
@@ -41,7 +41,7 @@ A fresh build SHALL use locked dependencies and identified upstream revisions, i
 #### Scenario: Verify a clean artifact
 
 - **WHEN** the build runs from a fresh checkout with no sibling source directories
-- **THEN** the release can be built and tested with its own dependencies and includes both game and device binaries, local assets, notices and a record of their source revisions
+- **THEN** the release can be built and tested with its own dependencies and includes the shared game binary, the Tab5 site renderer and LCD host, local assets, notices including the pinned GSAP version and a record of source revisions
 
 #### Scenario: Incomplete build or unavailable Pages
 

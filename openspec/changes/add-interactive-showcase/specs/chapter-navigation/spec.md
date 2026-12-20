@@ -22,12 +22,12 @@ The site SHALL open on a white cover with a two-line offset MooncakeUI showcase 
 
 ### Requirement: Reversible transition from the page count
 
-Ordinary vertical scrolling outside a claimed interaction SHALL drive a continuous circular reveal centered on the lower-right page count. The incoming background SHALL fill every corner before settling. Reversing the scroll SHALL retrace the same transition. The masthead and count SHALL remain readable.
+An eligible vertical wheel or touch gesture SHALL drive a single circular clip on the higher-index chapter, centered on the lower-right page count. Each chapter SHALL keep its internal layout and typography in place throughout the reveal. The incoming background SHALL fill every corner before settling. Reversing the scroll SHALL retrace the same transition. The masthead and count SHALL remain readable.
 
 #### Scenario: Scrub between cover and Tab5
 
 - **WHEN** forward scrolling begins on the cover
-- **THEN** the deck recedes, a pale blue circle grows from the count, the old title gives way to the device and new type, and the settled page reads 2/2 for the two-chapter release
+- **THEN** the pale blue chapter expands over the cover as one surface, the count changes halfway through and the settled page reads 2/2
 
 #### Scenario: Reverse or resize before committing
 
@@ -55,7 +55,15 @@ A pointer sequence SHALL retain its initial owner until release or cancellation.
 
 ### Requirement: Addressable and accessible navigation
 
-Each settled chapter SHALL have a stable fragment address. Direct links, Back and Forward, explicit previous and next controls, a return to the cover and keyboard navigation SHALL work without dragging or using the wheel. Only the current chapter SHALL expose interactive controls in the enhanced view.
+Each settled chapter SHALL have a stable fragment address. Direct links, Back and Forward, the chapter menu, the home wordmark and Page Up/Down SHALL work without dragging or using the wheel. The page count SHALL be a passive label. Only the current chapter SHALL expose interactive controls in the enhanced view.
+
+#### Scenario: Stable first paint and navigation
+
+- **WHEN** the site opens or reloads at a chapter fragment while scripts or fonts are delayed
+- **THEN** the selected chapter occupies its final layout before enhancement and the browser title remains “MooncakeUI showcase”
+- **WHEN** the visitor opens the chapter menu
+- **THEN** its links appear beneath the current chapter label on matching paper, with the current link highlighted and the masthead in place
+- **AND** Escape closes the menu and returns focus to its label
 
 #### Scenario: Follow and revisit a case
 
@@ -70,4 +78,4 @@ Each settled chapter SHALL have a stable fragment address. Direct links, Back an
 #### Scenario: Reduced motion
 
 - **WHEN** reduced motion is requested before or during a transition
-- **THEN** chapter changes resolve without expanding masks, parallax or staggered text, and all navigation and game controls remain usable
+- **THEN** the site settles on one chapter without further circle animation, and all navigation and game controls remain usable

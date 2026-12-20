@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Pair an operable device with a readable, illustrated account of the design choices visitors can experience on that device.
+Pair an operable device with a readable account of the design choices visitors can experience on that device.
 
 ## ADDED Requirements
 
@@ -13,7 +13,12 @@ Each published case SHALL have a stable slug, editorial order, title, theme, dev
 #### Scenario: Read the first case
 
 - **WHEN** the visitor opens Tab5
-- **THEN** the pale blue chapter presents a working Tab5 alongside a short account of a specific interaction, its design reasoning, a linked reference and at least one explanatory figure with a caption
+- **THEN** the pale blue chapter presents a working Tab5 alongside instructions for trying RTC Setting and GPIO TEST, an explanation of touch mapping and links to the implementation. The live screen demonstrates the interaction without inline screenshots
+
+#### Scenario: Optional article figures
+
+- **WHEN** an author includes a captioned figure with dimensions and alternative text
+- **THEN** it occupies the article width by default, and a thumbnail can expand and collapse independently of other figures and chapter navigation
 
 #### Scenario: A figure loads late or fails
 
@@ -27,25 +32,31 @@ Each published case SHALL have a stable slug, editorial order, title, theme, dev
 
 ### Requirement: Composition follows device shape and viewport
 
-Desktop cases SHALL support a device to either side of the text, with a large tinted title, a contrasting article heading and readable body type. The device SHALL retain its aspect ratio and stay visible while a long desktop note scrolls. Narrow or short screens SHALL allow the content to flow vertically without horizontal scrolling or clipping.
+Desktop cases SHALL support a device to either side of the text, with a large tinted title, a contrasting article heading and readable body type. The device SHALL retain its aspect ratio and stay visible while a long desktop note scrolls. Narrow screens SHALL stack the device above the article. Short landscape screens SHALL retain two columns when they fit, with vertical scrolling and no horizontal clipping.
 
 #### Scenario: Complementary layouts
 
 - **WHEN** Tab5 and a right-device test entry are viewed at desktop size
 - **THEN** Tab5 appears on the left of its article and the test device on the right of its article, with no collision between interactive targets and text
 
+#### Scenario: Responsive title
+
+- **WHEN** the display title is wider than the available text column or the device is on the right
+- **THEN** automatic alignment places the title on the left, while short titles beside a left-hand device align right
+- **AND** the author can override title alignment and scale per story
+
 #### Scenario: Read on a phone or zoom the page
 
 - **WHEN** a visitor opens the chapter at 360 CSS pixels wide or increases text size to 200 percent
 - **THEN** the title, device, full article and page controls remain reachable, long links wrap, and no text overlaps the device or fixed controls
 
-### Requirement: Editorial motion preserves reading
+### Requirement: Reading through a chapter transition
 
-The case title and opening lines SHALL enter in staggered, vertically clipped groups. Text below the introduction SHALL stay in normal reading order. Once a case settles, reading, resizing or a font change SHALL NOT restart its entrance or expose duplicate accessible text.
+The title, heading and article SHALL remain in their final positions under the chapter clip. Text SHALL stay in reading order throughout navigation, resizing and font changes.
 
 #### Scenario: Interrupted entrance
 
-- **WHEN** a visitor reverses a transition during the text reveal and then re-enters the case
+- **WHEN** a visitor reverses a transition during the circular reveal and then re-enters the case
 - **THEN** each line is presented once in its final position with no residual clipping, transparent text or overlapping duplicate
 
 #### Scenario: Read with motion disabled
@@ -55,12 +66,17 @@ The case title and opening lines SHALL enter in staggered, vertically clipped gr
 
 ### Requirement: Live Tab5 within the article
 
-The Tab5 chapter SHALL host the standalone touchscreen inside a proportional device frame. It SHALL accept real pointer and touch interaction at the displayed scale. The host SHALL steady the device during interaction and isolate input from page gestures. Only the visible chapter SHALL keep a running demo.
+The Tab5 chapter SHALL host the upstream web renderer in a dedicated iframe inside a proportional device frame. The screen SHALL use WebGL2 where available and support a software fallback. It SHALL accept real pointer and touch interaction at the displayed scale. The host SHALL steady the device during interaction and isolate input from page gestures. Only the visible chapter SHALL keep a running demo.
 
 #### Scenario: Operate the floating device
 
 - **WHEN** the visitor points at or touches the screen and selects a visible panel at desktop and phone sizes
 - **THEN** motion settles without displacing the touch target, the corresponding Tab5 panel opens and the article and chapter stay put
+
+#### Scenario: WebGL2 unavailable
+
+- **WHEN** the browser cannot create a WebGL2 context
+- **THEN** the smaller software canvas fills the same LCD area and a tap opens the corresponding panel at the same logical coordinates
 
 #### Scenario: Release outside or exit
 

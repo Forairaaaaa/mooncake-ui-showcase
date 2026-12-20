@@ -1,6 +1,6 @@
 import { chromium, webkit } from '@playwright/test'
+import { origin, ready } from './measure-config.mjs'
 
-const origin = 'http://127.0.0.1:4321/mooncake-ui-showcase/'
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
@@ -8,17 +8,16 @@ for (const engine of [chromium, webkit]) {
       const samples = []
       for (let i = 0; i < 5; i++) {
         const page = await browser.newPage({viewport:{width:1920,height:1080}})
-        await page.addInitScript(() => {
+        await page.addInitScript(target => {
           if (window !== window.top) return
           const observer = new MutationObserver(() => {
-            const target = location.hash === '#tab5' ? '.device[data-ready]' : '.deck[data-state=ready]'
             if (document.querySelector(target)) {
               performance.mark('interactive-frame')
               observer.disconnect()
             }
           })
           observer.observe(document, {subtree:true, attributes:true, attributeFilter:['data-state','data-ready']})
-        })
+        }, ready[chapter])
         await page.goto(origin + '#' + chapter)
         await page.waitForFunction(() => performance.getEntriesByName('interactive-frame').length)
         await page.evaluate(() => document.fonts.ready)

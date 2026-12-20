@@ -1,48 +1,30 @@
 # Motion review
 
-## Response to wheel input
+## Reproduction
 
-The previous wheel handler wrote styles on every event and waited for 160 ms of silence before settling. The new controller follows the input on GSAP ticks. A complete turn immediately starts a short glide. Further deltas in the same burst stay with that gesture, so the visible destination can accept input while the trackpad is still coasting.
+Run `node tools/measure-motion.mjs` against the [local preview](../../../README.md) with Playwright Chromium and WebKit. This run used `SHOWCASE_PORT=4322` and the client from `f30e9d4`. The probe waits for cover autoplay and font readiness. Each replay uses a fresh context at 1920 × 1080 with a device scale factor of 2.
 
-Numbers below compare the original Showcase preview → the new build, in milliseconds except counts. Each row is one automatic replay in a fresh browser context on the same local production host. Run `node tools/measure-motion.mjs` with `npm run preview` on port 4321. The viewport is 1920 × 1080 at 2×. The step sends 100 CSS pixels. The quick trace sends five large deltas. Inertia appends a decaying tail for 33 events total, one per observed frame.
+The step sends 100 CSS pixels. The quick turn sends five large deltas. The inertia trace extends those five to 33 events with a decaying tail. The probe dispatches one event per observed frame.
 
-First update measures a nonzero reveal style after dispatch. Next update gap shows the pause that visitors could feel after a wheel notch. Interactive measures time from dispatch to the new address and removal of the chapter input lock. Full input to interactive starts when cumulative distance reaches 80% of viewport height. Device ready is the upstream paint signal measured from the first wheel event. The new code schedules the first change on the display clock, so its first style write can land later even as the following gap shrinks.
+## Local measurements
 
-| Browser | Input | First update | Next update gap | Interactive | Full input to interactive | Device ready | Count mutations |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| chromium | step | 6 → 17.4 | 160.6 → 16.2 | 825.1 → 509 | – | 905.1 → 587.7 | 44 → 2 |
-| chromium | quick | 3.8 → 17.3 | 13.3 → 15.9 | 231.4 → 202.3 | 163.9 → 136.1 | 305 → 270.4 | 8 → 2 |
-| chromium | inertia | 3.4 → 16.1 | 13.8 → 17 | 700.4 → 201.9 | 633.3 → 134.9 | 787.9 → 269.8 | 36 → 2 |
-| webkit | step | 6 → 23 | 159 → 25 | 821 → 504 | – | 901 → 583 | 44 → 2 |
-| webkit | quick | 4 → 18 | 21 → 16 | 239 → 203 | 165 → 135 | 311 → 273 | 8 → 2 |
-| webkit | inertia | 5 → 17 | 14 → 16 | 701 → 203 | 630 → 136 | 772 → 270 | 36 → 2 |
+Times are milliseconds. First change measures the first nonzero chapter clip after dispatch. First gap measures the time to the next distinct clip. Usable means the URL has changed and the turn has released input. After full input measures from reaching 80% of viewport height to usability. Device paint measures from dispatch to the Tab5 ready signal. Frame gaps above 1.5 times the median count as long frames.
 
-## Observed browser frame intervals
+| Engine | Input | First change | First gap | Usable | After full input | Device paint | Median gap | p95 | Worst | Long frames |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | step | 16.4 | 16.8 | 503 | — | 601.8 | 16.7 | 16.7 | 16.8 | 0 |
+| Chromium | quick | 16.4 | 16.5 | 201 | 134.2 | 268.1 | 16.7 | 16.8 | 16.8 | 0 |
+| Chromium | inertia | 16.6 | 16.6 | 201.3 | 134.8 | 267.4 | 16.7 | 33.4 | 183.3 | 3 |
+| WebKit | step | 58 | 6 | 521 | — | 623 | 17 | 28 | 72 | 2 |
+| WebKit | quick | 44 | 5 | 220 | 138 | 308 | 17 | 57 | 57 | 2 |
+| WebKit | inertia | 42 | 8 | 220 | 137 | 305 | 25 | 44 | 50 | 2 |
 
-| Browser | Input | Median | p95 | Worst | Long frames |
-| --- | --- | ---: | ---: | ---: | ---: |
-| chromium | step | 16.7 → 16.7 | 16.8 → 16.8 | 16.8 → 16.8 | 0 → 0 |
-| chromium | quick | 16.7 → 16.7 | 16.7 → 16.7 | 16.7 → 16.7 | 0 → 0 |
-| chromium | inertia | 16.7 → 16.7 | 16.7 → 16.8 | 16.8 → 16.8 | 0 → 0 |
-| webkit | step | 17 → 17 | 18 → 24 | 35 → 26 | 1 → 1 |
-| webkit | quick | 17 → 17 | 18 → 17 | 18 → 17 | 0 → 0 |
-| webkit | inertia | 17 → 17 | 18 → 17 | 22 → 17 | 0 → 0 |
+Each replay updated the count once. Both inertia replays reached a usable chapter within 140 ms of full input. The original pre-GSAP measurements in the repository recorded 633.3 ms in Chromium and 630 ms in WebKit on that trace. These are separate local runs and machine load can affect timing.
 
-Long frames exceed 1.5 times the median interval in that sample. The local WebKit notch still has one long interval, and its p95 rose from 18 to 24 ms. Browser callbacks and DOM mutation timestamps cannot establish physical display latency. Real hardware and other loads can produce different results.
+The WebKit step took 58 ms to show the first clip change, above the 50 ms local target. Chromium recorded a 183.3 ms worst interval during the inertia sample. The probe includes device startup and the remaining wheel tail in its frame samples. A single run cannot attribute an interval to a particular operation or establish physical display latency.
 
-## Cost and behavior
+## Functional checks
 
-The raw client bundle grew from 12,720 to 86,611 bytes. Five fresh contexts per browser with `node tools/measure.mjs` gave the following median cover results.
-
-| Engine | Total transfer in bytes | First contentful paint | Board ready |
-| --- | ---: | ---: | ---: |
-| Chromium | 129,339 → 157,103 | 16 → 16 ms | 30 → 31 ms |
-| WebKit | 150,802 → 178,584 | 22 → 27 ms | 38 → 34 ms |
-
-GSAP 3.15.1 is pinned in the website lockfile. Its package header and version are checked in the release artifact. No game code, Tab5 source or MooncakeUI library changes were needed. Adjust [scene transitions](../../../src/client/motion.ts), [idle motion](../../../src/client/idle.ts) and [gesture timing](../../../src/client/travel.ts) independently.
-
-## Verification
-
-Inspected the two cover positions, small disc, expanding arc, staggered intro, reversal, live Tab5, article end and phone layout. The menu stays clear of the transition and the device loading label stays hidden until entry. The browser suite covers cancellation, hover settling, hidden tabs, touch controls, direction keys, keyboard traversal, retry, history and reading. The deterministic progression tests replay equivalent sequences with 60 and 120 Hz time steps. A physical trackpad and 120 Hz display were unavailable for direct assessment.
-
-The final production build, Astro check, native CTest, WASM smoke test, MDX and staging fixtures, 62 browser tests and both strict OpenSpec validations passed. The tooling emitted npm's optional fsevents install-script warning and the Playwright process reported conflicting terminal color flags. The project compiled without warnings. No upload, deployment, archive or repository settings change was performed.
+- The [motion suite](../../../tests/motion.spec.ts) checks continuous movement between wheel events, a single circular chapter clip, consumption of momentum after arrival, hidden documents and reduced motion. The title, article, cards and device keep their layout under the moving clip.
+- The [deck suite](../../../tests/deck.spec.ts) checks the shared canvas, fresh rounds, takeover during a switch, the combined guide and inactivity. A cancelled page turn keeps the round. A completed return to the cover starts autoplay on the selected card.
+- The [timing tests](../../../tests/travel.spec.ts) replay matched 60 Hz and 120 Hz time steps. Hardware trackpad feel remains open. See the [showcase review](../add-interactive-showcase/review.md) for startup measurements and release verification.

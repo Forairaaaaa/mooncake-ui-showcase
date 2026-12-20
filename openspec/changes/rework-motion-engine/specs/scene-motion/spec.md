@@ -8,7 +8,7 @@ Keep interactive scenes responsive during navigation, direct manipulation and in
 
 ### Requirement: Continuous response
 
-An eligible wheel turn SHALL begin moving by the next available animation frames, continue between input samples and follow changed intent before commitment. The original circular reveal, ordered type entrance and native article scrolling SHALL remain available.
+An eligible wheel turn SHALL begin moving by the next available animation frames, continue between input samples and follow changed intent before commitment. A single circular clip SHALL reveal the chapter as a whole while preserving native article scrolling.
 
 #### Scenario: Single step or nudge
 
@@ -19,7 +19,7 @@ An eligible wheel turn SHALL begin moving by the next available animation frames
 #### Scenario: Reverse before completion
 
 - **WHEN** a visitor reverses a partial turn or cancels a touch
-- **THEN** motion returns from the visible position without a jump, a stale mask or a new address
+- **THEN** motion returns from the visible position without a jump, a stale clip or a new address
 
 ### Requirement: Ready on arrival
 
@@ -38,17 +38,26 @@ A completed transition SHALL expose the destination immediately and consume subs
 
 ### Requirement: Interruptible scenes
 
-Only the current scene and its transition partner SHALL have active visual tracks. Interruptions SHALL leave one usable chapter, correct game ownership and no stranded frames or hidden controls.
+During a turn the circular clip SHALL move while idle motion and cover simulation are suspended. Only the active chapter SHALL run idle effects at rest. Interruptions SHALL leave one usable chapter, correct game ownership and no stranded frames or hidden controls.
 
 #### Scenario: Change motion preferences while switching
 
 - **WHEN** reduced motion becomes active during a turn or card switch
 - **THEN** the scene settles immediately, idle movement stops and the front board remains playable
 
-#### Scenario: Leave during play or return during navigation
+#### Scenario: Interrupt a chapter turn
 
-- **WHEN** a visitor switches chapters, traverses history or hides the document
-- **THEN** the old motion cannot commit later, hidden game time is discarded and each board retains its independent state
+- **WHEN** the document becomes hidden during a turn
+- **THEN** the turn reverts, the current round survives and hidden time produces no accumulated steps
+- **WHEN** the visitor traverses history mid-turn
+- **THEN** the requested chapter settles and the interrupted turn cannot commit later
+
+#### Scenario: Leave and revisit the cover
+
+- **WHEN** a visitor completes a turn away from the cover
+- **THEN** the deck stops stepping and releases manual control
+- **WHEN** the visitor returns
+- **THEN** the selected card starts a fresh round in autoplay
 
 ### Requirement: Timing evidence
 

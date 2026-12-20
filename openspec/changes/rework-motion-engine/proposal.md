@@ -2,12 +2,12 @@
 
 ## Why
 
-A wheel notch stalls the first reveal for roughly 160 ms. In the existing 33-event inertia replay the fully revealed chapter stayed inaccessible for another 634–635 ms, even with regular frame callbacks.
+The original wheel handler waited about 160 ms before settling a single notch. In a 33-event replay the destination remained locked for more than 600 ms after the input reached a full turn. Visitors need a usable chapter as soon as the circle fills the screen.
 
 ## What Changes
 
 - Advance input-driven motion continuously and unlock the destination on visual completion. Consume the rest of a gesture without triggering another turn.
-- Give the cover, story and deck reusable, interruptible animation tracks driven by one clock. Keep the existing layouts, WASM sessions, navigation and readable HTML.
+- Use the GSAP ticker for the circular chapter reveal, idle movement, card releases and the single active game. Keep chapter contents in place during the reveal and isolate the Tab5 frame clock.
 - Record input latency, frame intervals, long frames, time to usable chapter and device startup separately. Replay at 60 and 120 Hz.
 
 ## Capabilities
@@ -18,7 +18,7 @@ A wheel notch stalls the first reveal for roughly 160 ms. In the existing 33-eve
 
 ### Modified Capabilities
 
-None. The initial chapter and deck contracts are still in the active `add-interactive-showcase` change.
+None. The [showcase change](../add-interactive-showcase/proposal.md) defines chapter navigation and the playable deck.
 
 ## Impact
 

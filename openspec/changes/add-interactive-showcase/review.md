@@ -1,36 +1,39 @@
-# First implementation review
+# Showcase review
 
-## Reproduction
+## Verification
 
-The [project README](../../../README.md) lists the local build and preview commands. The [workflow](../../../.github/workflows/pages.yml) lists the release checks. Tested on macOS with Node 26.14.0, npm 11.21.3, CMake 4.3.4 and the checkout-local Emscripten 4.0.23. A separate temporary project fetched the pinned repositories and SDK with no sibling checkouts. Both directories ran the release and test sequence. The local previews served the project path only.
+The local build used the client and games from `f30e9d4` on macOS with Node 26.14.0, npm 11.21.3 and checkout-local Emscripten 4.0.23. A fresh clone fetched the sources pinned in [upstreams.json](../../../tools/upstreams.json). The [README](../../../README.md) gives the preview commands and the [workflow](../../../.github/workflows/pages.yml) lists the release checks.
 
 | Check | Result |
 | --- | --- |
-| Astro check and production build | Zero diagnostics from Astro check. Both WASM targets staged, HTML and links validated. |
-| Native CTest and Node WASM smoke | Passed. Fixed-step rules, repeated redraws with no operator new calls, reference pixels, null handle, frame size and ten create/destroy cycles. |
-| Content and staging | Passed. Real MDX builds covered a hidden draft, a longer right-hand case, rejected metadata and missing descriptions. A missing binary, missing notice or wrong base failed the staging check. |
-| Playwright | 24 tests each on Chromium and WebKit. Includes keyboard, pointer and touch input, interruption, recovery, navigation history, no-script reading and reduced motion. |
-| OpenSpec | The active change passed strict validation. |
+| `npm ci`, `npm run check`, `npm run build` | Passed. Astro reported zero errors, warnings or hints. The site checker verified both binaries, notices and project paths. |
+| `npm run test:native` | CTest passed, including seeded rules, autoplay, reference pixels and redraw allocation checks. |
+| `node tests/wasm.mjs` | Passed for both game modes, including opening frames, scoring feedback, invalid handles and seeded restarts. |
+| `node tests/staging.mjs` and `node tests/content.mjs` | Passed. The fixtures exercise missing notices and binaries, incorrect base paths, unpublished drafts, invalid metadata, title overrides and optional figures. |
+| `npm test` | All 110 tests passed across Chromium and WebKit. |
+| `openspec validate --all --strict` | Both active changes passed. |
 
-No Showcase C++ compiler warnings were observed. npm reported an unapproved optional fsevents install script. Node also reported a conflicting NO_COLOR setting in the test runner. Neither affected the test results.
+## Interaction and layout
+
+- Stack opens in front. The same canvas moves to the incoming card and starts a fresh automatic round. Tests cover takeover before and after crossing, centre taps, directional input, hint timing, collisions and inactivity.
+- A single circular clip reveals the whole chapter. The count is passive. Selecting a menu link, returning home and traversing history preserve the masthead layout and browser title. Cancelling a turn preserves play. Completing a trip back to the cover starts a fresh round on the selected card.
+- Tab5 demonstrates the interaction on the live LCD. The release test verifies that the note contains no inline figures. Browser tests open a panel with mouse, emulated touch and the software fallback. They also cover retry, timeout, off-device release and leaving during startup.
+- Reviewed Chromium cover and Tab5 captures at 1366 × 768 and 360 × 800. The desktop tablet sits beside the article and the phone layout places it above the text. Layout tests also check 1920 × 1080, 844 × 390, 200% text, long links, late fonts and the last article link.
 
 ## Local startup measurements
 
-Run `node tools/measure.mjs` with the production preview at port 4321. Each figure is a median of five new browser contexts at 1920 × 1080 on loopback. First contentful paint is a proxy for first visible text. Runtime readiness is recorded when the front board pixels are copied or the standalone device reports a painted frame. Network figures come from resource timing, sampled 300 ms after fonts and the runtime are ready. Browser lazy image behavior can change the total. These local numbers do not predict hosted network performance.
+Run `node tools/measure.mjs` against the production preview. This run used `SHOWCASE_PORT=4322`. Each value is the median of five fresh contexts at 1920 × 1080 on loopback. The cover reports readiness when it enters autoplay. Tab5 reports readiness after the host completes its first frame. A readiness signal can precede the browser’s first contentful paint. Transfer totals use resource timing 300 ms after fonts and runtime readiness.
 
 | Browser and entry | First contentful paint | Runtime ready | Transferred bytes | Encoded WASM bytes |
 | --- | ---: | ---: | ---: | ---: |
-| Chromium cover | 16 ms | 30 ms | 129,339 | 49,423 |
-| WebKit cover | 22 ms | 38 ms | 150,802 | 49,473 |
-| Chromium Tab5 | 16 ms | 83 ms | 999,235 | 527,785 |
-| WebKit Tab5 | 20 ms | 93 ms | 658,832 | 528,203 |
+| Chromium cover | 36 ms | 28 ms | 204,323 | 49,116 |
+| WebKit cover | 23 ms | 52 ms | 269,272 | 49,153 |
+| Chromium Tab5 | 44 ms | 120 ms | 713,187 | 545,862 |
+| WebKit Tab5 | 42 ms | 133 ms | 778,548 | 546,293 |
 
-Raw binaries were 112,014 bytes for the games and 3,055,500 bytes for Tab5. Tab5 loads independently, with a 953,414 byte recording requested only inside its music experience. The cover avoids downloading the two article figures at startup.
+Raw binaries measured 111,832 bytes for the games and 3,105,386 bytes for Tab5. The [motion review](../rework-motion-engine/review.md) records the wheel replays separately.
 
-## Visual and input review
+## Open checks
 
-- At 1920 × 1080 the cover lines start at y=185 and y=416. The 360 px deck centers on (503,715). The count centers on (1856,1038). Reviewed both card positions, the initial disc, the intermediate reveal, reversal and the settled device. The rest of the article now waits for its heading and intro during the reveal.
-- The Figma device placeholder is filled with the real 128:80 shell and a 16:9 LCD. The page count reflects two published chapters. Future circle, watch and portrait compositions were checked as layout fixtures. They are absent from the public menu.
-- Tested 1920 × 1080, 1366 × 768, 360 × 800 and 844 × 390, including 200% text sizing and long links. Compact screens stack the device before the article. The illustrated copy uses two local screenshots and a rich intro that enters as a group.
-- Tested a mouse drag, loss of capture, a quick throw, keyboard play, emulated touch, wheel reversals and decaying scroll deltas. Physical trackpad tuning remains open. On hardware, start a two-finger scroll over the note, coast to its top, lift, then swipe again to return to the cover. Check a quick reversal and confirm a single gesture never skips a chapter.
-- The workflow is manual. No deployment, repository settings change or library changes were made. Confirm upstream artwork and audio provenance before public release. The pinned Tab5 tree has no separate recording credit for `canon_in_d.mp3`.
+- [Task 6.3](tasks.md) needs a physical trackpad. Scroll to the top of the note, let inertia finish, lift and swipe again. Confirm the second gesture returns to the cover, the selected game opens in autoplay and a quick reversal can cancel a turn.
+- Before publishing, confirm upstream artwork and audio provenance. The pinned Tab5 tree has no separate recording credit for `canon_in_d.mp3`. No deployment or repository settings change was performed.
