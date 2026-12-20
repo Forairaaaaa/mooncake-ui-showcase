@@ -27,10 +27,11 @@ test('all published scenes expose their layers before device startup',async ({br
   })))
   expect(layers).toEqual([
     {id:'cover', title:'MooncakeUI showcase', panels:1, articles:0},
+    {id:'ipod', title:'iPod', panels:1, articles:1},
+    {id:'monica', title:'Monica', panels:1, articles:1},
     {id:'tab5', title:'Tab5', panels:1, articles:1},
     {id:'stopwatch', title:'Stopwatch', panels:1, articles:1},
-    {id:'ipod', title:'iPod', panels:1, articles:1},
-    {id:'games', title:'Arcade', panels:1, articles:1},
+    {id:'arcade', title:'Arcade', panels:1, articles:1},
   ])
   await page.close()
 })
@@ -68,11 +69,12 @@ test('a cold chapter displays the initial LCD until its renderer paints',async (
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
-  for (const id of ['tab5','stopwatch','ipod']) {
+  for (const id of ['ipod','tab5','stopwatch']) {
     let release!: () => void
     const gate = new Promise<void>(resolve => release = resolve)
     await page.route('**/*.wasm*',async route => { await gate; await route.continue() })
-    await page.keyboard.press('PageDown')
+    await page.locator('summary').click()
+    await page.locator('nav a[href="#'+id+'"]').click()
     const device = page.locator('#'+id+' .device')
     const status = device.locator('[role=status]')
     try {
@@ -82,8 +84,9 @@ test('a cold chapter displays the initial LCD until its renderer paints',async (
       } else {
         const frame = status.locator('img')
         await expect(frame).toBeVisible()
-        expect(await frame.evaluate((img: HTMLImageElement) =>
-          img.naturalWidth === img.closest('.device')!.querySelector('canvas')!.width)).toBe(true)
+        // The first iPod visit comes straight from the cover, with no warmed poster.
+        const width = await device.locator('canvas').evaluate((el:HTMLCanvasElement) => el.width)
+        await expect(frame).toHaveJSProperty('naturalWidth',width)
       }
       await expect(status.locator('span')).toHaveCSS('opacity','1')
       await expect(status).toHaveAttribute('data-slow','')

@@ -11,7 +11,7 @@ async function sample(page, deltas) {
   return page.evaluate(async deltas => {
     const next = () => new Promise(resolve => requestAnimationFrame(resolve))
     const root = document.documentElement
-    const page = document.querySelector('#tab5')
+    const page = document.querySelector('#ipod')
     const device = page.querySelector('.device')
     const count = document.querySelector('.count')
     const frames = [], changes = []
@@ -26,7 +26,7 @@ async function sample(page, deltas) {
         changes.push(time)
         radius = clip
       }
-      if (!root.hasAttribute('data-busy') && location.hash === '#tab5') unlocked ??= time
+      if (!root.hasAttribute('data-busy') && location.hash === '#ipod') unlocked ??= time
       if (device.hasAttribute('data-ready')) painted ??= time
     })
     observer.observe(root,{attributes:true,childList:true,subtree:true,

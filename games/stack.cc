@@ -28,17 +28,32 @@ std::array<Cell, 4> Piece::Cells() const {
   return cells;
 }
 
+namespace {
+// Give each shape the same odds, then choose a flat bottom for the opening
+// composition. The L has two such poses. The T rests on its crossbar.
+Piece OpeningPiece(uint32_t& seed) {
+  const int shape = Pick(seed, 4);
+  if (shape == 1) return {shape, Pick(seed, 2)};
+  if (shape == 2) return {shape, 1};
+  return {shape};
+}
+}
+
 void Stack::Start(uint32_t round_seed) {
   *this = {};
   seed = round_seed;
   rows.fill(0);
   // Start with a grounded piece and one in flight, leaving room to steer either way.
-  Piece base{Pick(seed, 4), Pick(seed, 4), 2 + Pick(seed, kWidth - 4), 2};
+  auto base = OpeningPiece(seed);
+  base.x = 2 + Pick(seed, kWidth - 4);
+  base.y = 2;
   while (Fits(base)) ++base.y;
   --base.y;
   for (const auto& [x, y] : base.Cells()) rows[y] |= 1u << x;
-  piece = {Pick(seed, 4), Pick(seed, 4), 4 + Pick(seed, kWidth - 8), 6 + Pick(seed, 5)};
-  next = Piece{Pick(seed, 4)};
+  piece = OpeningPiece(seed);
+  piece.x = 4 + Pick(seed, kWidth - 8);
+  piece.y = 6 + Pick(seed, 5);
+  next = OpeningPiece(seed);
 }
 
 bool Stack::Fits(const Piece& candidate) const {

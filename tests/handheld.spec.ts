@@ -4,7 +4,7 @@ test.use({ reducedMotion: 'reduce', hasTouch: true })
 
 async function openDevice(page: Page, name: string) {
   await page.goto('./#' + name)
-  const device = page.locator('#' + name + ' .handheld')
+  const device = page.locator('#' + name + ' .device')
   await expect(device).toHaveAttribute('data-ready', '')
   await page.evaluate(() => document.fonts.ready)
   return device
@@ -100,7 +100,7 @@ test('Click Wheel and keyboard browse the real track list and return to the shel
   await expect.poll(selectedRow).toBe(-1)
   await expect(page).toHaveURL(/#ipod$/)
   await page.mouse.wheel(0,-530)
-  await expect(page).toHaveURL(/#stopwatch$/)
+  await expect(page).toHaveURL(/#cover$/)
 })
 
 test('the watch touchscreen, pushers and keyboard share a timer and split list', async ({page}) => {
@@ -172,7 +172,7 @@ test('only the active handheld loads, retries and accepts input', async ({page})
   await expect(page.locator('.handheld[data-ready]')).toHaveCount(1)
 })
 
-for (const name of ['ipod','stopwatch']) {
+for (const name of ['ipod','monica','stopwatch']) {
   test(name + ' steadies during a press and returns to floating after release outside', async ({page}) => {
     await page.emulateMedia({ reducedMotion:'no-preference' })
     const device = await openDevice(page, name)
@@ -181,7 +181,7 @@ for (const name of ['ipod','stopwatch']) {
     const {x,y,width,height} = (await device.boundingBox())!
     await page.mouse.move(x + width/2, y + height/2)
     await expect(face).toHaveCSS('transform','none')
-    const button = device.locator(name === 'ipod' ? '.center-key' : '.pusher-b')
+    const button = device.locator('.center-key,.wreath,.pusher-b')
     const box = (await button.boundingBox())!
     await page.mouse.move(box.x + box.width/2, box.y + box.height/2)
     await page.mouse.down()

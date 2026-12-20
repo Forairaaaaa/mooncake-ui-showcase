@@ -38,7 +38,7 @@ test('the opening title leads the deck once, then only the game replays',async (
   expect(await copy.evaluate(el=>getComputedStyle(el).animation))
     .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
   await page.keyboard.press('PageDown')
-  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page).toHaveURL(/#ipod$/)
   await page.keyboard.press('PageUp')
   await expect(page).toHaveURL(/#cover$/)
   await expect(deck).toHaveAttribute('data-starting','')
@@ -80,7 +80,7 @@ test('a light step holds its preview and the next step continues from there',asy
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
-    const section = document.querySelector<HTMLElement>('#tab5')!
+    const section = document.querySelector<HTMLElement>('#ipod')!
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}))
     const clips = []
     for (let i=0; i<7; ++i) {
@@ -91,17 +91,17 @@ test('a light step holds its preview and the next step continues from there',asy
   })
   expect(new Set(clips).size).toBeGreaterThan(3)
   // With 600px per turn, 100px reaches the end of the initial 50px arc.
-  const radius = () => page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))
+  const radius = () => page.locator('#ipod').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))
   await expect.poll(radius).toBeGreaterThan(50)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
-  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('.device[data-ready]')).toHaveCount(0)
   await expect(page.locator('.current')).toHaveText('Cover')
   // 330px on its own would stop well short of the 70% arrival threshold.
   await page.mouse.wheel(0,330)
-  await expect(page).toHaveURL(/#tab5$/)
-  await expect(page.locator('#tab5 article h2')).toHaveCount(1)
-  await expect(page.locator('#tab5 article p').first()).toHaveCSS('clip-path','none')
-  await expect(page.locator('#tab5')).toBeFocused()
+  await expect(page).toHaveURL(/#ipod$/)
+  await expect(page.locator('#ipod article h2')).toHaveCount(1)
+  await expect(page.locator('#ipod article p').first()).toHaveCSS('clip-path','none')
+  await expect(page.locator('#ipod')).toBeFocused()
 })
 
 test('a long wheel tail is consumed while the destination is usable',async ({page})=>{
@@ -111,13 +111,13 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
   const data = await page.evaluate(async ()=>{
     const previous = history.length
     const steps = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
-    const chapter = document.querySelector<HTMLElement>('#tab5')!
+    const chapter = document.querySelector<HTMLElement>('#ipod')!
     let arrived = false, consumed = true
     // Keep sending the inertia tail through the independent landing.
     for (let i = 0; i < 150; i++) {
       const deltaY = steps[i] ?? 1
       await new Promise(requestAnimationFrame)
-      if (!chapter.inert && location.hash === '#tab5') arrived = true
+      if (!chapter.inert && location.hash === '#ipod') arrived = true
       const handled = !document.body.dispatchEvent(
         new WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true}))
       if (arrived && !handled) consumed = false
@@ -127,11 +127,11 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
   })
   expect(data).toEqual({arrived:true,consumed:true,entries:1,offset:0})
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
-  await expect(page.locator('iframe')).toHaveCount(1)
+  await expect(page.locator('.device[data-ready]')).toHaveCount(1)
   await page.waitForTimeout(200)
   await page.mouse.move(1260,560)
   await page.mouse.wheel(0,160)
-  await expect.poll(()=>page.locator('#tab5').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  await expect.poll(()=>page.locator('#ipod').evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
 })
 
 test('motion preference can finish one card throw and clear idle effects',async ({page})=>{
@@ -149,7 +149,7 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await expect(deck).toHaveAttribute('data-face','1')
   await expect(page.locator('#cover .board').first()).toHaveCSS('translate','none')
   await expect(page.locator('#cover .board').first()).toHaveCSS('will-change','auto')
-  await expect(page.locator('.count')).toHaveText('1/5')
+  await expect(page.locator('.count')).toHaveText('1/6')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
@@ -166,16 +166,16 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
   })
   await page.waitForTimeout(640)
   await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','manual')
-  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('.device[data-ready]')).toHaveCount(0)
   await expect(page.locator('h1 span').first()).toHaveCSS('opacity','1')
   await expect(page.locator('html')).not.toHaveAttribute('data-busy','')
   await page.keyboard.press('PageDown')
-  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page).toHaveURL(/#ipod$/)
   await page.locator('.brand').click()
   await page.goBack()
   await page.waitForTimeout(650)
   await expect(page.locator('#cover')).toBeVisible()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('.device[data-ready]')).toHaveCount(0)
   await expect(page.locator('section:not([inert])')).toHaveCount(1)
 })
 
@@ -184,7 +184,7 @@ test('the incoming title, note and panel move together without animating their c
   await page.waitForSelector('#cover .deck[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
-    const page = document.querySelector<HTMLElement>('#tab5')!
+    const page = document.querySelector<HTMLElement>('#ipod')!
     const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.display span,article > *')]
     const layers = [...page.querySelectorAll<HTMLElement>('[data-layer]')]
     for (let i = 0; i < 6; i++) {
@@ -232,7 +232,7 @@ test('the Stopwatch grain stays beside the case as the title scrolls past', asyn
   await page.locator('#stopwatch').evaluate(el=>el.scrollTop=90)
   await expect.poll(maskY).toBeCloseTo(atRest,1)
   await page.keyboard.press('PageDown')
-  await expect(page).toHaveURL(/#ipod$/)
+  await expect(page).toHaveURL(/#arcade$/)
   await page.goBack()
   await expect(page.locator('#stopwatch')).toBeFocused()
   await expect.poll(maskY).toBeCloseTo(atRest,1)
@@ -244,7 +244,7 @@ test('the Stopwatch grain stays beside the case as the title scrolls past', asyn
 test('each chapter previews a floating frame at the final panel size',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.enhanced')
-  for (const id of ['tab5','stopwatch','ipod','games']) {
+  for (const id of ['ipod','monica','tab5','stopwatch','arcade']) {
     const panel = page.locator('#'+id+' .device-anchor')
     const frame = panel.locator('.panel-placeholder')
     await page.evaluate(()=>document.body.dispatchEvent(new WheelEvent('wheel',{
@@ -282,9 +282,9 @@ test('each chapter previews a floating frame at the final panel size',async ({pa
 for (const forward of [true,false]) {
   test('the same spread and panel retrace a turn starting '+(forward?'below':'above'),async ({page})=>{
     await page.setViewportSize({width:1280,height:750})
-    await page.goto(forward ? './#stopwatch' : './#ipod')
-    const base = page.locator('#stopwatch')
-    const overlay = page.locator('#ipod')
+    await page.goto(forward ? './#ipod' : './#monica')
+    const base = page.locator('#ipod')
+    const overlay = page.locator('#monica')
     const main = page.locator('main')
     await expect(page.locator('section:not([hidden]) .housing')).not.toHaveCSS('transform','none')
     const scrub = async (deltaY:number) => {
@@ -303,13 +303,15 @@ for (const forward of [true,false]) {
     // A full turn spans 600 wheel pixels. Approach the same midpoint from
     // either end. Only the upper page ever owns a scaling device.
     await scrub(forward ? 300 : -300)
-    await expect(page.locator('.handheld[data-ready]')).toHaveCount(1)
+    await expect(page.locator('.device[data-ready]')).toHaveCount(1)
     const incoming = forward ? overlay : base
     const outgoing = forward ? base : overlay
-    await expect(incoming.locator('.first-frame')).toBeHidden()
+    await expect(incoming.locator('.device-anchor')).not.toHaveAttribute('data-started','')
+    if (forward) await expect(incoming.locator('.wreath')).toBeDisabled()
+    else await expect(incoming.locator('.first-frame')).toBeHidden()
     await expect(outgoing.locator('.device')).toHaveAttribute('data-ready','')
-    const watch = await base.locator('canvas').elementHandle()
-    const player = await overlay.locator('canvas').elementHandle()
+    const player = await base.locator('canvas').elementHandle()
+    const watch = await overlay.locator('canvas').elementHandle()
     const behind = await pose()
     const paper = await shift()
     const upper = await shift(overlay)
@@ -366,7 +368,10 @@ for (const forward of [true,false]) {
     await page.keyboard.press(forward ? 'PageDown' : 'PageUp')
     await expect(main).toHaveAttribute('data-navigation','settled')
     await expect(incoming.locator('.device')).toHaveAttribute('data-ready','')
-    for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(false)
+    // The player releases its WebGL canvas. The wreath reuses its 2D canvas.
+    expect(await player.evaluate(el => el.isConnected)).toBe(false)
+    expect(await watch.evaluate(el => el.isConnected)).toBe(true)
+    await expect(outgoing.locator('.device')).not.toHaveAttribute('data-ready','')
     await expect(overlay.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.device-anchor')).toHaveCSS('clip-path','none')
     await expect(overlay.locator('.device-anchor')).toHaveCSS('transform','none')
@@ -376,19 +381,19 @@ for (const forward of [true,false]) {
 
 test('the panel rises and settles without overshoot after a fast wipe',async ({page})=>{
   await page.setViewportSize({width:1280,height:750})
-  await page.goto('./#stopwatch')
-  await page.waitForSelector('#stopwatch .device[data-ready]')
+  await page.goto('./#ipod')
+  await page.waitForSelector('#ipod .device[data-ready]')
   const frames = await page.evaluate(async () => {
-    const paper = document.querySelector<HTMLElement>('#ipod')!
+    const paper = document.querySelector<HTMLElement>('#monica')!
     const panel = paper.querySelector('.device')!
     const main = document.querySelector('main')!
-    const watch = document.querySelector<HTMLElement>('#stopwatch .housing')!
+    const player = document.querySelector<HTMLElement>('#ipod .housing')!
     const frames = []
     document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:1150}))
     for (let i=0; i<240; i++) {
       await new Promise(requestAnimationFrame)
       const m = new DOMMatrix(getComputedStyle(panel).transform)
-      frames.push({clip:paper.style.clipPath,x:m.m41,y:m.m42,roll:m.m12,busy:main.inert,watch:watch.style.transform,
+      frames.push({clip:paper.style.clipPath,x:m.m41,y:m.m42,roll:m.m12,busy:main.inert,player:player.style.transform,
         alpha:Number(getComputedStyle(panel).opacity),scale:Math.hypot(m.m11,m.m12),
         started:!!paper.querySelector('[data-started]')})
       if (frames.at(-1)!.started) break
@@ -406,9 +411,9 @@ test('the panel rises and settles without overshoot after a fast wipe',async ({p
   expect(rise.every((f,i)=>f.scale <= 1 && f.y >= 0 &&
     (!i || (f.scale >= rise[i-1].scale && f.y <= rise[i-1].y)))).toBe(true)
   expect(frames.at(-1)).toMatchObject({started:true,scale:1,y:0})
-  expect(new Set(frames.filter(f=>f.busy).map(f=>f.watch)).size).toBeGreaterThan(5)
-  await expect(page).toHaveURL(/#ipod$/)
-  await expect(page.locator('#ipod canvas')).toHaveCSS('opacity','1')
+  expect(new Set(frames.filter(f=>f.busy).map(f=>f.player)).size).toBeGreaterThan(5)
+  await expect(page).toHaveURL(/#monica$/)
+  await expect(page.locator('#monica canvas')).toHaveCSS('opacity','1')
 })
 
 test('reversing a keyboard turn keeps the current pair and the live Tab5',async ({page})=>{
@@ -417,7 +422,7 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   const screen = await page.locator('#tab5 iframe').elementHandle()
   const entries = await page.evaluate(() => history.length)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '3/5')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '5/6')
   await expect(page.locator('.current')).toHaveText('Stopwatch')
   await page.keyboard.press('PageUp')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')

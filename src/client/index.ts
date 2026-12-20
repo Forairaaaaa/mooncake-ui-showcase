@@ -6,6 +6,7 @@ import { sceneTransition } from './motion/transition'
 import { deck } from './runtime/deck'
 import { attachDevice } from './runtime/tab5'
 import { attachHandheld } from './runtime/handheld'
+import { attachMonica } from './runtime/monica'
 
 const main = document.querySelector('main')!
 function alignInk() {
@@ -36,7 +37,8 @@ chapters(main, scenes, {
         if (poster) poster.loading = 'eager'
       }
     }
-    const attach = device?.dataset.kind ? attachHandheld : attachDevice
+    const attach = device?.dataset.kind === 'monica' ? attachMonica
+      : device?.dataset.kind ? attachHandheld : attachDevice
     const dispose = device && attach(device)
     return () => {
       scene.panel.removeAttribute('data-started')

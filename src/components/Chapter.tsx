@@ -3,6 +3,7 @@ import { renderToString } from 'preact-render-to-string'
 import { demos, themes, type Story } from '../catalog.ts'
 import { Deck } from './Deck.tsx'
 import { Handheld } from './Handheld.tsx'
+import { Monica } from './Monica.tsx'
 import { Panel } from './Panel.tsx'
 import { Tab5 } from './Tab5.tsx'
 
@@ -12,6 +13,15 @@ interface Props {
   copy: string
   base: string
   src: string
+}
+
+function Demo({story, base, src}: Pick<Props, 'story' | 'base' | 'src'>) {
+  switch (story.demo) {
+    case 'arcade': return <Panel><Deck first="Bricks" chapter={story.slug}/></Panel>
+    case 'monica': return <Monica src={base + src}/>
+    case 'tab5': return <Tab5 src={base + src}/>
+    default: return <Handheld kind={story.demo} base={base} src={src}/>
+  }
 }
 
 export function Chapter({story, body, copy, base, src}: Props) {
@@ -53,11 +63,7 @@ export function Chapter({story, body, copy, base, src}: Props) {
           style={{'--title-scale': titleScale}}>
           <span>{title}</span>
         </div>
-        {demo === 'games' ? (
-          <Panel>
-            <Deck first="Bricks" chapter={slug}/>
-          </Panel>
-        ) : demo === 'tab5' ? <Tab5 src={base + src}/> : <Handheld kind={demo} base={base} src={src}/>}
+        <Demo story={story} base={base} src={src}/>
         <article data-layer="body" aria-labelledby={headingId} tabIndex={0}
           dangerouslySetInnerHTML={{__html: article}}/>
       </div>

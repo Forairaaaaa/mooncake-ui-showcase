@@ -7,6 +7,7 @@ const dir = mkdtempSync('build/staging-')
 cpSync('dist',dir,{recursive:true})
 checkSite(dir)
 for (const file of [
+  'monica/spring-wreath.webp','monica/COPYING.txt','monica/Open-Sans.txt','monica/NOTICE.txt',
   'notices/gsap.txt','notices/montserrat.txt','notices/stopwatch.txt','notices/stopwatch-fonts.txt',
   'demos/games-'+pins.moon+'/games.wasm',
   'demos/ipod-'+pins.moon+'/mcui_example.wasm',

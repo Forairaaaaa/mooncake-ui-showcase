@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstdlib>
 #include <memory>
@@ -323,12 +324,19 @@ void TestOpenings() {
   using namespace showcase;
   Stack stack;
   Trail trail;
+  const auto flat = [](const Piece& piece) {
+    const auto cells = piece.Cells();
+    const auto bottom = std::max_element(cells.begin(), cells.end(),
+        [](Cell a, Cell b) { return a.y < b.y; })->y;
+    return std::count_if(cells.begin(), cells.end(), [bottom](Cell p) { return p.y == bottom; }) >= 2;
+  };
   unsigned shapes = 0, previews = 0, directions = 0;
   for (uint32_t i = 0; i < 512; ++i) {
     const uint32_t seed = i * 2654435761u;
     stack.Start(seed);
     assert(stack.score == 0 && stack.Fits(stack.piece) && stack.Fits(stack.next));
-    assert(stack.rows.back() != 0);
+    assert(std::popcount(stack.rows.back()) >= 2);
+    assert(flat(stack.piece) && flat(stack.next));
     int count = 0;
     for (const auto row : stack.rows) {
       assert((row & ~Stack::kFull) == 0);

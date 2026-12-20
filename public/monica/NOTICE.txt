@@ -1,0 +1,22 @@
+Spring Wreath for Monica
+
+A Botanical Wreath, Loading by Nastya Mitko
+https://lottiefiles.com/nastyamitko
+https://lottiefiles.com/free-animation/a-botanical-wreath-loading-CJUS86nLib
+The animation and its converted frames in spring-wreath.webp are distributed under
+the Lottie Simple License (FL 9.13.21), copyright © 2021 Design Barn Inc.
+https://lottiefiles.com/page/license
+
+Monica watch face firmware, copyright 2023 Forairaaaaa
+The 27 LVGL frames were converted to a lossless WebP sprite sheet in December 2026.
+The firmware source is distributed under the GNU General Public License v3.0 (COPYING.txt).
+https://github.com/Forairaaaaa/Monica/tree/c4821e68b4b6c4ee79e1f4263bf0791ee2b9b50a/Firmware/SourceCode/components/mooncake/src/builtin_apps
+
+The bitmap glyphs below the frames are Open Sans Medium and Open Sans Medium Italic.
+Copyright 2020 The Open Sans Project Authors. SIL Open Font License 1.1 (Open-Sans.txt).
+
+Repacking instructions and script
+https://github.com/Forairaaaaa/mooncake-ui-showcase/blob/main/tools/pack-monica.mjs
+
+The Friends still used in the accompanying article is credited to Warner Bros. via AlloCiné.
+https://www.allocine.fr/diaporamas/cinema/diaporama-18678971/

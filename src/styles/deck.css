@@ -1,4 +1,4 @@
-.composition, [data-demo=games] .device-anchor { --fan-step: 10.55% }
+.composition, [data-demo=arcade] .device-anchor { --fan-step: 10.55% }
 .deck {
   position: absolute;
   top: calc(50% + 1.46cqw);
@@ -179,11 +179,11 @@
     translate: calc(-1 * var(--fan-step)) 0;
   }
 }
-[data-demo=games] .device-anchor {
+[data-demo=arcade] .device-anchor {
   --panel-width: min(52.2%, 42.3dvh, 26.1rem);
   --shadow-strength: calc(2 / 3 * 2 / 3);
 }
-[data-demo=games] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
+[data-demo=arcade] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
 .device-anchor .deck {
   position: relative;
   inset: auto;

@@ -1,6 +1,6 @@
 ---
 slug: ipod
-order: 3
+order: 1
 draft: false
 title: iPod
 heading: iPod classic Cover Flow

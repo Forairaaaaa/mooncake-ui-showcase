@@ -140,10 +140,10 @@ test('the full card stack is centred in Arcade and on narrow covers',async ({pag
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   await page.waitForSelector('.enhanced')
-  for (const id of ['cover','games']) {
-    if (id === 'games') {
+  for (const id of ['cover','arcade']) {
+    if (id === 'arcade') {
       await page.locator('summary').click()
-      await page.locator('nav a[href="#games"]').click()
+      await page.locator('nav a[href="#arcade"]').click()
     }
     const deck = page.locator('#'+id+' .deck')
     for (const [width,height] of [[320,568],[390,844],[768,1024],[1440,900],[1920,1080]]) {
@@ -182,20 +182,21 @@ test('resting shadows share the iPod diffusion and drop across case sizes',async
   for (const size of [{width:1280,height:750},{width:390,height:844}]) {
     await page.setViewportSize(size)
     const shadows = []
-    for (const id of ['ipod','tab5','stopwatch','games']) {
+    const ink = {ipod:.32, monica:.32, tab5:.32, stopwatch:.34, arcade:.24 * 2/3}
+    for (const [id, strength] of Object.entries(ink)) {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+id+'"]').click()
-      shadows.push(await page.locator('#'+id+' .shadow').evaluate(el=>{
+      const shadow = await page.locator('#'+id+' .shadow').evaluate(el=>{
         const box = el.getBoundingClientRect()
         const device = el.parentElement!.getBoundingClientRect()
         const css = getComputedStyle(el)
         const alpha = parseFloat(css.backgroundColor.split(',')[3])
         return {alpha,blur:css.filter,drop:box.bottom-device.bottom,inset:box.left-device.left}
-      }))
+      })
+      expect(shadow.alpha, id).toBeCloseTo(strength * 2/3, 2)
+      shadows.push(shadow)
     }
     const [ipod,...others] = shadows
-    const ink = [.32,.32,.34,.24 * 2/3]
-    shadows.forEach((shade,i) => expect(shade.alpha).toBeCloseTo(ink[i]*2/3,2))
     expect(ipod.blur).toMatch(/^blur\(/)
     expect(ipod.drop).toBeGreaterThan(0)
     for (const shade of others) {
@@ -316,9 +317,9 @@ test('headlines use measured width and accept a per-story override',async ({page
   await expect(title).toHaveCSS('text-align','right')
 })
 
-test('the three Page 123 titles share a baseline and the watch overlaps the last letter', async ({page}) => {
+test('the device headings share a baseline and the watches follow their reference layouts', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
-  for (const slug of ['tab5','ipod','stopwatch']) {
+  for (const slug of ['ipod','monica','tab5','stopwatch']) {
     await page.goto('./#'+slug)
     const chapter = page.locator('#'+slug)
     await expect(chapter).toBeVisible()
@@ -337,7 +338,14 @@ test('the three Page 123 titles share a baseline and the watch overlaps the last
       expect(box.height).toBeCloseTo(300*scale,0)
       expect(box.y).toBeCloseTo(height/2 - 437*scale,0)
       expect(heading.y).toBeCloseTo(height/2 - 145*scale,0)
-      expect(heading.x).toBeCloseTo((slug === 'stopwatch' ? 136 : 1070)*scale,0)
+      expect(heading.x).toBeCloseTo((slug === 'stopwatch' || slug === 'monica' ? 136 : 1070)*scale,0)
+      if (slug === 'monica') {
+        const watch = (await chapter.locator('.device').boundingBox())!
+        expect(watch.width).toBeCloseTo(355*scale,0)
+        expect(watch.height).toBeCloseTo(437*scale,0)
+        expect(watch.x).toBeCloseTo(1285*scale,0)
+        expect(watch.y + watch.height / 2).toBeCloseTo(height / 2,0)
+      }
       if (slug === 'stopwatch') {
         const watch = (await chapter.locator('.device').boundingBox())!
         expect(box.x+box.width).toBeGreaterThan(watch.x + .4*watch.width)

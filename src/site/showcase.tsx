@@ -34,7 +34,8 @@ export function renderShowcase(base: string) {
   const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data)]
   const papers = Object.fromEntries(stories.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
   const demos = {
-    games: base + 'demos/games-' + revisions.moon + '/games.js',
+    monica: 'monica/spring-wreath.webp',
+    arcade: base + 'demos/games-' + revisions.moon + '/games.js',
     // Vite dev resolves a directory URL to the showcase rather than the public iframe.
     tab5: 'demos/tab5-' + revisions.tab5 + '/index.html',
     ipod: 'demos/ipod-' + revisions.moon + '/mcui_example.js',
@@ -44,7 +45,7 @@ export function renderShowcase(base: string) {
   const markup = renderToString(
     <>
       <Masthead chapters={chapters} />
-      <main data-games={demos.games}>
+      <main data-games={demos.arcade}>
         <section id="cover" data-title="Cover" tabIndex={-1} aria-labelledby="cover-title">
           <a class="github" href="https://github.com/Forairaaaaa/mooncake-ui-showcase" target="_blank" rel="noopener noreferrer"
             aria-label="GitHub" title="Open the showcase repository in a new tab">

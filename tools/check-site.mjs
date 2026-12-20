@@ -23,6 +23,8 @@ export function checkSite(dir) {
     file('notices/' + name + '.txt')
   }
   if (staged.coverFlow?.interTight) file('notices/inter-tight.txt')
+  for (const name of ['spring-wreath.webp','COPYING.txt','Open-Sans.txt','NOTICE.txt']) file('monica/' + name)
+  if (!html.includes(base + 'monica/spring-wreath.webp')) throw Error('Wrong Monica asset base')
   const expected = JSON.parse(readFileSync('package.json','utf8')).dependencies.gsap
   if (staged.gsap !== expected || !readFileSync(file('notices/gsap.txt'),'utf8').includes(expected)) {
     throw Error('GSAP version or notice mismatch')

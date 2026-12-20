@@ -162,3 +162,38 @@
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
   [data-demo=stopwatch] .device-anchor { --panel-width: min(75%, 45dvh, 23rem) }
 }
+
+/* The Monica spread places the 355 × 437 case slightly outside the column centre. */
+[data-demo=monica] .device-anchor {
+  --panel-width: min(42.01%, 41.7dvh, 26.42rem);
+  margin-inline: 5.06cqw -5.06cqw;
+}
+[data-kind=monica] { aspect-ratio: 355 / 437 }
+[data-kind=monica] :is(.housing, .shadow) { border-radius: 20% / 16.25% }
+[data-kind=monica] .housing {
+  display: grid;
+  place-items: center;
+  background: #3d3d3d;
+  box-shadow: inset 0 1px 1px #ffffff40, inset 0 -1px 2px #0009;
+}
+[data-kind=monica] :is(.wreath,.load-status) {
+  width: 97%;
+  height: 97.56%;
+  background: black;
+  border-radius: 19% / 15.36%;
+}
+.wreath {
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 1px #151515, inset 0 1px 2px #ffffff40;
+  -webkit-tap-highlight-color: transparent;
+}
+.wreath canvas { display: block; width: 92%; height: auto; border-radius: 16% / 13% }
+[data-kind=monica] .load-status { text-align: center }
+[data-kind=monica] .load-status:not([data-slow]):has(button[hidden]) { visibility: hidden }
+@media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
+  [data-demo=monica] .device-anchor {
+    --panel-width: min(68%, 36dvh, 20rem);
+    margin-inline: auto;
+  }
+}

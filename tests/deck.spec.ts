@@ -57,8 +57,8 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
 })
 
 test('each Arcade card keeps its own paper colour when it moves to the front',async ({page}) => {
-  await page.goto('./#games')
-  const deck = page.locator('#games .deck')
+  await page.goto('./#arcade')
+  const deck = page.locator('#arcade .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
   const paper = [[232,240,255], [232,226,252], [223,245,232]]
   expect(await deck.locator('.board').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none')
@@ -172,7 +172,7 @@ test('one canvas, a fresh opening on every swap and a single takeover cue',async
     await expect(page.locator('#cover .score')).toHaveCSS('font-family',/Lora/)
     await expect(page.locator('#cover .score')).toHaveText(/^\d{3,6}$/)
   }
-  await expect(page.locator('.count')).toHaveText('1/5')
+  await expect(page.locator('.count')).toHaveText('1/6')
 })
 
 test('both key groups and the caption fit small screens during the pop',async ({page})=>{
@@ -411,7 +411,7 @@ for (const [turns,name] of ['Stack','Trail','Bricks'].entries()) {
     await page.keyboard.press('ArrowRight')
     await expect(deck).toHaveAttribute('data-state','manual')
     await page.keyboard.press('PageDown')
-    await page.waitForSelector('#tab5 .device[data-ready]')
+    await page.waitForSelector('#ipod .device[data-ready]')
     await page.mouse.move(12,300)
     await page.mouse.wheel(0,-650)
     await expect(page).toHaveURL(/#cover$/)
@@ -599,8 +599,8 @@ test('Bricks moves continuously before and after taking control',async ({page})=
   await page.clock.install({time:start})
   await page.clock.pauseAt(new Date(+start+1000))
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('./#games')
-  const cards = page.locator('#games .cards')
+  await page.goto('./#arcade')
+  const cards = page.locator('#arcade .cards')
   await expect(cards).toHaveAttribute('data-game','Bricks')
   const ballY = () => cards.locator('canvas').evaluate((el:HTMLCanvasElement)=>{
     const rgba = el.getContext('2d')!.getImageData(0,0,360,360).data
@@ -636,8 +636,8 @@ test('Bricks holds move continuously, reverse immediately and stop on release',a
   await page.clock.install({time:start})
   await page.clock.pauseAt(new Date(+start+1000))
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('./#games')
-  const cards = page.locator('#games .cards')
+  await page.goto('./#arcade')
+  const cards = page.locator('#arcade .cards')
   await expect(cards).toHaveAttribute('data-game','Bricks')
   const paddle = () => paddleLeft(cards)
   const first = await paddle()
@@ -704,10 +704,10 @@ test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',a
   page.on('request', request => {
     if (request.url().includes('games.wasm')) downloads.push(request.url())
   })
-  await page.goto('./#games')
-  const games = page.locator('#games .deck')
+  await page.goto('./#arcade')
+  const games = page.locator('#arcade .deck')
   const cards = games.locator('.cards')
-  await expect(page.locator('.count')).toHaveText('5/5')
+  await expect(page.locator('.count')).toHaveText('6/6')
   await expect(cards).toHaveAttribute('data-game','Bricks')
   await expect(games.locator('.board')).toHaveCount(3)
   for (const board of await games.locator('.board').all()) {
@@ -715,9 +715,9 @@ test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',a
     await expect(board).toHaveCSS('outline-offset','-1px')
   }
   await expect(games.locator('canvas')).toHaveCount(1)
-  await expect(page.locator('#games .display')).toHaveCSS('text-align','right')
+  await expect(page.locator('#arcade .display')).toHaveCSS('text-align','right')
   const deckBox = (await cards.boundingBox())!
-  const noteBox = (await page.locator('#games article').boundingBox())!
+  const noteBox = (await page.locator('#arcade article').boundingBox())!
   expect(deckBox.x + deckBox.width).toBeLessThan(noteBox.x)
   await expect(cards).toHaveAttribute('data-score',/^[1-9]/)
   await page.keyboard.press('d')
@@ -730,7 +730,7 @@ test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',a
   }
   await page.locator('.brand').click()
   await expect(page.locator('#cover .cards')).toHaveAttribute('data-game','Stack')
-  await expect(page.locator('#games')).toBeHidden()
+  await expect(page.locator('#arcade')).toBeHidden()
   await page.goBack()
   await expect(cards).toHaveAttribute('data-game','Trail')
   await expect(games).toHaveAttribute('data-starting','')
@@ -746,8 +746,8 @@ test('mobile Bricks accepts edge taps and the last note has two expandable refer
   const start = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({time:start})
   await page.clock.pauseAt(new Date(+start+1000))
-  await page.goto(baseURL + '#games')
-  const games = page.locator('#games')
+  await page.goto(baseURL + '#arcade')
+  const games = page.locator('#arcade')
   const cards = games.locator('.cards')
   await expect(cards).toHaveAttribute('data-game','Bricks')
   await expect(games.locator('.deck')).not.toHaveAttribute('data-starting','')

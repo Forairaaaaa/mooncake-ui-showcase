@@ -1,6 +1,6 @@
 ---
-slug: games
-order: 4
+slug: arcade
+order: 5
 draft: false
 title: Arcade
 titleAlign: right
@@ -11,7 +11,7 @@ description: The three games from the cover, with a couple of notes on the graph
 lang: en
 theme: mint
 side: left
-demo: games
+demo: arcade
 ---
 
 Tap the edge of the next card to switch games. In **Bricks**, tap either side of the card to move the paddle one square, or hold to keep moving. On a keyboard, use the arrow keys or **A** and **D**.

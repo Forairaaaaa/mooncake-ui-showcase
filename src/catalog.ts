@@ -9,6 +9,11 @@ export const themes = {
 }
 
 export const demos = {
+  monica: {
+    url: 'https://github.com/Forairaaaaa/Monica',
+    label: 'Monica watch',
+    link: 'See the original watch',
+  },
   tab5: {
     url: 'https://m5stack.github.io/M5Tab5-UserDemo/',
     label: 'Tab5 touchscreen',
@@ -24,7 +29,7 @@ export const demos = {
     label: 'iPod classic Cover Flow',
     link: 'Explore the Cover Flow source',
   },
-  games: {
+  arcade: {
     url: 'https://github.com/Forairaaaaa/mooncake-ui-showcase/tree/main/games',
     label: 'Game cards',
     link: 'Explore the game code',
@@ -45,7 +50,7 @@ export const story = z.object({
   lang: z.string().min(2),
   theme: z.enum(['ice', 'butter', 'lilac', 'silver', 'mint']),
   side: z.enum(['left', 'right']),
-  demo: z.enum(['tab5', 'stopwatch', 'ipod', 'games']),
+  demo: z.enum(['ipod', 'monica', 'tab5', 'stopwatch', 'arcade']),
 })
 
 export type Story = z.infer<typeof story>

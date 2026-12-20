@@ -28,7 +28,10 @@ test('no script reading order', async ({browser,baseURL}) => {
   await expect(page.locator('#tab5 article h2')).toBeVisible()
   await expect(page.locator('#tab5 .copy-article')).toBeHidden()
   await expect(page.locator('#tab5 .manual-copy')).toBeHidden()
-  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(4)
+  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(5)
+  await expect(page.locator('#monica a[href="https://lottiefiles.com/nastyamitko"]')).toHaveText('Nastya Mitko')
+  await expect(page.locator('#monica a[href$="CJUS86nLib"]')).toBeVisible()
+  await expect(page.locator('#monica article > p').last()).toHaveText('Welcome to the real world!')
   await expect(page.locator('#ipod article a[href="https://github.com/tvillarete/ipod-classic-js"]')).toBeVisible()
   await expect(page.locator('#stopwatch a[href*="1200425056026362058"]')).toBeVisible()
   await expect(page.locator('#ipod article figure img[alt*="turn"]')).toHaveCount(1)
@@ -47,9 +50,9 @@ test('each article copies its Markdown, captions and a clean permalink', async (
     }})
   })
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('./?from=preview#tab5')
-  for (const name of ['tab5','stopwatch','ipod','games']) {
-    if (name !== 'tab5') {
+  await page.goto('./?from=preview#ipod')
+  for (const name of ['ipod','monica','tab5','stopwatch','arcade']) {
+    if (name !== 'ipod') {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+name+'"]').click()
     }
@@ -76,8 +79,8 @@ test('each article copies its Markdown, captions and a clean permalink', async (
     expect(text.endsWith(new URL('#'+name,baseURL).href)).toBe(true)
     await expect(section.locator('.manual-copy')).toBeHidden()
   }
-  expect(copies).toHaveLength(4)
-  await expect(page.locator('#games .copy-article')).not.toHaveAttribute('data-copied','')
+  expect(copies).toHaveLength(5)
+  await expect(page.locator('#arcade .copy-article')).not.toHaveAttribute('data-copied','')
 })
 
 test('a denied clipboard leaves the original selected for manual copy on mobile',async ({browser,baseURL})=>{
@@ -144,11 +147,11 @@ test('a slow photo keeps its exact frame while other figures load',async ({page}
     await delayed
     await route.continue()
   })
-  await page.goto('./#games',{waitUntil:'domcontentloaded'})
-  const photos = page.locator('#games .illustration')
+  await page.goto('./#arcade',{waitUntil:'domcontentloaded'})
+  const photos = page.locator('#arcade .illustration')
   const frame = photos.first().locator('.cross-frame')
   const first = photos.first().locator('img')
-  const caption = page.locator('#games figcaption').first()
+  const caption = page.locator('#arcade figcaption').first()
   await expect(photos.last().locator('img')).toHaveCSS('opacity','1')
   await expect(frame).toHaveCSS('opacity','0.56')
   await expect(first).toHaveCSS('opacity','0')
@@ -163,9 +166,9 @@ test('a slow photo keeps its exact frame while other figures load',async ({page}
 })
 
 test('article photos wait for the panel and return to frames when a turn reverses',async ({page})=>{
-  await page.goto('./#ipod')
+  await page.goto('./#stopwatch')
   const main = page.locator('main')
-  const photos = page.locator('#games .illustration')
+  const photos = page.locator('#arcade .illustration')
   const scrub = async (fraction:number)=>{
     await page.evaluate(f=>document.body.dispatchEvent(new WheelEvent('wheel',{
       deltaY:innerHeight*.8*f, bubbles:true, cancelable:true,
