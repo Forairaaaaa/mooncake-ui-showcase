@@ -34,7 +34,7 @@ test('only the selected thumbnail expands in the article',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#tab5')
   const article = page.locator('#tab5 article')
-  // Exercise the optional MDX controls without publishing sample images.
+  // Exercise the optional figure controls without publishing sample images.
   await article.evaluate(el=>{
     const figure = '<figure data-size="thumbnail"><span class="illustration" style="aspect-ratio:16/9">' +
       '<img width="160" height="90" alt="Sample"></span><figcaption>Sample</figcaption></figure>'

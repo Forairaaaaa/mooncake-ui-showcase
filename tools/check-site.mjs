@@ -32,7 +32,7 @@ export function checkSite(dir) {
   const ipod = 'demos/ipod-' + pins.moon + '/mcui_example'
   const watch = 'demos/stopwatch-' + pins.stopwatch + '/stopwatch'
   const modules = [games+'games',ipod,watch]
-  if (modules.some(path => !html.includes(base + path + '.js')) || !html.includes(base + tab)) {
+  if (modules.some(path => !html.includes(base + path + '.js')) || !html.includes(base + tab + 'index.html')) {
     throw Error('Wrong demo base or revision')
   }
   file(games+'games.js')

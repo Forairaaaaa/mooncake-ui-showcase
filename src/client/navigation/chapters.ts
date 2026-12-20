@@ -1,11 +1,17 @@
 import { gsap } from 'gsap'
-import { reduced, reveal } from './motion'
-import { idle } from './idle'
+import { reduced } from '../motion/preferences'
+import type { Scene, Transition } from '../scenes'
 import { Travel } from './travel'
 import { gestures } from './gestures'
 
-export function chapters(activate: (el: HTMLElement) => void, resetInput: () => void) {
-  const pages = [...document.querySelectorAll<HTMLElement>('main > section')]
+interface ChapterControls {
+  activate(scene: Scene): void
+  resetInput(): void
+  transition(from: Scene, to: Scene, count: HTMLElement): Transition
+}
+
+export function chapters(scenes: Scene[], controls: ChapterControls) {
+  const pages = scenes.map(scene => scene.root)
   const count = document.querySelector<HTMLElement>('.count')!
   const menu = document.querySelector('details')!
   const links = [...menu.querySelectorAll('a')]
@@ -14,8 +20,7 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
   const fromURL = () => Math.max(0, pages.findIndex(p => '#' + p.id === location.hash))
   let index = fromURL(), target = index, scrollTimer = 0
   let turn: Travel | undefined
-  let scene: ReturnType<typeof reveal> | undefined
-  let stopIdle = () => {}
+  let transition: Transition | undefined
   let restored = false
   const active = () => pages[index]
   const valid = (i: number) => i >= 0 && i < pages.length
@@ -38,8 +43,8 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
     } else if (mode !== 'user' && location.hash && '#' + pages[next].id !== location.hash) {
       history.replaceState({offset: 0}, '', '#cover')
     }
-    scene?.reset()
-    scene = undefined
+    transition?.reset()
+    transition = undefined
     delete root.dataset.busy
     menu.open = false
     target = index = next
@@ -61,9 +66,7 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
         page.focus({preventScroll:true})
         document.querySelector('#announcement')!.textContent = page.dataset.title + ', ' + label(index)
       }
-      stopIdle()
-      activate(page)
-      stopIdle = idle(page)
+      controls.activate(scenes[index])
     }
     restored = true
   }
@@ -79,7 +82,7 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
   }
 
   function draw(position: number) {
-    scene?.draw(target > index ? position : 1 - position)
+    transition?.draw(position)
     setCount(position < .5 ? index : target)
   }
 
@@ -88,7 +91,7 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
     const end = turn.advance(Math.min(40,delta))
     if (end !== undefined) {
       settle(end ? target : index)
-    } else if (scene) draw(turn.position)
+    } else if (transition) draw(turn.position)
   }
 
   function start(next: number) {
@@ -96,15 +99,14 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
     if (turn) settle(index)
     clearTimeout(scrollTimer)
     menu.open = false
-    resetInput()
+    controls.resetInput()
     target = next
     turn = new Travel()
     if (!reduced.matches) {
       root.dataset.busy = ''
-      const high = pages[Math.max(index,target)]
       pages[target].hidden = false
       pages[target].scrollTop = 0
-      scene = reveal(high, count)
+      transition = controls.transition(scenes[index], scenes[target], count)
       draw(0)
     }
     gsap.ticker.add(frame)
@@ -159,8 +161,8 @@ export function chapters(activate: (el: HTMLElement) => void, resetInput: () => 
     }
   })
   addEventListener('resize', () => {
-    if (!turn || !scene) return
-    scene.measure()
+    if (!turn || !transition) return
+    transition.measure()
     draw(turn.position)
   })
   reduced.addEventListener('change', () => {

@@ -1,34 +1,32 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 mkdirSync('build',{recursive:true})
 const cwd = mkdtempSync('build/content-')
-for (const item of ['astro.config.mjs','package.json','tsconfig.json','src','tools/upstreams.json']) {
+for (const item of ['index.html','vite.config.ts','package.json','tsconfig.json','src','tools/upstreams.json']) {
   cpSync(item,cwd + '/' + item,{recursive:true})
 }
+symlinkSync(resolve('node_modules'),cwd + '/node_modules','junction')
 const dir = cwd + '/src/stories/alternate'
 cpSync('src/stories/tab5', dir, {recursive:true})
-const fixture = readFileSync(dir + '/index.mdx','utf8')
+writeFileSync(dir + '/sample.svg','<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"></svg>')
+const fixture = readFileSync(dir + '/index.md','utf8')
   .replace('slug: tab5','slug: alternate')
   .replace('order: 1','order: 4')
   .replace('side: left','side: right')
   .replace('theme: ice','theme: lilac')
   .replace('title: Tab5','title: Alternate\ntitleAlign: left\ntitleScale: 0.85') + '\n\n' +
   '> A longer note for layout testing.\n\n'.repeat(20) + `
-import Figure from '../../components/Figure.astro'
+![Sample](./sample.svg#thumbnail "Compact")
 
-export const sample = {src: '/sample', width: 160, height: 90, format: 'png'}
-
-<Figure src={sample} size="thumbnail" alt="Sample" caption="Compact" />
-
-<Figure src={sample} size="full" alt="Sample" caption="Full" />
+![Sample](./sample.svg "Full")
 `
 
 function build(content, invalid) {
-  writeFileSync(dir + '/index.mdx', content)
-  const result = spawnSync(process.execPath,[resolve('node_modules/astro/bin/astro.mjs'),'build'],
+  writeFileSync(dir + '/index.md', content)
+  const result = spawnSync(process.execPath,[resolve('node_modules/vite/bin/vite.js'),'build'],
     {cwd,encoding:'utf8',env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0'}})
   const log = result.stdout + result.stderr
   if (invalid) {
@@ -48,10 +46,16 @@ assert.match(live,/>1\/5</)
 assert.match(live,/<blockquote>/)
 assert.match(live,/<figure data-size="full"/)
 assert.match(live,/<figure data-size="thumbnail"/)
+assert.match(live,/<figcaption>Compact<\/figcaption>/)
+assert.match(live,/width="160" height="90" alt="Sample"/)
+const asset = live.match(/src="\/mooncake-ui-showcase\/(assets\/sample-[^"]+\.svg)"/)
+assert.ok(asset && existsSync(cwd + '/dist/' + asset[1]), 'Missing bundled story image')
 assert.match(live,/data-align="left"[^>]+--title-scale:0.85/)
 build(fixture.replace('order: 4','order: 1'),/Duplicate order in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: tab5'),/Duplicate slug in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: cover'),/slug/)
 build(fixture.replace('demo: tab5','demo: unknown'),/demo/)
-build(fixture.replace(/alt="[^"]+"/,'alt=""'),/needs figure alt text/)
+build(fixture.replace('![Sample]','![]'),/needs figure alt text/)
+build(fixture.replace(' "Compact"',''),/needs figure alt text and caption/)
+build(fixture.replace('./sample.svg','../sample.svg'),/must be local to the story/)
 console.log('Draft, publication and invalid story builds passed')

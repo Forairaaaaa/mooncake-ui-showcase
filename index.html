@@ -1,27 +1,3 @@
----
-import { getCollection } from 'astro:content'
-import { publish, themes } from '../catalog'
-import Masthead from '../components/Masthead.astro'
-import Chapter from '../components/Chapter.astro'
-import Deck from '../components/Deck.astro'
-import revisions from '../../tools/upstreams.json'
-import displayFont from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2?url'
-import readingFont from '@fontsource/lora/files/lora-latin-400-normal.woff2?url'
-import countFont from '@fontsource/libre-baskerville/files/libre-baskerville-latin-700-normal.woff2?url'
-import '@fontsource/cormorant-garamond/latin-700.css'
-import '@fontsource/lora/latin-400.css'
-import '@fontsource/lora/latin-700.css'
-import '@fontsource/lora/latin-700-italic.css'
-import '@fontsource/libre-baskerville/latin-700.css'
-import '../styles/site.css'
-import '../styles/story.css'
-import '../styles/handheld.css'
-import '../styles/deck.css'
-
-const live = publish(await getCollection('stories'))
-const papers = Object.fromEntries(live.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
-const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.data)]
----
 <!doctype html>
 <html lang="en">
   <head>
@@ -29,7 +5,8 @@ const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Play two miniature games and try the interfaces behind MooncakeUI’s design notes." />
     <title>MooncakeUI showcase</title>
-    <script define:vars={{papers}}>
+    <script>
+      const papers = /* chapter-colors */ {}
       const root = document.documentElement
       history.scrollRestoration = 'manual'
       root.classList.add('paged', 'typesetting')
@@ -40,23 +17,15 @@ const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.
         root.style.backgroundColor = ''
       }, {once:true})
     </script>
-    {[displayFont, readingFont, countFont].map(href =>
-      <link rel="preload" as="font" href={href} type="font/woff2" crossorigin="anonymous" />
-    )}
+    <link rel="preload" as="font" href="/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/node_modules/@fontsource/lora/files/lora-latin-400-normal.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/node_modules/@fontsource/libre-baskerville/files/libre-baskerville-latin-700-normal.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/styles/index.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <Masthead chapters={chapters} />
-    <main data-games={import.meta.env.BASE_URL + 'demos/games-' + revisions.moon + '/games.js'}>
-      <section id="cover" data-title="Cover" tabindex="-1" aria-labelledby="cover-title">
-        <div class="composition">
-          <h1 id="cover-title"><span>MooncakeUI</span> <span>showcase</span></h1>
-          <Deck />
-        </div>
-      </section>
-      {live.map(entry => <Chapter entry={entry} />)}
-    </main>
-    <script is:inline>
+    <!-- showcase -->
+    <script>
       // Select the first spread synchronously, before deferred scripts or native fragment scrolling.
       {
         const root = document.documentElement
@@ -82,6 +51,6 @@ const chapters = [{ slug: 'cover', title: 'Cover' }, ...live.map(entry => entry.
         })
       }
     </script>
-    <script src="../client/index.ts"></script>
+    <script type="module" src="/src/client/index.ts"></script>
   </body>
 </html>

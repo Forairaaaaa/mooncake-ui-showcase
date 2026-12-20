@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4331/mooncake-ui-showcase/'
+const server = process.env.SHOWCASE_DEV === '1' ? 'dev' : 'preview'
 export default defineConfig({
   testDir: 'tests',
   workers: 2,
@@ -13,5 +14,5 @@ export default defineConfig({
     }},
     {name:'webkit', use:{browserName:'webkit'}},
   ],
-  webServer: {command: 'npm run preview -- --host 127.0.0.1 --port 4331 --ignore-lock', url: baseURL},
+  webServer: {command: 'npm run ' + server + ' -- --host 127.0.0.1 --port 4331 --strictPort', url: baseURL},
 })

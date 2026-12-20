@@ -147,7 +147,7 @@ for (const story of [false,true]) {
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.setViewportSize(story ? {width:1440,height:900} : {width:390,height:844})
     // Make the static markup paint before the JS bundle and the fonts arrive.
-    await page.route('**/_astro/*.js',async route=>{
+    await page.route('**/assets/*.js',async route=>{
       await new Promise(resolve=>setTimeout(resolve,180))
       await route.continue()
     })

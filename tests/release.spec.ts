@@ -3,14 +3,34 @@ import {test,expect} from '@playwright/test'
 
 test('direct reload loads only the device and local project files',async ({page,baseURL}) => {
   const bad:string[] = []
+  page.on('pageerror', error => bad.push(error.message))
   page.on('response', r => {
     if (!r.url().startsWith(baseURL!) || r.status() >= 400 || r.url().includes('games.wasm')) bad.push(r.url())
   })
   await page.goto('./#tab5')
+  await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
   await page.reload()
   await expect(page.locator('#tab5 .device')).toHaveAttribute('data-ready','',{timeout:12000})
   await expect(page.locator('#tab5 article :is(figure,img)')).toHaveCount(0)
   expect(bad).toEqual([])
+})
+
+test('all published scenes expose their layers before device startup',async ({browser,baseURL}) => {
+  const page = await browser.newPage({javaScriptEnabled:false})
+  await page.goto(baseURL!)
+  const layers = await page.locator('main > section').evaluateAll(sections => sections.map(section => ({
+    id: section.id,
+    title: section.querySelector('[data-layer="title"]')?.textContent?.trim(),
+    panels: section.querySelectorAll('[data-layer="panel"]').length,
+    articles: section.querySelectorAll('article[data-layer="body"]').length,
+  })))
+  expect(layers).toEqual([
+    {id:'cover', title:'MooncakeUI showcase', panels:1, articles:0},
+    {id:'tab5', title:'Tab5', panels:1, articles:1},
+    {id:'stopwatch', title:'Stopwatch', panels:1, articles:1},
+    {id:'ipod', title:'iPod', panels:1, articles:1},
+  ])
+  await page.close()
 })
 
 test('blocked screen, retry and departure',async ({page}) => {
@@ -124,7 +144,7 @@ test('a silent device times out and stale work is removed',async ({page})=>{
     window.setTimeout=((fn:TimerHandler,ms:number,...args:unknown[]) =>
       timer(fn,ms===15000 ? 350 : ms,...args)) as typeof window.setTimeout
   })
-  await page.route('**/tab5-*/',route=>route.fulfill({
+  await page.route('**/tab5-*/index.html',route=>route.fulfill({
     contentType:'text/html',body:'<output>Loading M5Tab5…</output>'
   }))
   await page.goto('./#tab5')

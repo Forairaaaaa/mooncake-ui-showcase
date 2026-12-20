@@ -1,0 +1,9 @@
+@import '@fontsource/cormorant-garamond/latin-700.css';
+@import '@fontsource/lora/latin-400.css';
+@import '@fontsource/lora/latin-700.css';
+@import '@fontsource/lora/latin-700-italic.css';
+@import '@fontsource/libre-baskerville/latin-700.css';
+@import './site.css';
+@import './story.css';
+@import './handheld.css';
+@import './deck.css';

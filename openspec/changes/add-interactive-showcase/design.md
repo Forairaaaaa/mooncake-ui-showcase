@@ -24,7 +24,7 @@ Self-host Cormorant Garamond for display type, Lora for the article and Libre Ba
 
 ### 2. Publish a single static document
 
-Astro renders the cover and published MDX entries as linked sections in document order. The bare project path and `#cover` open the cover. The first case is `#tab5`. The [catalog](../../../src/catalog.ts) filters drafts, checks published identifiers, then sorts entries by order. The menu and count use that same list.
+The [Vite build](../../../src/site/showcase.tsx) renders the cover and published Markdown entries as linked sections in document order. The bare project path and `#cover` open the cover. The first case is `#tab5`. The [catalog](../../../src/catalog.ts) filters drafts, checks published identifiers, then sorts entries by order. The menu and count use that same list.
 
 | Entry fields | Use |
 | --- | --- |
@@ -32,11 +32,11 @@ Astro renders the cover and published MDX entries as linked sections in document
 | `title`, `heading`, `description`, `lang` | Display title, accessible article heading, metadata and language |
 | `titleAlign`, `titleScale` | Auto, left or right alignment and a scale from 0.5 to 1.5. Auto aligns wide words and titles on right-device stories to the left. |
 | `theme`, `side`, `demo` | Registered colour pair, left or right device placement and the registered demo key |
-| MDX body | Selectable prose, links and optional captioned figures |
+| Markdown body | Selectable prose, links and optional captioned figures |
 
-To try a draft, copy [the Tab5 entry](../../../src/stories/tab5/index.mdx) to a separate story folder, set `draft: true` and choose a new slug and order. Use the registered `tab5` demo for layout experiments. The [content fixtures](../../../tests/content.mjs) build an alternate theme, orientation and title treatment outside the live collection.
+To try a draft, copy [the Tab5 entry](../../../src/stories/tab5/index.md) to a separate story folder, set `draft: true` and choose a new slug and order. Use the registered `tab5` demo for layout experiments. The [content fixtures](../../../tests/content.mjs) build an alternate theme, orientation and title treatment outside the live collection.
 
-The live LCD illustrates the Tab5 note. The text invites the reader to open RTC Setting, close it and try GPIO TEST while the panel moves. It links to the mapping geometry and web host. Optional [figures](../../../src/components/Figure.astro) need dimensions, alt text and a caption. A thumbnail expands independently. Full-width figures and text remain readable without scripting.
+The live LCD illustrates the Tab5 note. The text invites the reader to open RTC Setting, close it and try GPIO TEST while the panel moves. It links to the mapping geometry and web host. Optional [figures](../../../src/site/stories.tsx) use local images with alt text and a caption. The build reads dimensions from the source file. A thumbnail expands independently. Full-width figures and text remain readable without scripting.
 
 ### 3. Route gestures and reveal the whole chapter
 
@@ -49,19 +49,19 @@ The live LCD illustrates the Tab5 note. The text invites the reader to open RTC 
 | Tab5 screen | Keep the pointer sequence inside the iframe, including off-screen release after capture. |
 | Vertical wheel or touch outside claimed surfaces | Give scrollable content the whole gesture, including its tail. A fresh outward gesture at the edge can turn one page. |
 
-[Gestures](../../../src/client/gestures.ts) normalize wheel units and preserve native scrolling. [Travel](../../../src/client/travel.ts) groups wheel events across gaps under 160 ms and consumes momentum after a turn settles. Signed movement targets a span of 0.8 viewport heights. A wheel step can commit at 75 CSS px. Touch waits for release and accepts a half-span pull or a deliberate flick. Reversal follows the same path. Explicit navigation starts a 570 ms turn.
+[Gestures](../../../src/client/navigation/gestures.ts) normalize wheel units and preserve native scrolling. [Travel](../../../src/client/navigation/travel.ts) groups wheel events across gaps under 160 ms and consumes momentum after a turn settles. Signed movement targets a span of 0.8 viewport heights. A wheel step can commit at 75 CSS px. Touch waits for release and accepts a half-span pull or a deliberate flick. Reversal follows the same path. Explicit navigation starts a 570 ms turn.
 
-[Motion](../../../src/client/motion.ts) clips the higher-index chapter as a single surface. The radius reaches 50 px at 12% progress, then grows to the farthest viewport corner plus 2 px. Resizing remeasures the count centre and radius at the current progress. Text, cards and tablet keep their layout. Only the clip and the halfway count change during the turn. The [motion design](../rework-motion-engine/design.md) describes scheduling and interruptions.
+[Motion](../../../src/client/motion/transition.ts) clips the higher-index chapter as a single surface. The radius reaches 50 px at 12% progress, then grows to the farthest viewport corner plus 2 px. Resizing remeasures the count centre and radius at the current progress. Text, cards and tablet keep their layout. Only the clip and the halfway count change during the turn. The [motion design](../rework-motion-engine/design.md) describes scheduling and interruptions.
 
-[Chapters](../../../src/client/chapters.ts) saves the departing scroll position, pushes one fragment on a completed user turn and restores the saved offset on history traversal. A reverted turn or card switch leaves history alone. Unknown fragments resolve to the cover. The browser title stays “MooncakeUI showcase”. The settled chapter receives focus and a position announcement. Reduced motion skips the reveal and idle effects. An interrupted turn leaves a single usable chapter.
+[Chapters](../../../src/client/navigation/chapters.ts) saves the departing scroll position, pushes one fragment on a completed user turn and restores the saved offset on history traversal. A reverted turn or card switch leaves history alone. Unknown fragments resolve to the cover. The browser title stays “MooncakeUI showcase”. The settled chapter receives focus and a position announcement. Reduced motion skips the reveal and idle effects. An interrupted turn leaves a single usable chapter.
 
 ### 4. Share one game surface
 
-The front game owns a single 360 × 360 canvas, a score element and one takeover hint. The canvas and score share a 300 px square inside the 320 px card and scale together. Blue Stack starts in front of violet Trail. [Card motion](../../../src/client/card-motion.ts) moves the elements to the incoming card at the depth change. The resting cards keep their individual colours and slants. They drift independently and tilt together toward a hovering mouse.
+The front game owns a single 360 × 360 canvas, a score element and one takeover hint. The canvas and score share a 300 px square inside the 320 px card and scale together. Blue Stack starts in front of violet Trail. [Card motion](../../../src/client/motion/card-motion.ts) moves the elements to the incoming card at the depth change. The resting cards keep their individual colours and slants. They drift independently and tilt together toward a hovering mouse.
 
 **Selection.** Tap the exposed rear edge, press Enter on the focused card or pull sideways. Horizontal travel must exceed 80% of vertical travel. A qualifying pull switches cards at 28% of the width, or at 12% with an outward release speed over 550 px/s. Otherwise the card springs back. The last tap before crossing is held for the incoming game. After crossing, a tap works immediately during the return spring. Reduced motion resolves releases immediately.
 
-**Control.** [Deck](../../../src/client/deck.ts) starts a fresh seeded round on initial load, each swap and cover re-entry. Autoplay makes one move per second after the opening. A tap in the central 30% square takes over without steering. Other taps use the dominant axis. The first eligible input ends the opening. Arrow keys and WASD share the direction map. Enter switches games on the focused card. Escape releases focus. Blur clears held input while manual mode continues.
+**Control.** [Deck](../../../src/client/runtime/deck.ts) starts a fresh seeded round on initial load, each swap and cover re-entry. Autoplay makes one move per second after the opening. A tap in the central 30% square takes over without steering. Other taps use the dominant axis. The first eligible input ends the opening. Arrow keys and WASD share the direction map. Enter switches games on the focused card. Escape releases focus. Blur clears held input while manual mode continues.
 
 **Feedback.** With motion enabled, “Over to You!” sits above the combined key guide. The first direction starts an eight-second delay and both fade together over 250 ms. Later input can highlight keys during that interval. Scoring produces a short directional burst. An ended round flashes twice and starts again in the same mode. Reduced motion skips these effects. A minute of inactivity with no held key starts a new automatic round. A round ending by itself leaves that deadline unchanged.
 
@@ -72,19 +72,19 @@ The front game owns a single 360 × 360 canvas, a score element and one takeover
 | Stack | A/D or left/right slide, W/up rotates clockwise, S/down soft-drops. The 14 × 20 field starts with a grounded piece, a falling piece and a preview. Gravity advances every 600 ms. A blocked descent locks the piece, clears full rows together and awards ten points per row, capped at 999999. A blocked spawn ends the round. |
 | Trail | WASD or arrows steer a four-cell trail seeded with a varying position and direction. The 20 × 20 board advances every 160 ms and accepts two queued perpendicular turns. Pickups grow the trail and add one point. Autoplay stays one cell inside the edge. Manual play can use the full field. An ordinary move can enter the vacating tail. A wall or body collision ends the round and filling the playable area wins. |
 
-The [C++20 renderer](../../../games/renderer.h) links `mcui::render`, uses a 32-bit surface and reuses an RGBA buffer of 518,400 bytes. The [private host](../../../games/wasm_host.cc) exposes Create, Restart, Input, Step, Paint, Length, Ended, Score and Destroy. The [browser adapter](../../../src/client/games.ts) checks the handle and frame bounds, then copies changed pixels into the canvas. A failed load offers retry. Late callbacks cannot reactivate a departed cover.
+The [C++20 renderer](../../../games/renderer.h) links `mcui::render`, uses a 32-bit surface and reuses an RGBA buffer of 518,400 bytes. The [private host](../../../games/wasm_host.cc) exposes Create, Restart, Input, Step, Paint, Length, Ended, Score and Destroy. The [browser adapter](../../../src/client/runtime/games.ts) checks the handle and frame bounds, then copies changed pixels into the canvas. A failed load offers retry. Late callbacks cannot reactivate a departed cover.
 
 ### 5. Embed the Tab5 web renderer
 
-The [device shell](../../../src/components/Tab5.astro) uses a 128:80 bezel and a 16:9 LCD. Its same-origin iframe runs the [local host](../../../tools/tab5.html) with the pinned web build and upstream screen adapter. WebGL2 provides the LCD filter and popup rendering. Software fallback downsamples the framebuffer while retaining the same logical touch coordinates. The shell projection and emulated accelerometer share pitch and yaw. Hover and contact steady the tablet and its shadow.
+The [device shell](../../../src/components/Tab5.tsx) uses a 128:80 bezel and a 16:9 LCD. Its same-origin iframe runs the [local host](../../../tools/tab5.html) with the pinned web build and upstream screen adapter. WebGL2 provides the LCD filter and popup rendering. Software fallback downsamples the framebuffer while retaining the same logical touch coordinates. The shell projection and emulated accelerometer share pitch and yaw. Hover and contact steady the tablet and its shadow.
 
-[Device activation](../../../src/client/tab5.ts) mounts the frame on entry, checks its identity and observes the loading output until the first successful frame. Failure or a 15-second timeout exposes retry and the upstream link. Leaving or retrying disconnects observers, clears the timeout and removes the whole frame. A return creates a fresh device. Article history remains independent.
+[Device activation](../../../src/client/runtime/tab5.ts) mounts the frame on entry, checks its identity and observes the loading output until the first successful frame. Failure or a 15-second timeout exposes retry and the upstream link. Leaving or retrying disconnects observers, clears the timeout and removes the whole frame. A return creates a fresh device. Article history remains independent.
 
 ### 6. Stage and verify the release
 
 Build under `/mooncake-ui-showcase/`. [Upstream pins](../../../tools/upstreams.json) select the game library, Tab5 source and repository-local Emscripten version. Tab5 resolves its own dependencies. The [build script](../../../tools/build-demos.mjs) runs `python3 fetch_repos.py` and `./platforms/web/build.sh` in the pinned checkout. It stages the site build’s Tab5 JS, WASM and audio with the LCD host and a loader revision derived from the JS and WASM.
 
-CMake and Ninja build the games with the same SDK. Astro bundles local fonts and the pinned GSAP client. The staged artifact includes revisioned demo folders and notices. The [site checker](../../../tools/check-site.mjs) validates asset paths, binaries, notices, revisions and the WebGL host contract. The [manual workflow](../../../.github/workflows/pages.yml) validates the artifact before any requested deployment from main.
+CMake and Ninja build the games with the same SDK. Vite bundles local fonts and the pinned GSAP client. The staged artifact includes revisioned demo folders and notices. The [site checker](../../../tools/check-site.mjs) validates asset paths, binaries, notices, revisions and the WebGL host contract. The [manual workflow](../../../.github/workflows/pages.yml) validates the artifact before any requested deployment from main.
 
 ## Risks / Trade-offs
 

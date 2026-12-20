@@ -1,4 +1,4 @@
-import { z } from 'astro/zod'
+import { z } from 'zod'
 
 export const themes = {
   ice: ['#f0f7ff', '#aed3ff'],
@@ -40,7 +40,9 @@ export const story = z.object({
   demo: z.enum(['tab5', 'stopwatch', 'ipod']),
 })
 
-export function publish<T extends { id: string, data: z.infer<typeof story> }>(entries: T[]) {
+export type Story = z.infer<typeof story>
+
+export function publish<T extends { id: string, data: Story }>(entries: T[]) {
   const live = entries.filter(entry => !entry.data.draft)
   for (const field of ['slug', 'order'] as const) {
     const seen = new Map<string | number, string>()

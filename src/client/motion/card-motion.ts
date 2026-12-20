@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import { reduced } from './motion'
+import { reduced } from './preferences'
 
 // Exact damped oscillator. The drag's last velocity carries through the release
 // and the change of depth, including on high refresh rate displays.

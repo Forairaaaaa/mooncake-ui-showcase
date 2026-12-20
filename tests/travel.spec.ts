@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { Travel, WheelBurst } from '../src/client/travel'
+import { Travel, WheelBurst } from '../src/client/navigation/travel'
 
 const inertia = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
 

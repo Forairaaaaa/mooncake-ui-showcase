@@ -18,5 +18,8 @@ for (const file of [
   renameSync(path+'.off',path)
 }
 const index = dir + '/index.html'
-writeFileSync(index,readFileSync(index,'utf8').replaceAll('/mooncake-ui-showcase/', '/'))
+const html = readFileSync(index,'utf8')
+writeFileSync(index,html.replace('tab5-' + pins.tab5 + '/index.html', 'tab5-' + pins.tab5 + '/'))
+assert.throws(() => checkSite(dir), /Wrong demo base/)
+writeFileSync(index,html.replaceAll('/mooncake-ui-showcase/', '/'))
 assert.throws(() => checkSite(dir), /base/)

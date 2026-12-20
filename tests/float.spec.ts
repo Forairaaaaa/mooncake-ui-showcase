@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test'
-import {createMotion, Spring} from '../src/client/float'
+import {createMotion, Spring} from '../src/client/motion/float'
 
 test('Tab5 pose follows the upstream centred board through a hover reversal', () => {
   // Fixed random stream replayed against platforms/web/main.js at 5bff566.

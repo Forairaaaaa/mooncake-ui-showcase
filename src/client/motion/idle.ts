@@ -1,6 +1,6 @@
 import { gsap } from 'gsap'
 import { createMotion, Spring } from './float'
-import { reduced } from './motion'
+import { reduced } from './preferences'
 
 function floatCards(deck: HTMLElement) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
@@ -106,9 +106,8 @@ function floatDevice(device: HTMLElement) {
   }
 }
 
-export function idle(page: HTMLElement) {
-  const deck = page.querySelector<HTMLElement>('.deck')
-  const device = page.querySelector<HTMLElement>('.device')
+export function idle(panel: HTMLElement, device: HTMLElement | null) {
+  const deck = panel.matches('.deck') ? panel : null
   if (!deck && !device) return () => {}
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {

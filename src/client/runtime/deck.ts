@@ -1,7 +1,7 @@
 import { gsap } from 'gsap'
 import { createGame } from './games'
-import { cardMotion } from './card-motion'
-import { reduced } from './motion'
+import { cardMotion } from '../motion/card-motion'
+import { reduced } from '../motion/preferences'
 
 const keys = ['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','KeyW','KeyD','KeyS','KeyA']
 const names = ['Stack', 'Trail']
@@ -11,8 +11,7 @@ const idleTime = 60_000
 const hintDelay = 8000
 const hintFadeDuration = 250
 
-export function deck() {
-  const root = document.querySelector<HTMLElement>('.deck')!
+export function deck(root: HTMLElement, src: string) {
   const cards = root.querySelector<HTMLElement>('.cards')!
   const boards = cards.querySelectorAll<HTMLElement>('.board')
   const playfield = cards.querySelector<HTMLElement>('.playfield')!
@@ -238,7 +237,6 @@ export function deck() {
       failed()
     }, 15000)
     try {
-      const src = document.querySelector('main')!.dataset.games!
       const instance = await createGame(src + '?attempt=' + current, canvas)
       if (current !== generation || !active) return instance.destroy()
       game = instance

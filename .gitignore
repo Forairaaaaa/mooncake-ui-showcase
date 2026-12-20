@@ -1,6 +1,5 @@
 node_modules/
 .cache/
-.astro/
 dist/
 build/
 public/demos/
