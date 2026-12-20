@@ -19,10 +19,21 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
   await page.goto('./')
   const deck = page.locator('#cover .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
-  for (const board of await deck.locator('.board').all()) {
+  const shell = deck.locator('.card-shell path')
+  await expect(shell).toHaveCSS('fill','rgb(255, 255, 255)')
+  await expect(shell).toHaveCSS('stroke','rgb(170, 170, 170)')
+  await expect(shell).toHaveCSS('stroke-width','1px')
+  await expect(shell).toHaveCSS('vector-effect','non-scaling-stroke')
+  // The bottom edge recedes between the controls, leaving both grips intact.
+  expect(await shell.evaluate((path:SVGPathElement) =>
+    [[60,355],[180,355],[300,355],[180,335]].map(([x,y])=>
+      path.isPointInFill(new DOMPoint(x,y))))).toEqual([true,false,true,true])
+  for (const board of await deck.locator('.board:not([data-depth="0"])').all()) {
     await expect(board).toHaveCSS('background-color','rgb(255, 255, 255)')
     await expect(board).toHaveCSS('outline-width','1px')
     await expect(board).toHaveCSS('outline-offset','-1px')
+  }
+  for (const board of await deck.locator('.board').all()) {
     const grain = await board.evaluate(el=>{
       const layer = getComputedStyle(el,'::after')
       const ink = getComputedStyle(document.querySelector('.cover-copy')!).maskImage
@@ -38,6 +49,24 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
   for (const face of [0,1,2]) {
     if (face) await deck.locator('.switch').click()
     await expect(deck).toHaveAttribute('data-face',String(face))
+    const front = deck.locator('.board[data-depth="0"]')
+    await expect(front).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+    await expect(front).toHaveCSS('outline-style','none')
+    await expect(front.locator('.card-shell')).toBeVisible()
+    const pad = front.locator('.gamepad')
+    await expect(pad.getByRole('button')).toHaveCount(6)
+    const controls = await pad.locator('button').evaluateAll(keys=>{
+      const ctx = document.createElement('canvas').getContext('2d')!
+      return keys.map(key=>{
+        ctx.fillStyle = getComputedStyle(key,'::before').backgroundColor
+        ctx.fillRect(0,0,1,1)
+        return [...ctx.getImageData(0,0,1,1).data]
+      })
+    })
+    const grey = controls[0][0]
+    expect(grey).toBeGreaterThan(65)
+    expect(grey).toBeLessThan(170)
+    for (const pixel of controls) expect(pixel).toEqual([grey,grey,grey,255])
     await expect(deck.locator('.score')).toHaveCSS('color','rgb(65, 65, 65)')
     await expect(deck.locator('.key-hint')).toHaveCSS('color','rgb(65, 65, 65)')
     const colors = await deck.locator('canvas').evaluate((c:HTMLCanvasElement)=>{
@@ -60,6 +89,7 @@ test('each Arcade card keeps its own paper colour when it moves to the front',as
   await page.goto('./#arcade')
   const deck = page.locator('#arcade .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
+  await expect(deck.locator('.gamepad')).toHaveCount(0)
   const paper = [[232,240,255], [232,226,252], [223,245,232]]
   expect(await deck.locator('.board').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none')
   for (const [step,face] of [2,0,1,2].entries()) {
@@ -75,23 +105,29 @@ test('each Arcade card keeps its own paper colour when it moves to the front',as
   }
 })
 
-test('the game, score and key guide scale with the card',async ({page}) => {
+test('the game, score, controls and key guide scale with the card',async ({page}) => {
   await page.goto('./')
   const cards = page.locator('#cover .cards')
   await expect(cards).toHaveAttribute('data-game','Stack')
   for (const [width,height] of [[1920,1080],[1440,900],[390,844]]) {
     await page.setViewportSize({width,height})
     const sizes = await cards.evaluate(el => {
-      const size = (selector:string) => getComputedStyle(el.querySelector(selector)!)
+      const size = (selector:string,pseudo?:string) => getComputedStyle(el.querySelector(selector)!,pseudo)
       return {
         card: parseFloat(getComputedStyle(el).width),
         game: parseFloat(size('canvas').width),
+        height: parseFloat(size('canvas').height),
+        cross: 2 * parseFloat(size('.dpad button','::before').height),
+        round: parseFloat(size('.action-a','::before').width),
         score: parseFloat(size('.score').fontSize),
         keys: parseFloat(size('.key-map').width),
         caption: parseFloat(size('.takeover').fontSize),
       }
     })
-    expect(sizes.game / sizes.card).toBeCloseTo(300/320,3)
+    expect(sizes.game / sizes.card).toBeCloseTo(.735,3)
+    expect(sizes.height).toBeCloseTo(sizes.game,1)
+    expect(sizes.cross / sizes.card).toBeCloseTo(.128,3)
+    expect(sizes.round / sizes.cross).toBeCloseTo(.5,2)
     expect(sizes.score / sizes.game).toBeCloseTo(.07,3)
     expect(sizes.keys / sizes.card).toBeCloseTo(64/360,3)
     expect(sizes.caption).toBeCloseTo(Math.max(11,sizes.card*20/360),1)
@@ -433,12 +469,14 @@ test('vertical and diagonal pulls follow the finger and spring back through rest
   const b = (await cards.boundingBox())!
   const x=b.x+b.width/2, y=b.y+b.height/2
   const front = page.locator('#cover .board').first()
-  await expect(front).toHaveCSS('box-shadow','none')
+  const shell = front.locator('.card-shell')
+  await expect(shell).toHaveCSS('filter','none')
   await page.mouse.move(x,y)
   await page.mouse.down()
   await page.mouse.move(x,y+70)
   await expect(page.locator('#cover .board').last()).toHaveCSS('box-shadow','none')
-  await expect(front).not.toHaveCSS('box-shadow','none')
+  await expect(front).toHaveCSS('box-shadow','none')
+  await expect(shell).toHaveCSS('filter',/drop-shadow/)
   const offset = () => front.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42)
   expect(await offset()).toBeCloseTo(70,0)
   await page.mouse.move(x+14,y+90)
@@ -454,7 +492,7 @@ test('vertical and diagonal pulls follow the finger and spring back through rest
     el.closest('.cards')!.addEventListener('pointerup',()=>requestAnimationFrame(trace),{once:true})
   })
   await page.mouse.up()
-  await expect(front).toHaveCSS('box-shadow','none')
+  await expect(shell).toHaveCSS('filter','none')
   await expect(deck).not.toHaveAttribute('data-moving',/.+/)
   const positions = await front.evaluate(el=>(el as HTMLElement & {positions:number[]}).positions)
   expect(positions.slice(0,2).some(y=>y < 89)).toBeTruthy()
@@ -531,6 +569,18 @@ test('playing keeps the card slant without an outline or pause controls',async (
   await expect(page.locator('.game-status')).toHaveCount(0)
 })
 
+function stackRows(cards:Locator) {
+  // Sample the 14 × 20 cell centres, excluding the preview and divider.
+  return cards.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>{
+    const pixels = canvas.getContext('2d')!.getImageData(0,0,360,360).data
+    const rows:number[] = []
+    for (let y=0;y<20;y++) for (let x=0;x<14;x++) {
+      if (pixels[((28+16*y)*360+31+16*x)*4]<160) rows.push(y)
+    }
+    return rows
+  })
+}
+
 test('Stack drops once per Down, S or bottom tap, even when a key is held',async ({browser,baseURL})=>{
   const page = await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'})
   const start = new Date('2026-01-01T00:00:00Z')
@@ -539,20 +589,17 @@ test('Stack drops once per Down, S or bottom tap, even when a key is held',async
   await page.goto(baseURL!)
   const cards = page.locator('#cover .cards')
   await expect(cards).toHaveAttribute('data-game','Stack')
-  // Sample the 14 × 20 cell centres, excluding the preview and divider.
-  const occupied = () => cards.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>{
-    const pixels = canvas.getContext('2d')!.getImageData(0,0,360,360).data
-    const rows:number[] = []
-    for (let y=0;y<20;y++) for (let x=0;x<14;x++) {
-      if (pixels[((28+16*y)*360+31+16*x)*4]<160) rows.push(y)
-    }
-    return rows
-  })
-  expect(await occupied()).toHaveLength(8)
+  const occupied = () => stackRows(cards)
+  const opening = await occupied()
+  expect([10,11,12]).toContain(opening.filter(row=>row===19).length)
+  expect(opening.filter(row=>row===18).length).toBeGreaterThanOrEqual(2)
+  const initial = opening.length
+  const afterDrops = async (n:number) =>
+    initial + 4*n - 14*Number(await cards.getAttribute('data-score'))/10
   for (const [i,key] of ['ArrowDown','s'].entries()) {
     await page.keyboard.down(key)
     const landing = await occupied()
-    expect(landing).toHaveLength(12+i*4)
+    expect(landing).toHaveLength(await afterDrops(i+1))
     expect(landing.filter(y=>y<3)).toHaveLength(4)
     await page.clock.runFor(250)
     await page.keyboard.down(key)
@@ -562,8 +609,39 @@ test('Stack drops once per Down, S or bottom tap, even when a key is held',async
   }
   const box = (await cards.boundingBox())!
   await page.touchscreen.tap(box.x+box.width/2,box.y+box.height*.85)
-  expect(await occupied()).toHaveLength(20)
+  expect(await occupied()).toHaveLength(await afterDrops(3))
+  await cards.getByRole('button',{name:/A · Rotate/}).tap()
+  expect(await occupied()).toHaveLength(await afterDrops(3))
+  await cards.getByRole('button',{name:/B · Drop/}).tap()
+  expect(await occupied()).toHaveLength(await afterDrops(4))
   await page.close()
+})
+
+test('Stack lines up for four beats, drops into the notch and clears on five',async ({page})=>{
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.clock.pauseAt(new Date(+start+1000))
+  // Skip the title delay, then observe the normal motion between beats.
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const cards = page.locator('#cover .cards')
+  await expect(cards).toHaveAttribute('data-game','Stack')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const first = await stackRows(cards)
+  for (let beat=1; beat<=4; ++beat) {
+    await page.clock.runFor(beat===1 ? 1080 : 1000)
+    const rows = await stackRows(cards)
+    expect(rows).toHaveLength(first.length)
+    expect(rows[0]).toBe(first[0]+beat)
+    await expect(cards).toHaveAttribute('data-score','0')
+  }
+  const aligned = await snapshot(page)
+  await page.clock.runFor(896)
+  expect(await snapshot(page)).toBe(aligned)
+  await expect(cards).toHaveAttribute('data-score','0')
+  await page.clock.runFor(80)
+  await expect(cards).toHaveAttribute('data-score','10')
+  expect((await stackRows(cards)).filter(y=>y<3)).toHaveLength(4)
 })
 
 test('Stack and Trail paint one full move per second in autoplay',async ({page})=>{
@@ -591,6 +669,10 @@ test('Stack and Trail paint one full move per second in autoplay',async ({page})
       }))
     expect(Math.abs((times[3] - times[0])/3 - 1000)).toBeLessThan(55)
     for (let i = 1; i < times.length; ++i) expect(Math.abs(times[i] - times[i-1] - 1000)).toBeLessThan(150)
+    if (name === 'Stack') {
+      await expect(page.locator('#cover .cards')).toHaveAttribute('data-score','0')
+      await expect(page.locator('#cover .cards')).toHaveAttribute('data-score','10')
+    }
   }
 })
 
@@ -626,10 +708,61 @@ test('Bricks moves continuously before and after taking control',async ({page})=
 function paddleLeft(cards:Locator) {
   return cards.locator('canvas').evaluate((el:HTMLCanvasElement)=>{
     const row = el.getContext('2d')!.getImageData(0,324,360,1).data
-    for (let x=0; x<360; x++) if (row[4*x] === 0x49) return x
+    for (let x=0; x<360; x++) if (row[4*x] === 0x49 || row[4*x] === 0x41) return x
     return -1
   })
 }
+
+test('the cover controls follow the active game without starting a drag or a second tap',async ({page})=>{
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.clock.pauseAt(new Date(+start+1000))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const deck = page.locator('#cover .deck')
+  const cards = deck.locator('.cards')
+  await expect(cards).toHaveAttribute('data-game','Stack')
+  const pad = cards.getByRole('group',{name:'Game controls'})
+  const left = pad.getByRole('button',{name:'Left',exact:true})
+  const up = pad.getByRole('button',{name:'Up',exact:true})
+  await page.keyboard.down('a')
+  await expect(left).toHaveAttribute('data-down','')
+  await page.keyboard.up('a')
+  await expect(left).not.toHaveAttribute('data-down','')
+  const before = await snapshot(page)
+  await left.click()
+  expect(await snapshot(page)).not.toBe(before)
+  await page.keyboard.press('ArrowRight')
+  expect(await snapshot(page)).toBe(before)
+
+  await deck.locator('.switch').click()
+  await expect(cards).toHaveAttribute('data-game','Trail')
+  const turn = pad.getByRole('button',{name:'B · Turn left'})
+  await turn.focus()
+  await page.keyboard.press('Enter')
+  await expect(turn).toBeFocused()
+  await expect(deck).toHaveAttribute('data-state','manual')
+
+  await deck.locator('.switch').click()
+  await expect(cards).toHaveAttribute('data-game','Bricks')
+  await expect(up).toBeDisabled()
+  const right = pad.getByRole('button',{name:'A · Move right'})
+  const x = await paddleLeft(cards)
+  await right.hover()
+  await page.mouse.down()
+  await expect(right).toHaveAttribute('data-down','')
+  await page.mouse.move(100,100)
+  await page.clock.runFor(192)
+  const held = await paddleLeft(cards)
+  expect(held).toBeGreaterThan(x+24)
+  await expect(deck).not.toHaveAttribute('data-moving',/.+/)
+  await page.mouse.up()
+  await page.clock.runFor(96)
+  expect(await paddleLeft(cards)).toBe(held)
+  await expect(pad.locator('[data-down]')).toHaveCount(0)
+  await deck.locator('.switch').click()
+  await expect(up).toBeEnabled()
+})
 
 test('Bricks holds move continuously, reverse immediately and stop on release',async ({page})=>{
   const start = new Date('2026-01-01T00:00:00Z')

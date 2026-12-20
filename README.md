@@ -2,7 +2,9 @@
 
 Play Stack, Trail and Bricks on the cover, then explore how [MooncakeUI](https://github.com/Forairaaaaa/mooncake-ui) handles touch on an iPod classic, Tab5 and StopWatch. Monica makes a guest appearance with a watch face from 2023.
 
-Tap the centre of the front card to take over without steering. Steer with WASD, the arrow keys or a tap near an edge. In Stack, press Down or S, or tap the bottom of the card, to drop the current piece straight into place. Drag sideways with a mouse, tap the exposed rear edge or press Enter on the focused card to switch to the next game. Use the chapter menu or Page Down to continue.
+Tap the centre of the front card to take over without steering. Steer with the D-pad, WASD, the arrow keys or a tap near an edge. On the cover, the two round buttons follow the [Game Boy Advance layout](https://www.nintendo.com/eu/media/downloads/support_1/game_boy_advance_4/GBA_Manual_UK_DE_FR.pdf#page=3). In Stack, B drops the piece and A rotates it. Down, S or a tap at the bottom centre also drops it. In Trail, B and A turn left and right. In Bricks, hold either button to move the paddle.
+
+Drag sideways with a mouse, tap the exposed rear edge or press Enter on the focused card to switch games. Use the chapter menu or Page Down to continue.
 
 Scroll over a device or swipe vertically in the margins or on a game card to move between chapters. The iPod, Tab5 and StopWatch displays and the Click Wheel keep touch drags for their own controls. Light strokes add up across pauses. While both chapters are visible, click the one you want to keep. Before the halfway point, the current chapter still responds to the first click on a control or link, and you can scroll its text. Keep scrolling in the margin to continue or reverse the turn, or press Escape to return to the last full chapter. Near the destination, the page finishes turning on its own.
 

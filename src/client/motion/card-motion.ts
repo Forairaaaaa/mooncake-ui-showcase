@@ -111,7 +111,8 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   reduced.addEventListener('change',cancel)
 
   cards.onpointerdown = e => {
-    if (drag || !e.isPrimary || e.button !== 0 || root.closest('[inert]')) return
+    if (drag || !e.isPrimary || e.button !== 0 || root.closest('[inert]') ||
+        (e.target as Element).closest('button')) return
     drag = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,
       vx:0,vy:0,width:cards.offsetWidth,angle:0}
     cards.setPointerCapture(e.pointerId)

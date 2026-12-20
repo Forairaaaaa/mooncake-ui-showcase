@@ -24,8 +24,7 @@ void Trail::Start(uint32_t round_seed) {
 
 void Trail::Press(Direction key) {
   if (state == State::kLost || state == State::kWon) return;
-  const auto previous = pending ? queue[pending - 1] : direction;
-  if (pending == 2 || (static_cast<int>(key) & 1) == (static_cast<int>(previous) & 1)) return;
+  if (pending == 2 || (static_cast<int>(key) & 1) == (static_cast<int>(Heading()) & 1)) return;
   queue[pending++] = key;
 }
 

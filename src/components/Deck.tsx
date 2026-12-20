@@ -8,14 +8,36 @@ const keycaps = [
   ['ArrowLeft', 0, 72, -90], ['ArrowDown', 18, 72, 180], ['ArrowRight', 36, 72, 90],
 ] as const
 
-function Playfield() {
+function Gamepad() {
+  return (
+    <div class="gamepad" role="group" aria-label="Game controls" inert>
+      <svg class="card-shell" aria-hidden="true" viewBox="0 0 360 360">
+        <path vector-effect="non-scaling-stroke"
+          d="M20 0H340A20 20 0 0 1 360 20V340A20 20 0 0 1 340 360H260
+             Q254 360 251 355L246 346Q243 341 237 341H123
+             Q117 341 114 346L109 355Q106 360 100 360H20
+             A20 20 0 0 1 0 340V20A20 20 0 0 1 20 0Z"/>
+      </svg>
+      <div class="dpad">
+        {['Up','Right','Down','Left'].map((direction,i) =>
+          <button type="button" aria-label={direction} aria-keyshortcuts={'Arrow'+direction}
+            style={{rotate: i * 90 + 'deg'}}/>)}
+      </div>
+      <button type="button" class="action-b" aria-label="B"/>
+      <button type="button" class="action-a" aria-label="A"/>
+    </div>
+  )
+}
+
+function Playfield({cover}: {cover: boolean}) {
   return (
     <>
-      <div class="playfield">
+      <div class="playfield" aria-hidden="true">
         <canvas width="360" height="360"></canvas>
         <strong class="score">000</strong>
       </div>
-      <div class="key-hint">
+      {cover && <Gamepad/>}
+      <div class="key-hint" aria-hidden="true">
         <span class="takeover">Over to You!</span>
         <svg class="hint-rays" viewBox="0 0 18 56" stroke="currentColor" stroke-width="3" stroke-linecap="round">
           <path d="M5 4l10 6 M2 29l11-1 M7 52l9-7" />
@@ -54,9 +76,9 @@ export function Deck({first = 'Stack', chapter}: Props) {
       data-face={front} data-state="loading">
       <div class="cards" role="group" aria-label={first} aria-describedby={hint} tabIndex={0}>
         {chapter && <div class="deck-shadow" aria-hidden="true"><div class="shadow"/></div>}
-        <div class="faces" aria-hidden="true">
+        <div class="faces">
           {games.map((game,i) => <div class="board" data-depth={(i - front + games.length) % games.length}>
-            {game.name === first && <Playfield/>}
+            {game.name === first && <Playfield cover={!chapter}/>}
           </div>)}
         </div>
       </div>

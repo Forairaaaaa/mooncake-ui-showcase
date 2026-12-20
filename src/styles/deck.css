@@ -55,6 +55,120 @@
   background: white;
   outline-color: #aaa;
 }
+/* The recessed edge travels with the controls. Keep the two backs straight. */
+[data-mono] .board[data-depth="0"] {
+  background: none;
+  outline: none;
+}
+.card-shell {
+  position: absolute;
+  z-index: -1;
+  left: .5px;
+  bottom: .5px;
+  width: calc(100% - 1px);
+  overflow: visible;
+  fill: white;
+  stroke: #aaa;
+}
+/* Leave the bottom quarter of the cover card for the controls. The game
+   keeps its square pixels and the score stays with the preview column. */
+[data-mono] .playfield {
+  inset: 1.25% 13.25% auto;
+  aspect-ratio: 1;
+}
+.gamepad {
+  /* AGB-001 front view. The two groups share a centreline. Each round
+     key is half a cross wide, with the pair rising 3.1 units over 8.8. */
+  --inset: 14.25cqw;
+  --key-size: 6.4cqw;
+  --arm: 4.45cqw;
+  position: absolute;
+  inset: 75% 0 0;
+  color: color-mix(in srgb, var(--ink) 56%, white);
+}
+.gamepad::before {
+  content: '';
+  position: absolute;
+  inset: 0 8% auto;
+  height: max(1px, .56cqw);
+  background: #ddd;
+}
+.gamepad button {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  touch-action: none;
+  pointer-events: auto;
+  outline: none;
+}
+.gamepad button:disabled { cursor: default }
+.gamepad button::before, .dpad::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  background: currentColor;
+  transition: scale .12s ease-out, background-color .12s ease-out;
+}
+/* Four triangular targets share one silhouette. The invisible corners
+   extend the hit area beyond the printed arms. */
+.dpad {
+  position: absolute;
+  top: 50%;
+  left: var(--inset);
+  translate: -50% -50%;
+  width: clamp(25cqw, 48px, 29cqw);
+  aspect-ratio: 1;
+}
+.dpad button {
+  inset: 0 0 auto;
+  width: 100%;
+  height: 50%;
+  transform-origin: center bottom;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.dpad button::before {
+  bottom: 0;
+  translate: -50% 0;
+  width: var(--arm);
+  height: var(--key-size);
+  border-radius: .65cqw .65cqw 0 0;
+  transform-origin: center bottom;
+}
+.dpad::after {
+  top: 50%;
+  translate: -50% -50%;
+  width: var(--arm);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+/* Let the two hit areas meet halfway between the printed buttons. */
+.gamepad > button {
+  top: 0;
+  width: min(var(--inset), max(24px, 12cqw));
+  height: 100%;
+}
+.action-b { right: var(--inset) }
+.action-a { left: calc(100% - var(--inset)) }
+.gamepad > button::before {
+  translate: -50% -50%;
+  width: var(--key-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.gamepad .action-b::before { left: calc(100% - 4.4cqw); top: calc(50% + 1.55cqw) }
+.gamepad .action-a::before { left: 4.4cqw; top: calc(50% - 1.55cqw) }
+@media (hover:hover) {
+  .gamepad button:enabled:hover::before { scale: 1.1 }
+}
+.gamepad button:focus-visible::before { outline: 2px solid #6551b2; outline-offset: 1px }
+.gamepad button:enabled:is(:active, [data-down])::before {
+  scale: .83;
+  background: var(--ink);
+  transition-duration: 45ms;
+}
+@media (prefers-reduced-motion:reduce) {
+  .gamepad button::before { transition: none }
+}
 /* A lighter pass of the overprint grain travels with each white card. */
 [data-mono] .board::after {
   content: '';
@@ -65,14 +179,19 @@
   background: var(--ink-grain) 0 0 / var(--grain-size);
   opacity: .25;
 }
+/* Stop the grain just above the open edge. */
+[data-mono] .board[data-depth="0"]::after { bottom: 5.55% }
 @media (resolution >= 1.5dppx) {
   [data-mono] .board::after { opacity: .32 }
 }
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
-[data-moving=drag] .board[data-depth="0"] {
-  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(var(--drag-ink, 61 53 104) / calc(7% * var(--shadow-strength, 1)));
+[data-moving=drag]:not([data-mono]) .board[data-depth="0"] {
+  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / calc(7% * var(--shadow-strength, 1)));
+}
+[data-moving=drag] .card-shell {
+  filter: drop-shadow(0 2.5cqw 2.5cqw rgb(0 0 0 / 6%));
 }
 /* The score shares the preview's centerline at 315 on the 360px board. */
 [data-face="1"] .score, .deck:not([data-state=auto],[data-state=manual]) .score { display: none }
@@ -99,7 +218,7 @@
 .deck[data-face="0"] { --ink: #6282b6 }
 .deck[data-face="1"] { --ink: #816cbe }
 .deck[data-face="2"] { --ink: #498f73 }
-.deck[data-mono] { --ink: #414141; --drag-ink: 0 0 0 }
+.deck[data-mono] { --ink: #414141 }
 [data-face="2"] .score { top: 5% }
 .key-hint {
   position: absolute;

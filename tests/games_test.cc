@@ -331,22 +331,52 @@ void TestOpenings() {
     return std::count_if(cells.begin(), cells.end(), [bottom](Cell p) { return p.y == bottom; }) >= 2;
   };
   unsigned shapes = 0, previews = 0, directions = 0;
+  bool left = false, right = false, turned = false;
   for (uint32_t i = 0; i < 512; ++i) {
     const uint32_t seed = i * 2654435761u;
     stack.Start(seed);
     assert(stack.score == 0 && stack.Fits(stack.piece) && stack.Fits(stack.next));
-    assert(std::popcount(stack.rows.back()) >= 2);
+    const auto base = stack.rows;
+    const int missing = Stack::kWidth - std::popcount(base.back());
+    assert(missing >= 2 && missing <= 4);
+    const auto ledges = base[Stack::kHeight - 2];
+    assert(std::popcount(ledges) >= 2 && std::popcount(ledges) <= 6);
+    assert((ledges & ~base.back()) == 0);
+    assert(std::all_of(base.begin(), base.end() - 2, [](auto row) { return row == 0; }));
     assert(flat(stack.piece) && flat(stack.next));
-    int count = 0;
-    for (const auto row : stack.rows) {
-      assert((row & ~Stack::kFull) == 0);
-      for (int x = 0; x < Stack::kWidth; ++x) count += (row >> x) & 1u;
-    }
-    assert(count == 4);
     shapes |= 1u << stack.piece.shape;
     previews |= 1u << stack.next.shape;
-    const int y = stack.piece.y;
-    assert(stack.Step(true) && stack.piece.y == y + 1);
+    const auto preview = stack.next;
+    for (int beat = 1; beat <= 4; ++beat) {
+      const auto before = stack.piece;
+      assert(stack.Step(true) && stack.piece.y == before.y + 1);
+      const int dx = stack.piece.x - before.x;
+      const bool turn = before.turn != stack.piece.turn;
+      assert(std::abs(dx) + int(turn) == 1);
+      assert(flat(stack.piece) && stack.Fits(stack.piece));
+      assert(stack.rows == base && stack.next == preview && stack.score == 0);
+      left |= dx < 0;
+      right |= dx > 0;
+      turned |= turn;
+    }
+    // The fourth adjustment leaves a real opening that can be played by hand.
+    Stack manual = stack;
+    assert(manual.Press(Direction::kLeft));
+    const auto moved = manual.piece;
+    for (int j = 0; j < 29; ++j) assert(!manual.Step());
+    assert(manual.piece == moved && manual.score == 0);
+    assert(manual.Press(Direction::kRight));
+    while (manual.Fall()) {}
+    auto full = base.back();
+    for (auto [x,y] : manual.piece.Cells()) if (y == Stack::kHeight - 1) full |= 1u << x;
+    assert(full == Stack::kFull);
+    assert(manual.piece.y - stack.piece.y >= 4);
+    manual.Lock();
+    assert(stack.Plan() == Direction::kDown);
+    assert(stack.Step(true) && stack.score == 10 && stack.piece == preview);
+    assert(stack.clear_top == Stack::kHeight - 1 && stack.clear_bottom == stack.clear_top);
+    assert(stack.rows == manual.rows && stack.next == manual.next && stack.score == manual.score);
+    assert((stack.rows.back() & ledges) == ledges);
 
     trail.Start(seed);
     directions |= 1u << static_cast<int>(trail.direction);
@@ -363,6 +393,7 @@ void TestOpenings() {
     assert(trail.Step(true) && trail.state == State::kPlaying);
   }
   assert(shapes == 15 && previews == 15 && directions == 15);
+  assert(left && right && turned);
 }
 
 void TestAutoplay() {
@@ -374,11 +405,14 @@ void TestAutoplay() {
     return p.x > 0 && p.x < Trail::kWidth - 1 && p.y > 0 && p.y < Trail::kWidth - 1;
   };
   assert(trail.Step(true) && trail.body[0] != (Cell{9, 8}));
-  int turns = 0, slides = 0, locks = 0;
+  int turns = 0, slides = 0, locks = 0, fast_drops = 0;
   for (int i = 0; i < 360; ++i) {
     trail.Step(true);
     const auto before = stack.piece, preview = stack.next;
     const auto rows = stack.rows;
+    auto below = before;
+    ++below.y;
+    const bool can_fall = stack.Fits(below);
     assert(stack.Step(true));
     if (rows == stack.rows) {
       const auto after = stack.piece;
@@ -393,6 +427,7 @@ void TestAutoplay() {
       }
     } else {
       assert(stack.piece == preview);
+      if (can_fall) ++fast_drops;
       ++locks;
     }
     assert(inside(trail.pickup));
@@ -402,7 +437,7 @@ void TestAutoplay() {
   for (int i = 0; i < 64; ++i) manual.Step();
   assert(manual.body[0].y == 0 && manual.state == State::kPlaying);
   assert(trail.length >= 9);
-  assert(turns && slides && locks && stack.score >= 10);
+  assert(turns && slides && locks && fast_drops > 1 && stack.score >= 10);
   assert(allocations == initial);
 }
 

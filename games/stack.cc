@@ -29,6 +29,9 @@ std::array<Cell, 4> Piece::Cells() const {
 }
 
 namespace {
+constexpr int kOpeningMoves = 4;
+constexpr int kFastRow = Stack::kHeight * 3 / 5;
+
 // Give each shape the same odds, then choose a flat bottom for the opening
 // composition. The L has two such poses. The T rests on its crossbar.
 Piece OpeningPiece(uint32_t& seed) {
@@ -43,17 +46,42 @@ void Stack::Start(uint32_t round_seed) {
   *this = {};
   seed = round_seed;
   rows.fill(0);
-  // Start with a grounded piece and one in flight, leaving room to steer either way.
-  auto base = OpeningPiece(seed);
-  base.x = 2 + Pick(seed, kWidth - 4);
-  base.y = 2;
-  while (Fits(base)) ++base.y;
-  --base.y;
-  for (const auto& [x, y] : base.Cells()) rows[y] |= 1u << x;
   piece = OpeningPiece(seed);
-  piece.x = 4 + Pick(seed, kWidth - 8);
-  piece.y = 6 + Pick(seed, 5);
   next = OpeningPiece(seed);
+
+  // Build backwards from a reachable landing. Both flat L poses are valid,
+  // so an upright L can spend its first beat turning instead of sliding.
+  Piece landing = piece;
+  landing.x = 0;
+  const bool turn = piece.shape == 1 && piece.turn == 0 && Pick(seed, 2);
+  if (turn) ++landing.turn;
+  const int travel = kOpeningMoves - int(turn);
+  const auto cells = landing.Cells();
+  const auto [left, right] = std::minmax_element(cells.begin(), cells.end(),
+      [](Cell a, Cell b) { return a.x < b.x; });
+  const int width = right->x - left->x + 1;
+  // Each flat foot spans its full width. Keep two cells on either side
+  // of the path for manual steering and a visible ledge beside the gap.
+  constexpr int kMargin = 2;
+  const int leftmost = kMargin + Pick(seed, kWidth - 2 * kMargin - width - travel + 1);
+  const bool go_left = Pick(seed, 2);
+  const int gap = leftmost + (go_left ? 0 : travel);
+  rows.back() = kFull ^ (((1u << width) - 1) << gap);
+  piece.x = leftmost + (go_left ? travel : 0) - left->x;
+  piece.y = kFastRow - kOpeningMoves + Pick(seed, 3);
+
+  // Break up the skyline with a short ledge and an occasional smaller one.
+  // Both sit on solid cells and leave the whole landing path open.
+  const int right_edge = gap + width;
+  const int right_span = kWidth - right_edge;
+  const bool longer_left = gap > right_span || (gap == right_span && Pick(seed, 2));
+  const auto ledge = [&](int start, int span, bool longer) {
+    const int length = (longer ? 2 : 0) + Pick(seed, 3);
+    const int x = start + Pick(seed, span - length + 1);
+    rows[kHeight - 2] |= ((1u << length) - 1) << x;
+  };
+  ledge(0, gap, longer_left);
+  ledge(right_edge, right_span, !longer_left);
 }
 
 bool Stack::Fits(const Piece& candidate) const {
@@ -161,6 +189,8 @@ std::optional<Direction> Stack::Plan() const {
     }
     if (piece.shape == 3) break;
   }
+  // Only accelerate once all useful turns and slides are complete.
+  if (!action && piece.y >= kFastRow) return Direction::kDown;
   return action;
 }
 
@@ -168,7 +198,10 @@ bool Stack::Step(bool automatic) {
   if (state != State::kPlaying || (!automatic && ++ticks < 30)) return false;
   ticks = 0;
   if (automatic) {
-    if (const auto steer = Plan()) Press(*steer);
+    if (const auto steer = Plan()) {
+      Press(*steer);
+      if (*steer == Direction::kDown) return true;
+    }
   }
   if (!Fall()) Lock();
   return true;

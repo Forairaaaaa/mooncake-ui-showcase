@@ -4,6 +4,19 @@ import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
 assert.equal(api._Create(3,0), 0)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
+// Two quick right turns on the cover should read the queued heading,
+// even before Trail has advanced a cell.
+const trail = api._Create(0,1)
+api._Restart(trail,0,123456789)
+const heading = api._TrailHeading(trail)
+for (let i=1; i<=2; i++) {
+  api._Input(trail,(api._TrailHeading(trail)+1)%4)
+  assert.equal(api._TrailHeading(trail),(heading+i)%4)
+}
+for (let i=0; i<16; i++) api._Step(trail,0,0)
+assert.equal(api._TrailHeading(trail),(heading+2)%4)
+api._Destroy(trail)
+
 const papers = [[0xe8,0xe2,0xfc,255], [0xe8,0xf0,0xff,255], [0xdf,0xf5,0xe8,255]]
 for (const [face,paper] of papers.entries()) {
   const handle = api._Create(face,0)
@@ -26,12 +39,16 @@ for (const [face,paper] of papers.entries()) {
   assert.ok(paint())
   assert.notDeepEqual(frame(),before)
   // Each game draws a transient burst at the first scoring event.
-  let steps = 0
+  let steps = 1
   while (!api._Score(handle) && steps < 360) {
     api._Step(handle,1)
     steps++
   }
   assert.ok(api._Score(handle)>0)
+  if (face===1) {
+    assert.equal(steps,5)
+    assert.equal(api._Score(handle),10)
+  }
   paint()
   const scored = frame()
   assert.ok(paint(0,0,-1,.3))
@@ -77,7 +94,14 @@ for (const [face,paper] of papers.entries()) {
     if (opening[i] < 160) cells++
     assert.ok(opening[i+1] > 100)
   }
-  assert.ok(cells > 320 && cells < 770)
+  // The Stack base now spans two rows. Only those grounded cells have entered.
+  if (face===1) {
+    let base = 0
+    for (let y=18; y<20; y++) for (let x=0; x<14; x++) {
+      if (before[4*((28+16*y)*360+31+16*x)]===0x62) base++
+    }
+    assert.ok(cells > base*100 && cells < base*130)
+  } else assert.ok(cells > 320 && cells < 770)
   paint(0,0,100)
   assert.notDeepEqual(frame(),empty)
   assert.notDeepEqual(frame(),before)

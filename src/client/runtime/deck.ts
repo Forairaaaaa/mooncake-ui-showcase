@@ -10,6 +10,7 @@ const burstDuration = 280
 const idleTime = 60_000
 const hintDelay = 8000
 const hintFadeDuration = 250
+type InputSource = number | HTMLElement
 
 export function deck(root: HTMLElement, src: string) {
   const cards = root.querySelector<HTMLElement>('.cards')!
@@ -22,9 +23,14 @@ export function deck(root: HTMLElement, src: string) {
   const rays = hint.querySelector<SVGSVGElement>('.hint-rays')!
   const keyMap = hint.querySelector<SVGSVGElement>('.key-map')!
   const caps = keys.map(code=>keyMap.querySelector<SVGGElement>(`[data-code="${code}"]`)!)
+  const pad = cards.querySelector<HTMLElement>('.gamepad')
+  const directions = [...cards.querySelectorAll<HTMLButtonElement>('.dpad button')]
+  const b = pad?.querySelector<HTMLButtonElement>('.action-b')
+  const a = pad?.querySelector<HTMLButtonElement>('.action-a')
   const announce = root.querySelector<HTMLElement>('[role=status]')!
   const retry = root.querySelector<HTMLButtonElement>('.retry')!
-  const held = new Map<number, number>()
+  // Several sources can hold the same direction and release independently.
+  const held = new Map<InputSource, {key:number, age:number}>()
   let game: Awaited<ReturnType<typeof createGame>> | undefined
   let generation = 0, face = Number(root.dataset.face), elapsed = 0
   const blocks = () => games[face].name === 'Stack'
@@ -50,13 +56,23 @@ export function deck(root: HTMLElement, src: string) {
     root.addEventListener('pointerdown', reveal, {once:true})
   }
 
+  function showKeys() {
+    for (const cap of caps) cap.removeAttribute('data-down')
+    for (const key of pad?.querySelectorAll('[data-down]') ?? []) key.removeAttribute('data-down')
+    for (const [source, {key}] of held) {
+      const button = source instanceof HTMLButtonElement ? source : directions[key%4]
+      button?.setAttribute('data-down','')
+      if (hintFade?.playState === 'running') caps[key].setAttribute('data-down','')
+    }
+  }
   function releaseKeys() {
     held.clear()
-    for (const cap of caps) cap.removeAttribute('data-down')
+    showKeys()
   }
-  function lift(key:number) {
-    caps[key].removeAttribute('data-down')
-    if (held.delete(key)) manualUntil = performance.now() + idleTime
+  function lift(source:InputSource) {
+    if (!held.delete(source)) return
+    showKeys()
+    manualUntil = performance.now() + idleTime
   }
   function cancelFeedback() {
     hintFade = undefined
@@ -110,6 +126,14 @@ export function deck(root: HTMLElement, src: string) {
     releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
     game.restart(games[face].id)
+    if (pad && a && b) {
+      pad.inert = false
+      directions[0].disabled = directions[2].disabled = bricks()
+      b.title = blocks() ? 'B · Drop' : bricks() ? 'B · Move left' : 'B · Turn left'
+      a.title = blocks() ? 'A · Rotate' : bricks() ? 'A · Move right' : 'A · Turn right'
+      b.setAttribute('aria-label',b.title)
+      a.setAttribute('aria-label',a.title)
+    }
     keyMap.setAttribute('viewBox', bricks() ? '0 48 52 40' : '0 0 52 88')
     // On a committed return the deck mounts before navigation releases input.
     // A cancelled turn resumes the current round without calling newRound.
@@ -182,7 +206,7 @@ export function deck(root: HTMLElement, src: string) {
     const step = bricks() ? 10 : 20
     // In Bricks the most recently held side wins, including A + ArrowRight.
     let axis = 0
-    if (bricks()) for (const key of held.keys()) axis = key%4 === 1 ? 1 : -1
+    if (bricks()) for (const {key} of held.values()) axis = key%4 === 1 ? 1 : -1
     elapsed = Math.min(100, elapsed + delta)
     while (elapsed >= step) {
       elapsed -= step
@@ -193,9 +217,9 @@ export function deck(root: HTMLElement, src: string) {
         continue
       }
       if (blocks()) {
-        for (const [key, age] of held) {
-          const ms = age + step
-          held.set(key, ms)
+        for (const state of held.values()) {
+          state.age += step
+          const {key,age:ms} = state
           const repeat = ms >= 200 && (ms - 200) % 80 === 0
           if (key % 2 && repeat) game.input(key%4)
         }
@@ -205,18 +229,22 @@ export function deck(root: HTMLElement, src: string) {
     draw()
   }
 
-  function press(key?:number, hold = false) {
+  function press(key?:number, source?:InputSource) {
     if (!enabled() || !game || game.ended()) return
-    cards.focus({preventScroll:true})
+    if (!pad?.contains(document.activeElement) || source instanceof HTMLButtonElement) {
+      cards.focus({preventScroll:true})
+    }
     if (intro >= 0) endIntro()
     takeover()
     if (key !== undefined) {
       const dir = key%4
-      if (hold) held.set(key,0)
       if (hintFade?.playState === 'paused') hintFade.play()
+      if (source !== undefined) {
+        held.set(source,{key,age:0})
+        showKeys()
+      }
       if (hintFade?.playState === 'running') {
         const cap = caps[key]
-        if (hold) cap.setAttribute('data-down','')
         for (const animation of cap.getAnimations({subtree:true})) animation.cancel()
         cap.animate([
           {transform:'scale(1)'},
@@ -239,8 +267,8 @@ export function deck(root: HTMLElement, src: string) {
   function holdSide(x:number) {
     if (!bricks() || Math.abs(x) < .15 || !enabled() || !game || game.ended()) return
     const key = x < 0 ? 3 : 1
-    press(key,true)
-    return () => lift(key)
+    press(key,cards)
+    return () => lift(cards)
   }
   function swap() {
     automatic()
@@ -250,6 +278,7 @@ export function deck(root: HTMLElement, src: string) {
       board.dataset.depth = String((i - face + boards.length) % boards.length)
     })
     boards[face].append(playfield,hint)
+    if (pad) boards[face].append(pad)
     announce.textContent = games[face].name + '. ' + games[face].hint
     newRound()
   }
@@ -259,6 +288,29 @@ export function deck(root: HTMLElement, src: string) {
     motion.switchGame()
   }
   root.querySelector<HTMLButtonElement>('.switch')!.onclick = switchGame
+
+  function bindButton(button:HTMLButtonElement, direction:()=>number) {
+    let pointer: number
+    button.onpointerdown = e => {
+      if (e.button !== 0 || button.disabled || held.has(button)) return
+      e.preventDefault()
+      pointer = e.pointerId
+      button.setPointerCapture(pointer)
+      press(direction(),button)
+    }
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = e => {
+      if (e.pointerId === pointer) lift(button)
+    }
+    // Browser activation from the keyboard or assistive technology has no pointerdown.
+    button.onclick = e => { if (e.detail === 0) press(direction()) }
+  }
+  directions.forEach((button,i) => bindButton(button,()=>i))
+  if (a && b) {
+    // Trail turns relative to the most recent queued direction.
+    const turn = (offset:number) => ((game?.trailHeading() ?? 0) + offset) % 4
+    bindButton(b,()=>blocks() ? 2 : bricks() ? 3 : turn(3))
+    bindButton(a,()=>blocks() ? 0 : bricks() ? 1 : turn(1))
+  }
 
   function failed() {
     root.dataset.state = 'failed'
@@ -301,8 +353,9 @@ export function deck(root: HTMLElement, src: string) {
     if (!enabled() || !game || e.ctrlKey || e.altKey || e.metaKey || e.isComposing ||
         e.defaultPrevented || document.querySelector('details[open]')) return
     const el = e.target
-    if (el !== document.body && el !== cards && el !== root.closest('section')) return
-    if (e.key === 'Escape') { cards.blur(); return }
+    const onCard = el instanceof HTMLElement && cards.contains(el)
+    if (!onCard && el !== document.body && el !== root.closest('section')) return
+    if (e.key === 'Escape') { if (onCard) el.blur(); return }
     if (el === cards && e.code === 'Enter') {
       e.preventDefault()
       if (!e.repeat) switchGame()
@@ -311,14 +364,14 @@ export function deck(root: HTMLElement, src: string) {
     const key = keys.indexOf(e.code)
     if (key < 0 || (bricks() && key % 2 === 0)) return
     e.preventDefault()
-    if (!e.repeat) press(key,true)
+    if (!e.repeat) press(key,key)
   })
   document.addEventListener('keyup', e => {
     const i = keys.indexOf(e.code)
     if (i < 0) return
     lift(i)
   })
-  cards.addEventListener('blur',releaseKeys)
+  cards.addEventListener('focusout',releaseKeys)
   function resetInput() {
     motion.cancel()
     releaseKeys()

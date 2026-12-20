@@ -111,6 +111,12 @@ test('the cover keeps the README line clear of both overprints',async ({page})=>
   const line = copy.locator('p')
   await expect(line).toHaveText('Game-engine creative freedom for embedded UI')
   await expect(copy.locator('.overprint[aria-hidden=true]')).toHaveCount(2)
+  await expect(line).toHaveCSS('opacity','1')
+  const [top,bottom] = await copy.locator('.overprint').evaluateAll(bands=>
+    bands.map(band=>Number(getComputedStyle(band).opacity)))
+  expect(top).toEqual(bottom)
+  expect(top).toBeGreaterThan(0)
+  expect(top).toBeLessThan(1)
   const fragments = await copy.locator('.overprint span').allTextContents()
   expect(new Set(fragments).size).toBe(fragments.length)
   await page.evaluate(()=>document.fonts.ready)

@@ -8,12 +8,12 @@ Let visitors watch three MooncakeUI games, take control of the current round and
 
 ### Requirement: One active game
 
-Each deck SHALL run one game at a time on a single 360 × 360 canvas rendered by MooncakeUI WebAssembly. Each new round SHALL start with a randomized opening and zero points. After the opening, Stack and Trail SHALL make one move per second in autoplay. Bricks SHALL animate both the ball and paddle continuously in both modes.
+Each deck SHALL run one game at a time on a single 360 × 360 canvas rendered by MooncakeUI WebAssembly. Each new round SHALL start with a randomized opening and zero points. After the opening, Stack and Trail SHALL use one-second beats in autoplay. Bricks SHALL animate both the ball and paddle continuously in both modes.
 
 #### Scenario: First visit
 
 - **WHEN** the game module loads on the cover
-- **THEN** Stack starts in front with a grounded piece, a falling piece, a preview and a score, with Trail and Bricks peeking out behind it
+- **THEN** Stack starts in front with a nearly complete bottom row, short ledges above it, a falling piece, a preview and a score, with Trail and Bricks peeking out behind it
 - **AND** the three white cards have thin grey outlines and charcoal graphics. The preview, pickup and ball share Stack's red (`#f56e6e`).
 
 #### Scenario: Switch and switch back
@@ -103,10 +103,18 @@ Stack SHALL move left and right, rotate clockwise on up and hard-drop on down. M
 - **THEN** the piece drops to the first obstruction and locks immediately
 - **AND** holding the key leaves the next piece under normal gravity
 
+#### Scenario: First clear
+
+- **WHEN** a fresh Stack round runs unattended
+- **THEN** the first piece takes four beats to line up with the opening in the bottom row
+- **AND** on beat five it clears exactly one row, earns ten points and promotes the preview
+
 #### Scenario: Steer during autoplay
 
 - **WHEN** the automatic player chooses a move
 - **THEN** it may slide one column or rotate once while descending one row on the same beat
+- **AND** once aligned in the bottom eight rows it holds its position until the next beat, then drops and locks in one move
+- **AND** taking over before this beat cancels the automatic drop and resumes manual gravity
 - **AND** a piece that cannot descend locks and gives way to the preview
 
 #### Scenario: Rotate, land and clear

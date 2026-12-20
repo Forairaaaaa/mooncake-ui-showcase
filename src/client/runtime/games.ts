@@ -5,6 +5,7 @@ type BoardModule = {
   _Destroy(h: Handle): void
   _Restart(h: Handle, board: number, seed: number): void
   _Input(h: Handle, direction: number): void
+  _TrailHeading(h: Handle): number
   _Step(h: Handle, automatic: number, axis: number): void
   _Paint(h: Handle, pop: number, dim: number, intro: number, burst: number): number
   _Length(h: Handle): number
@@ -54,6 +55,7 @@ export async function createGame(src: string, canvas: HTMLCanvasElement, mono: b
     ended: () => !!api._Ended(handle),
     score: () => api._Score(handle),
     input: (key: number) => api._Input(handle, key),
+    trailHeading: () => api._TrailHeading(handle),
     destroy: () => api._Destroy(handle),
   }
 }

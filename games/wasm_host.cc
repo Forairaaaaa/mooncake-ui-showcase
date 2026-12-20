@@ -54,6 +54,12 @@ EMSCRIPTEN_KEEPALIVE void Input(GameHost* host, int key) {
   host->dirty = true;
 }
 
+// A second turn can be requested before the next cell is drawn.
+EMSCRIPTEN_KEEPALIVE int TrailHeading(GameHost* host) {
+  const auto* trail = host ? std::get_if<Trail>(&host->board) : nullptr;
+  return trail ? static_cast<int>(trail->Heading()) : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE void Step(GameHost* host, int automatic, int axis) {
   if (!host) return;
   if (auto* bricks = std::get_if<Bricks>(&host->board)) {

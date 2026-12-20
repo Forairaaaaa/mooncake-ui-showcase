@@ -30,6 +30,7 @@ struct Trail {
   uint32_t seed = 17;
   State state = State::kPlaying;
 
+  Direction Heading() const { return pending ? queue[pending - 1] : direction; }
   void Press(Direction key);
   void Start(uint32_t round_seed);
   bool Step(bool automatic = false);

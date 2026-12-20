@@ -219,7 +219,7 @@ h1 span + span {
 }
 .cover-copy p { margin: 0; font-size: clamp(1em, 12px, 1.7cqw); line-height: 1.5 }
 /* Confine the overlaps to the two bands flanking the readable line. */
-.overprint { position: relative; height: 2em }
+.overprint { position: relative; height: 2em; opacity: .66 }
 .overprint span { position: absolute; left: 50%; translate: -50% 0 }
 .overprint:first-child span:nth-child(1) { top: 0; font-size: .93em }
 .overprint:first-child span:nth-child(2) { bottom: 0; left: 57%; font-size: .85em }
