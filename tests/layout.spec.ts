@@ -103,6 +103,33 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
   })
 }
 
+test('resting shadows share the iPod diffusion and drop across case sizes',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#ipod')
+  await page.waitForSelector('.enhanced')
+  for (const size of [{width:1280,height:750},{width:390,height:844}]) {
+    await page.setViewportSize(size)
+    const shadows = []
+    for (const id of ['ipod','tab5','stopwatch']) {
+      await page.locator('summary').click()
+      await page.locator('nav a[href="#'+id+'"]').click()
+      shadows.push(await page.locator('#'+id+' .shadow').evaluate(el=>{
+        const box = el.getBoundingClientRect()
+        const device = el.parentElement!.getBoundingClientRect()
+        return {blur:getComputedStyle(el).filter,drop:box.bottom-device.bottom,inset:box.left-device.left}
+      }))
+    }
+    const [ipod,...others] = shadows
+    expect(ipod.blur).toMatch(/^blur\(/)
+    expect(ipod.drop).toBeGreaterThan(0)
+    for (const shade of others) {
+      expect(shade.blur).toBe(ipod.blur)
+      expect(Math.abs(shade.drop-ipod.drop)).toBeLessThan(1)
+      expect(Math.abs(shade.inset-ipod.inset)).toBeLessThan(1)
+    }
+  }
+})
+
 test('late fonts, 200% text and long links',async ({page})=>{
   await page.setViewportSize({width:360,height:800})
   let release!:()=>void

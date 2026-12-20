@@ -1,4 +1,4 @@
-/* Both devices share the tablet's shadow and motion. Only the face moves. */
+/* Both devices share the tablet's shadow and motion. */
 .handheld {
   width: min(52.78%, 48dvh, 33rem);
   aspect-ratio: 1;
@@ -49,13 +49,11 @@
 
 /* A1238. The aperture is 50.8 × 38.1 mm and the wheel is 38.2 mm across. */
 .handheld[data-kind=ipod] {
-  width: min(46.15%, 39dvh, 29rem);
+  width: var(--ipod-width);
   aspect-ratio: 61.8 / 103.5;
 }
 [data-kind=ipod] .shadow {
   border-radius: 10.36% / 6.18%;
-  /* Match the tablet's diffusion along the long edge of the case. */
-  filter: blur(6.7cqw);
 }
 [data-kind=ipod] :is(canvas,.load-status) {
   inset: 5.22% auto auto 8.89968%;
@@ -111,6 +109,8 @@
 .housing:has(.wheel[data-center], .center-key:active) .select-cap { fill: #bfc1c5 }
 
 /* The C152 has a 44.45 mm circular display inside a 52 mm body. */
+/* A curved edge covers less of the blur kernel than a straight one. */
+[data-kind=stopwatch] .shadow { background: rgb(24 23 29 / 34%) }
 [data-kind=stopwatch] :is(canvas,.load-status) {
   inset: 7.259615%;
   width: 85.48077%;
@@ -141,5 +141,4 @@
 
 @media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
   .handheld { width: min(75%, 45dvh, 23rem) }
-  .handheld[data-kind=ipod] { width: min(74%, 31dvh, 20rem) }
 }

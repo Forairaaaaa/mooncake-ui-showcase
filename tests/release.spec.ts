@@ -155,10 +155,12 @@ test('device steadies, releases outside, gives up focus and restarts cleanly',as
   const tablet = page.locator('.tablet')
   const shade = page.locator('#tab5 .shadow')
   await expect(tablet).not.toHaveCSS('transform','none')
+  await expect(shade).toHaveCSS('will-change',/transform/)
   const bounds = (await device.boundingBox())!
   await page.mouse.move(bounds.x+bounds.width/2, bounds.y+bounds.height/2)
   await expect(tablet).toHaveCSS('transform','none')
   await expect(shade).toHaveCSS('opacity','0.54')
+  await expect(shade).toHaveCSS('will-change','auto')
   const b=(await screen.boundingBox())!
   await page.mouse.move(b.x+5,b.y+5)
   await page.mouse.down()

@@ -7,6 +7,8 @@ function floatCards(deck: HTMLElement) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
   const faces = cards.querySelector<HTMLElement>('.faces')!
   const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
+  // Keep the moving cards off the static cover's paint layer.
+  for (const {card} of boards) card.style.willChange = 'transform'
   const pitch = new Spring(0), yaw = new Spring(0)
   let x = 0, y = 0, hovering = false
 
@@ -40,7 +42,7 @@ function floatCards(deck: HTMLElement) {
       cards.removeEventListener('pointerleave',leave)
       cards.removeEventListener('pointerdown',leave)
       faces.style.transform = ''
-      for (const {card} of boards) card.style.translate = card.style.rotate = ''
+      for (const {card} of boards) card.style.translate = card.style.rotate = card.style.willChange = ''
     },
   }
 }
@@ -97,7 +99,7 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
   },{signal})
   function reset() {
     orientation.pitch = orientation.yaw = 0
-    face.style.transform = shade.style.transform = shade.style.opacity = ''
+    face.style.transform = shade.style.transform = shade.style.opacity = shade.style.willChange = ''
   }
   return {
     tick(dt: number) {
@@ -113,6 +115,8 @@ function floatDevice(panel: HTMLElement, device: HTMLElement) {
         if (face.style.transform) reset()
         return
       }
+      // Composite the blurred silhouette while floating, then release it at rest.
+      if (!shade.style.willChange) shade.style.willChange = 'transform, opacity'
       orientation.pitch = pose.pitch
       orientation.yaw = pose.yaw
       face.style.transform = `perspective(${width * 1.55}px) translate(${pose.x}%, ${pose.y}%)

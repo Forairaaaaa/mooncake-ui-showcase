@@ -139,6 +139,9 @@ article a:hover { color: #275b98 }
 
 /* The sticky footprint stays inside the spread even at the end of the note. */
 .device-anchor {
+  /* Use the same light across chapters. The iPod spans 46.15% of the
+     device column, which occupies 50.3% of the two-column spread. */
+  --ipod-width: min(calc(var(--spread-width) * .503 * .4615), 39dvh, 29rem);
   grid-area: device;
   align-self: start;
   position: sticky;
@@ -158,11 +161,17 @@ article a:hover { color: #275b98 }
   container-type: inline-size;
 }
 .shadow {
+  /* At rest the shadow is inset 1% on either side. A 3% drop and a
+     .975 vertical scale leave 1.75% below the case. Keep these distances
+     consistent with the iPod even on a wide tablet or a round watch. */
+  --ipod-height: calc(var(--ipod-width) * 103.5 / 61.8);
   position: absolute;
   inset: 0;
+  inset-inline: calc((var(--ipod-width) - 100%) * .01);
+  translate: 0 calc((var(--ipod-height) - 100%) * .0175);
   background: rgb(24 23 29 / 32%);
   border-radius: 6% / 9.6%;
-  filter: blur(4cqw);
+  filter: blur(calc(var(--ipod-width) * .067));
   transform: translateY(3%) scale(.98, .975);
   opacity: .54;
   pointer-events: none;
@@ -245,6 +254,7 @@ html:not(.paged) article { padding-top: 1rem }
     --title-size: min(22cqw, 12dvh, 9rem);
   }
   .device-anchor, [data-side=left] .device-anchor:has(.tablet) {
+    --ipod-width: min(calc(87.5vw * .74), 31dvh, 20rem);
     position: static;
     z-index: 0;
     height: auto;

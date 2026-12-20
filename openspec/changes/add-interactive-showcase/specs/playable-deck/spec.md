@@ -124,6 +124,7 @@ When a round ends, the game SHALL start the next round in the current mode. Manu
 
 - **WHEN** the visitor leaves for a story and later returns
 - **THEN** the selected game starts a fresh automatic round on the same front card
+- **AND** its opening plays once the cover arrives, or the board appears immediately with reduced motion
 
 #### Scenario: Cancel a chapter turn
 

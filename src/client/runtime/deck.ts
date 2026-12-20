@@ -92,7 +92,9 @@ export function deck(root: HTMLElement, src: string) {
     releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
     game.restart(blocks())
-    if (reduced.matches || document.documentElement.hasAttribute('data-busy')) endIntro()
+    // On a committed return the deck mounts before navigation releases input.
+    // A cancelled turn resumes the current round without calling newRound.
+    if (reduced.matches) endIntro()
     else {
       intro = 0
       root.dataset.starting = ''

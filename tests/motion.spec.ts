@@ -70,6 +70,7 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await page.waitForTimeout(450)
   await expect(deck).toHaveAttribute('data-face','1')
   await expect(page.locator('.board').first()).toHaveCSS('translate','none')
+  await expect(page.locator('.board').first()).toHaveCSS('will-change','auto')
   await expect(page.locator('.count')).toHaveText('1/4')
 })
 

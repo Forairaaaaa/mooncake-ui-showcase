@@ -342,12 +342,40 @@ test('keyboard and touch take over through focus loss until a chapter change',as
   expect((await snapshot(page)) === offstage).toBeTruthy()
   await page.locator('.brand').tap()
   await expect(deck).toHaveAttribute('data-state','auto')
+  await expect(deck).not.toHaveAttribute('data-starting','')
   await expect.poll(async () => (await snapshot(page)) !== offstage).toBe(true)
   await page.locator('.switch').focus()
   await page.keyboard.press('Enter')
   await expect(deck).toHaveAttribute('data-face','0')
   await page.close()
 })
+
+for (const name of ['Stack','Trail']) {
+  test('scrolling back to the cover replays the '+name+' opening',async ({page})=>{
+    await page.goto('./')
+    const deck = page.locator('.deck')
+    const cards = deck.locator('.cards')
+    await expect(deck).toHaveAttribute('data-state','auto')
+    if (name === 'Trail') {
+      await deck.locator('.switch').click()
+      await expect(deck).not.toHaveAttribute('data-moving',/.+/)
+    }
+    await page.keyboard.press('ArrowRight')
+    await expect(deck).toHaveAttribute('data-state','manual')
+    await page.keyboard.press('PageDown')
+    await page.waitForSelector('#tab5 .device[data-ready]')
+    await page.mouse.move(12,300)
+    await page.mouse.wheel(0,-650)
+    await expect(page).toHaveURL(/#cover$/)
+    await expect(deck).toHaveAttribute('data-starting','')
+    await expect(deck).toHaveAttribute('data-state','auto')
+    await expect(cards).toHaveAttribute('data-game',name)
+    if (name === 'Stack') await expect(deck.locator('.score')).toHaveCSS('animation-name','score-in')
+    const first = await snapshot(page)
+    await expect.poll(async () => (await snapshot(page)) !== first).toBe(true)
+    await expect(deck).not.toHaveAttribute('data-starting','')
+  })
+}
 
 test('vertical and diagonal pulls follow the finger and spring back through rest',async ({page})=>{
   await page.goto('./')
