@@ -121,10 +121,15 @@ test('the cover keeps the README line clear of both overprints',async ({page})=>
       const text = document.createRange()
       text.selectNodeContents(el)
       const box = text.getBoundingClientRect()
+      const mask = el.parentElement!.getBoundingClientRect()
       return text.getClientRects().length === 1 && box.left >= 0 && box.right <= innerWidth &&
         [...document.querySelectorAll('.overprint span')].every(fragment=>{
           const r = fragment.getBoundingClientRect()
-          return r.bottom <= box.top || r.top >= box.bottom
+          // Descenders may extend below the span's line box.
+          text.selectNodeContents(fragment)
+          const glyphs = text.getBoundingClientRect()
+          return (r.bottom <= box.top || r.top >= box.bottom) &&
+            glyphs.top >= mask.top && glyphs.bottom <= mask.bottom
         })
     })
     expect(clear, width+'×'+height).toBe(true)

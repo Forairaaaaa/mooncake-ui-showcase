@@ -168,6 +168,14 @@ h1 span + span {
   color: #191819;
   text-align: center;
   white-space: nowrap;
+  /* Let the grain extend beyond the tight line boxes, including the g in rendering. */
+  --bleed: max(.25em, 3px);
+  padding-block: var(--bleed);
+  mask-image: linear-gradient(black, black), url('./ink-grain.png');
+  mask-composite: subtract;
+}
+@media (resolution >= 1.5dppx) {
+  .cover-copy { mask-size: 100% 100%, 128px 64px }
 }
 .cover-copy p { margin: 0; font-size: clamp(1em, 12px, 1.7cqw); line-height: 1.5 }
 /* Confine the overlaps to the two bands flanking the readable line. */
@@ -251,11 +259,11 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   h1 span + span { margin: calc(5.5 * var(--copy-size)) 0 0; font-size: .8em }
   .cover-copy {
     align-self: start;
-    margin-top: var(--first-line);
+    margin-block: calc(var(--first-line) - var(--bleed)) calc(-1 * var(--bleed));
     translate: none;
     font-size: var(--copy-size);
   }
-  .overprint { overflow: clip }
+  .overprint { overflow-x: clip }
   .overprint span { scale: .75 }
   .system-type h1 { font-size: min(13cqw, 6rem) }
   .count { bottom: var(--foot); font-size: .8125rem }

@@ -33,6 +33,8 @@ test('the opening title leads the deck once, then only the game replays',async (
   const title = page.locator('h1 span').last()
   const copy = page.locator('.cover-copy')
   await expect(copy).toHaveCSS('animation-name','title-enter')
+  await expect(copy).toHaveCSS('mask-image',/ink-grain/)
+  expect(await copy.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0)
   expect(await copy.evaluate(el=>getComputedStyle(el).animation))
     .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
   await page.keyboard.press('PageDown')
