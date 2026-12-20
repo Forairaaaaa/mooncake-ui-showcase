@@ -8,6 +8,8 @@ const names = ['Stack', 'Trail']
 const autoBeat = 1000
 const burstDuration = 280
 const idleTime = 60_000
+const hintDelay = 8000
+const hintFadeDuration = 250
 
 export function deck() {
   const root = document.querySelector<HTMLElement>('.deck')!
@@ -15,7 +17,11 @@ export function deck() {
   const boards = cards.querySelectorAll<HTMLElement>('.board')
   const canvas = cards.querySelector('canvas')!
   const score = root.querySelector<HTMLElement>('.score')!
-  const cue = root.querySelector<HTMLElement>('.takeover')!
+  const hint = root.querySelector<HTMLElement>('.key-hint')!
+  const cue = hint.querySelector<HTMLElement>('.takeover')!
+  const rays = hint.querySelector<SVGSVGElement>('.hint-rays')!
+  const keyMap = hint.querySelector<SVGSVGElement>('.key-map')!
+  const caps = keys.map(code=>keyMap.querySelector<SVGGElement>(`[data-code="${code}"]`)!)
   const announce = root.querySelector<HTMLElement>('[role=status]')!
   const retry = root.querySelector<HTMLButtonElement>('.retry')!
   const held = new Map<number, number>()
@@ -25,31 +31,53 @@ export function deck() {
   let active = false, loading = false
   let manualUntil = 0, pulse = 0, flash = 0, intro = -1
   let previousScore = 0, burst = 0
-  let hint: Animation | undefined
+  let hintFade: Animation | undefined
   const visible = () => active && !document.hidden && !document.documentElement.hasAttribute('data-busy')
-  const enabled = () => visible() && !root.hasAttribute('data-moving')
   const motion = cardMotion(root, cards, swap, tap)
+  const enabled = () => visible() && motion.canPlay()
 
+  function releaseKeys() {
+    held.clear()
+    for (const cap of caps) cap.removeAttribute('data-down')
+  }
+  function cancelFeedback() {
+    hintFade = undefined
+    for (const animation of hint.getAnimations({subtree:true})) animation.cancel()
+  }
   function automatic() {
     manualUntil = pulse = 0
-    held.clear()
-    hint?.cancel()
+    releaseKeys()
+    cancelFeedback()
     if (game) root.dataset.state = 'auto'
   }
   function takeover() {
     if (!manualUntil) {
       elapsed = 0
       root.dataset.state = 'manual'
-      announce.textContent = names[face] + '. Your turn.'
+      announce.textContent = names[face] + '. ' + cue.textContent
       if (!reduced.matches) {
         pulse = 1
-        hint = cue.animate([
-          {opacity:0,transform:'translateY(6px) scale(.88) rotate(-5deg)'},
-          {opacity:1,transform:'scale(1.09) rotate(3deg)', offset:.11},
-          {opacity:1,transform:'none',offset:.24},
-          {opacity:.95,transform:'none',offset:.79},
-          {opacity:0,transform:'translateY(-5px)'},
-        ],{duration:1350,easing:'linear'})
+        cue.animate([
+          {opacity:0,transform:'translateY(.6em) scale(.8) rotate(-5deg)'},
+          {opacity:1,transform:'scale(1.09) rotate(3deg)',offset:.5},
+          {opacity:1,transform:'none'},
+        ],300)
+        rays.animate([
+          {opacity:0,transform:'translateX(50%) scale(.65)'},
+          {opacity:1,transform:'scale(1.06)',offset:.32},
+          {opacity:1,transform:'none',offset:.6},
+          {opacity:0,transform:'translateX(-20%) scale(1.05)'},
+        ],{duration:520,easing:'ease-out'})
+        hintFade = hint.animate({opacity:[1,0]},{
+          delay:hintDelay, duration:hintFadeDuration, fill:'backwards',
+        })
+        // The first direction starts the shared timer, even after a centre tap.
+        hintFade.pause()
+        keyMap.animate([
+          {opacity:0,transform:'scale(.88)'},
+          {opacity:1,transform:'scale(1.04)',offset:.5},
+          {opacity:1,transform:'none'},
+        ],{duration:300,easing:'ease-out'})
       }
     }
     manualUntil = performance.now() + idleTime
@@ -61,8 +89,7 @@ export function deck() {
   }
   function newRound() {
     if (!game) return
-    held.clear()
-    hint?.cancel()
+    releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
     game.restart(blocks())
     if (reduced.matches) endIntro()
@@ -146,26 +173,41 @@ export function deck() {
     draw()
   }
 
-  function press(dir:number) {
+  function press(key?:number, hold = false) {
     if (!enabled() || !game || game.ended()) return
     cards.focus({preventScroll:true})
     if (intro >= 0) endIntro()
     takeover()
-    held.set(dir,0)
-    game.input(dir)
+    if (key !== undefined) {
+      const dir = key%4
+      if (hold) held.set(dir,0)
+      if (hintFade?.playState === 'paused') hintFade.play()
+      if (hintFade?.playState === 'running') {
+        const cap = caps[key]
+        if (hold) cap.setAttribute('data-down','')
+        for (const animation of cap.getAnimations({subtree:true})) animation.cancel()
+        cap.animate([
+          {transform:'scale(1)'},
+          {transform:'scale(.82)',offset:.2},
+          {transform:'scale(1.09)',offset:.62},
+          {transform:'scale(1)'},
+        ],{duration:260,easing:'ease-out'})
+        cap.querySelector('rect')!.animate([{fillOpacity:'.58'},{fillOpacity:'.58',offset:.3},{}],240)
+      }
+      game.input(dir)
+    }
     draw()
   }
   function tap(x:number,y:number) {
-    if (Math.max(Math.abs(x),Math.abs(y)) < .15) return
+    const center = Math.max(Math.abs(x),Math.abs(y)) < .15
     const dir = Math.abs(x) > Math.abs(y) ? (x < 0 ? 3 : 1) : (y < 0 ? 0 : 2)
-    press(dir)
-    held.delete(dir)
+    press(center ? undefined : dir)
   }
   function swap() {
     automatic()
     face = 1-face
     root.dataset.face = String(face)
-    boards[face].append(canvas,score,cue)
+    boards[face].append(canvas,score,hint)
     announce.textContent = names[face] + (blocks() ? '. Up rotates. Down drops.' : '. Steer to the dot.')
     newRound()
   }
@@ -228,21 +270,23 @@ export function deck() {
     const key = keys.indexOf(e.code)
     if (key < 0) return
     e.preventDefault()
-    if (!e.repeat) press(key%4)
+    if (!e.repeat) press(key,true)
   })
   document.addEventListener('keyup', e => {
     const i = keys.indexOf(e.code)
-    if (i >= 0 && held.delete(i%4)) manualUntil = performance.now() + idleTime
+    if (i < 0) return
+    caps[i].removeAttribute('data-down')
+    if (held.delete(i%4)) manualUntil = performance.now() + idleTime
   })
-  cards.addEventListener('blur', () => held.clear())
+  cards.addEventListener('blur',releaseKeys)
   function resetInput() {
     motion.cancel()
-    held.clear()
+    releaseKeys()
     elapsed = 0
   }
   reduced.addEventListener('change', () => {
     if (!reduced.matches) return
-    hint?.cancel()
+    cancelFeedback()
     endIntro()
     pulse = burst = 0
     draw()

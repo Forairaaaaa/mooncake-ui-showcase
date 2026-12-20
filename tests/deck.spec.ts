@@ -1,7 +1,17 @@
-import {test, expect, type Page} from '@playwright/test'
+import {test, expect, type Locator, type Page} from '@playwright/test'
 
 async function snapshot(page:Page) {
   return page.locator('.cards canvas').evaluate((c:HTMLCanvasElement) => c.toDataURL())
+}
+
+async function expectHintFade(hint:Locator) {
+  const timing = await hint.evaluate(el=>{
+    const fade = el.getAnimations()[0]
+    fade.currentTime = 7900
+    return {state:fade.playState, opacity:getComputedStyle(el).opacity, ...fade.effect!.getTiming()}
+  })
+  expect(timing).toMatchObject({state:'running',opacity:'1',delay:8000,duration:250})
+  await expect(hint).toHaveCSS('opacity','0')
 }
 
 test('each card keeps its paper colour when it moves to the front',async ({page}) => {
@@ -22,7 +32,7 @@ test('each card keeps its paper colour when it moves to the front',async ({page}
   }
 })
 
-test('one canvas, a fresh opening on every swap and a tilted takeover cue',async ({page}) => {
+test('one canvas, a fresh opening on every swap and a single takeover cue',async ({page}) => {
   await page.goto('./')
   const deck = page.locator('.deck')
   await expect(deck).toHaveAttribute('data-state','auto')
@@ -34,22 +44,28 @@ test('one canvas, a fresh opening on every swap and a tilted takeover cue',async
   await expect.poll(async () => (await snapshot(page)) !== first).toBe(true)
   await page.keyboard.press('ArrowDown')
   await expect(deck).toHaveAttribute('data-state','manual')
-  const cue = page.locator('.takeover')
+  const hint = deck.locator('.key-hint')
+  const cue = hint.locator('.takeover')
+  await expect(cue).toHaveText('Over to You!')
+  await expect(deck.getByRole('status')).toHaveText('Stack. Over to You!')
   await expect.poll(()=>cue.evaluate(el=>parseFloat(getComputedStyle(el).opacity))).toBeGreaterThan(.5)
-  const corner = await cue.evaluate(el => {
-    const board = el.parentElement!.getBoundingClientRect()
-    const label = el.getBoundingClientRect()
-    return {
-      tilt: parseFloat(getComputedStyle(el).rotate),
-      center: (label.left + label.width / 2 - board.left) / board.width,
-      above: label.top + label.height / 2 < board.top,
-      left: label.left,
-    }
+  await expect(cue).toBeInViewport({ratio:1})
+  await expect(cue).toHaveCSS('rotate','none')
+  await expect(cue).toHaveCSS('transform','none')
+  const map = hint.locator('.key-map')
+  await expect(map).toHaveCSS('rotate','none')
+  await expect(map.locator('rect')).toHaveCount(8)
+  await expect(map.locator('text')).toHaveText(['W','A','S','D'])
+  await expect(map.locator('path')).toHaveCount(4)
+  await expect(hint).toHaveCSS('opacity','1')
+  await expect(map).toHaveCSS('opacity','1')
+  const corner = await map.evaluate(el => {
+    const board = el.closest('.board')!.getBoundingClientRect()
+    const keys = el.getBoundingClientRect()
+    return {beside: keys.left + keys.width/2 < board.left, bottom: (board.bottom-keys.bottom)/board.height}
   })
-  expect(corner.tilt).toBeLessThan(0)
-  expect(Math.abs(corner.center)).toBeLessThan(.06)
-  expect(corner.above).toBe(true)
-  expect(corner.left).toBeGreaterThan(0)
+  expect(corner.beside).toBe(true)
+  expect(Math.abs(corner.bottom)).toBeLessThan(.1)
   await page.keyboard.press('Escape')
   await expect(deck).toHaveAttribute('data-state','manual')
   for (const face of [1,0]) {
@@ -57,6 +73,8 @@ test('one canvas, a fresh opening on every swap and a tilted takeover cue',async
     await expect(deck).toHaveAttribute('data-face',String(face))
     await expect(deck).toHaveAttribute('data-starting','')
     await expect(deck).toHaveAttribute('data-state','auto')
+    await expect(hint).toHaveCSS('opacity','0')
+    await expect(deck.locator('.board').nth(face).locator('.key-map')).toHaveCount(1)
     expect(await canvas!.evaluate((c,i)=>c.parentElement === document.querySelectorAll('.board')[i],face)).toBe(true)
     await expect(deck).not.toHaveAttribute('data-moving',/.+/)
     await page.waitForSelector('.deck:not([data-starting])')
@@ -70,17 +88,113 @@ test('one canvas, a fresh opening on every swap and a tilted takeover cue',async
     await page.keyboard.press('ArrowLeft')
     await expect(deck).toHaveAttribute('data-state','manual')
     expect((await snapshot(page)) !== blocks).toBe(true)
-    await page.waitForTimeout(900)
-    expect(await cue.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.8)
-    await cue.evaluate(async el=>{ await Promise.all(el.getAnimations().map(animation=>animation.finished)) })
-    await expect(cue).toHaveCSS('opacity','0')
-    await page.keyboard.press('a')
-    expect(await cue.evaluate(el=>el.getAnimations().length)).toBe(0)
+    await page.keyboard.down('a')
+    await expect(map.locator('[data-down]')).toHaveAttribute('data-code','KeyA')
+    await page.keyboard.up('a')
+    await expect(map.locator('[data-down]')).toHaveCount(0)
+    await expect(map).toHaveCSS('opacity','1')
+    await expectHintFade(hint)
+    await page.keyboard.press('d')
+    await expect(deck).toHaveAttribute('data-state','manual')
+    expect(await hint.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0)
     await expect(page.locator('.score')).toHaveCSS('font-weight','700')
     await expect(page.locator('.score')).toHaveCSS('font-family',/Lora/)
     await expect(page.locator('.score')).toHaveText(/^\d{3,6}$/)
   }
   await expect(page.locator('.count')).toHaveText('1/2')
+})
+
+test('both key groups and the caption fit small screens during the pop',async ({page})=>{
+  await page.setViewportSize({width:568,height:320})
+  await page.goto('./')
+  await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
+  await page.keyboard.press('ArrowLeft')
+  const cue = page.locator('.takeover')
+  await cue.evaluate(el=>{
+    const animation = el.getAnimations()[0]
+    animation.pause()
+    animation.currentTime = 150
+  })
+  for (const [width,height] of [[568,320],[320,568]]) {
+    await page.setViewportSize({width,height})
+    await expect(page.locator('.key-map')).toBeInViewport({ratio:1})
+    await expect(cue).toBeInViewport({ratio:1})
+    await expect(cue).toHaveCSS('rotate','none')
+  }
+})
+
+test.describe('first input after switching games',()=>{
+  test.use({hasTouch:true})
+
+  test('clicks and taps keep the caption and keys together until the first direction',async ({page})=>{
+    await page.goto('./')
+    const cards = page.locator('.cards')
+    await expect(page.locator('.deck')).toHaveAttribute('data-state','auto')
+    for (const face of [0,1]) {
+      if (face) {
+        await page.locator('.switch').click()
+        await page.waitForSelector('.deck[data-face="1"]:not([data-moving])')
+      }
+      const b = (await cards.boundingBox())!
+      const x = b.x + b.width * (face ? .6 : .36)
+      const y = b.y + b.height * (face ? .12 : .56)
+      if (face) await page.touchscreen.tap(x,y)
+      else await page.mouse.click(x,y)
+      const hint = cards.locator('.key-hint')
+      const cue = hint.locator('.takeover')
+      await expect(cards.locator('.tap-pop')).toHaveCount(0)
+      await expect(hint).toHaveCSS('opacity','1')
+      await expect(cue).toHaveCSS('opacity','1')
+      const aboveKeys = () => cue.evaluate(el=>{
+        const label = el.getBoundingClientRect()
+        const keys = el.parentElement!.querySelector('.key-map')!.getBoundingClientRect()
+        return label.bottom < keys.top && label.left < keys.right && label.right > keys.left
+      })
+      expect(await aboveKeys()).toBe(true)
+      if (!face) {
+        expect(await hint.evaluate(el=>el.getAnimations()[0].playState)).toBe('paused')
+        await expect(hint).toHaveCSS('opacity','1')
+        await expect(cue).toHaveCSS('opacity','1')
+        await expect(hint.locator('.key-map')).toHaveCSS('opacity','1')
+      }
+      const left = b.x + b.width*.12
+      await page.mouse.click(left,y)
+      await expect(cards.locator('.tap-pop')).toHaveCount(0)
+      expect(await aboveKeys()).toBe(true)
+      await expect(hint).toHaveCSS('opacity','1')
+      await expectHintFade(hint)
+    }
+  })
+
+  test('the first tap takes over the incoming card, even during the spring',async ({page})=>{
+    const start = new Date('2026-01-01T00:00:00Z')
+    await page.clock.install({time:start})
+    await page.clock.pauseAt(new Date(+start+1000))
+    await page.goto('./')
+    const deck = page.locator('.deck')
+    const cards = deck.locator('.cards')
+    await expect(deck).toHaveAttribute('data-state','auto')
+    await page.clock.runFor(1000)
+
+    // Before the cards cross, during the return spring, and after settling.
+    for (const [delay,x,face] of [[60,.5,1],[225,.18,0],[225,.5,1],[1000,.5,0]]) {
+      const target = (await deck.locator('.switch').boundingBox())!
+      await page.mouse.click(target.x + target.width/2, target.y + target.height/2)
+      await page.clock.runFor(delay)
+      const box = (await cards.boundingBox())!
+      const px = box.x + box.width*x, py = box.y + box.height/2
+      if (face) await page.touchscreen.tap(px,py)
+      else await page.mouse.click(px,py)
+      await page.clock.runFor(160)
+      await expect(deck).toHaveAttribute('data-face',String(face))
+      await expect(deck).toHaveAttribute('data-state','manual')
+      await expect(deck).not.toHaveAttribute('data-starting','')
+      await expect(cards).toBeFocused()
+      await page.clock.runFor(550)
+      await expect(deck).not.toHaveAttribute('data-moving',/.+/)
+      await expect(deck).toHaveAttribute('data-state','manual')
+    }
+  })
 })
 
 test('a collision flashes twice and starts a fresh round without giving up control',async ({page}) => {
@@ -175,7 +289,7 @@ test('keyboard and touch take over through focus loss until a chapter change',as
     for (const code of [key,'Arrow'+dir]) {
       await page.keyboard.press(code)
       await expect(deck).toHaveAttribute('data-state','manual')
-      await expect(page.locator('.takeover')).toHaveCSS('opacity','0')
+      await expect(page.locator('.key-hint')).toHaveCSS('opacity','0')
       await page.keyboard.press('Escape')
       await expect(cards).not.toBeFocused()
       await expect(deck).toHaveAttribute('data-state','manual')
@@ -274,6 +388,7 @@ test('fast throw and lost capture keep history',async ({page})=>{
   await page.mouse.move(x+b.width*.26,y)
   await page.mouse.up()
   await expect(deck).toHaveAttribute('data-face','1')
+  await expect(deck).toHaveAttribute('data-state','auto')
   expect(await page.evaluate(()=>history.length)).toBe(length)
 })
 

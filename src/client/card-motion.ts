@@ -37,19 +37,26 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v))
   let drag: {
     id: number, x: number, y: number, time: number, vx: number, vy: number,
-    width: number, card: ReturnType<typeof pose>, angle: number,
+    width: number, card?: ReturnType<typeof pose>, angle: number,
   } | undefined
   let settle: (() => void) | undefined
+  let passing = false
+  let pendingTap: [number,number] | undefined
 
   function release(commit: boolean, card: ReturnType<typeof pose>, width: number) {
     const index = front()
     const back = pose(boards[1-index], width)
     const dir = Math.sign(card.x.value) || -1
-    let passing = commit
+    passing = commit
     root.dataset.moving = commit ? 'switch' : 'return'
     function flip() {
       passing = false
       swap()
+      // A tap during the crossing belongs to the incoming game.
+      if (pendingTap) {
+        tap(...pendingTap)
+        pendingTap = undefined
+      }
     }
     function finish() {
       gsap.ticker.remove(tick)
@@ -83,29 +90,37 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   }
 
   function cancel() {
+    pendingTap = undefined
     settle?.()
     if (!drag) return
     const {id,card} = drag
     drag = undefined
     if (cards.hasPointerCapture(id)) cards.releasePointerCapture(id)
-    card.clear()
+    card?.clear()
     delete root.dataset.moving
   }
   reduced.addEventListener('change',cancel)
 
   cards.onpointerdown = e => {
-    if (settle || !e.isPrimary || e.button !== 0 || root.closest('[inert]')) return
-    const width = cards.offsetWidth
-    const card = pose(boards[front()], width)
+    if (drag || !e.isPrimary || e.button !== 0 || root.closest('[inert]')) return
     drag = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,
-      vx:0,vy:0,width,card,angle:card.roll.value}
+      vx:0,vy:0,width:cards.offsetWidth,angle:0}
     cards.setPointerCapture(e.pointerId)
   }
   cards.onpointermove = e => {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-    if (!root.dataset.moving && Math.hypot(dx,dy) < 5) return
-    root.dataset.moving = 'drag'
+    if (!drag.card) {
+      if (Math.hypot(dx,dy) < 5) return
+      if (settle) {
+        drag = undefined
+        cards.releasePointerCapture(e.pointerId)
+        return
+      }
+      drag.card = pose(boards[front()], drag.width)
+      drag.angle = drag.card.roll.value
+      root.dataset.moving = 'drag'
+    }
     const {card,width} = drag
     const dt = Math.max(8, e.timeStamp - drag.time)
     const weight = 1 - Math.exp(-dt / 30)
@@ -121,10 +136,13 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
     if (drag?.id !== e.pointerId) return
     const {card,time,width,vx,vy} = drag
     drag = undefined
-    if (root.dataset.moving !== 'drag') {
+    if (!card) {
       if (e.type === 'pointerup') {
         const r = cards.getBoundingClientRect()
-        tap((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5)
+        const x = (e.clientX - r.left) / r.width - .5
+        const y = (e.clientY - r.top) / r.height - .5
+        if (passing) pendingTap = [x,y]
+        else tap(x,y)
       }
       return
     }
@@ -140,6 +158,7 @@ export function cardMotion(root: HTMLElement, cards: HTMLElement, swap: () => vo
   cards.onpointerup = cards.onpointercancel = cards.onlostpointercapture = finish
   return {
     cancel,
+    canPlay: () => !passing && !drag?.card,
     switchGame() {
       if (settle || drag) return
       const width = cards.offsetWidth

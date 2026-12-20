@@ -60,19 +60,49 @@
   80% { scale: .96 }
   to { scale: 1 }
 }
+.deck[data-face="0"] { --ink: #6282b6 }
+.deck[data-face="1"] { --ink: #816cbe }
+.key-hint {
+  position: absolute;
+  right: 105%;
+  bottom: 3%;
+  width: clamp(min(2.8rem, 13vw, 13dvh), 19.5cqw, 4rem);
+  color: var(--ink);
+  opacity: 0;
+}
+[data-face="1"] .key-hint { right: 107% }
 .takeover {
   position: absolute;
-  left: -2%;
-  bottom: calc(100% + max(.85rem, 6cqw));
-  translate: -50% 0;
-  rotate: -14deg;
-  white-space: nowrap;
-  font: italic 700 clamp(.875rem, 6cqw, 1.25rem)/1.2 var(--reading);
-  color: #816cbe;
-  opacity: 0;
-  pointer-events: none;
+  right: .65em;
+  bottom: calc(100% + 1.3em);
+  width: max-content;
+  font: italic 700 clamp(.875rem, 6cqw, 1.25rem)/1.1 var(--reading);
 }
-[data-face="0"] .takeover { color: #6282b6 }
+.hint-rays {
+  position: absolute;
+  right: 117%;
+  top: 50%;
+  translate: 0 -50%;
+  width: 29%;
+  opacity: 0;
+}
+@media (width < 700px), (width < 960px) and (height < 540px) {
+  .takeover {
+    right: 60%;
+    translate: 50% 0;
+    width: 3.75em;
+    text-wrap: balance;
+    font-size: min(.875rem, 3.5vw, 3.9dvh);
+  }
+  .hint-rays { right: 110%; width: 22% }
+}
+@media (width < 380px) {
+  .hint-rays { right: 104%; width: 17% }
+}
+.key-map { display: block; width: 100%; overflow: visible }
+.key-map text { font: 700 11px var(--reading) }
+.key-map [data-code] { transform-box: fill-box; transform-origin: center }
+.key-map [data-down] rect { fill-opacity: .5 }
 /* The exposed edge of the rear card is the switch target. */
 .switch {
   position: absolute;
