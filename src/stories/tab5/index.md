@@ -17,7 +17,7 @@ Tap **RTC Setting** next to the clock. The bottom of the calendar runs ahead for
 
 ![Four stages of an app opening from the Dock, with the top edge widening before the bottom](./launch.png#thumbnail "Opening from the Dock, the top edge leads. From Raphael Salaja’s study of app launches in iOS 27.")
 
-[Raphael’s example](https://www.raphaelsalaja.com/work/apple) was a reference for the calendar when the [Tab5 demo moved from LVGL to MooncakeUI](https://github.com/m5stack/M5Tab5-UserDemo/releases/tag/V1.0).
+[Raphael’s example](https://www.raphaelsalaja.com/work/apple) was a reference for the card animations when the [Tab5 demo moved from LVGL to MooncakeUI](https://github.com/m5stack/M5Tab5-UserDemo/releases/tag/V1.0).
 
 ### Changing your mind
 

@@ -185,7 +185,7 @@ article figure { margin-block: 1.35em }
 figure button {
   display: block;
   width: 100%;
-  border-radius: 8px;
+  border-radius: 0;
   cursor: zoom-out;
 }
 figure button[aria-expanded=false] { cursor: zoom-in }
@@ -210,7 +210,7 @@ figure:has(button[aria-expanded=false]) figcaption { margin: 0 }
   text-wrap: balance;
 }
 figure ~ figure .illustration { --photo-delay: 215ms }
-.illustration img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px }
+.illustration img { position: absolute; inset: 0; width: 100%; height: 100% }
 html:not(.paged) .illustration .cross-frame { display: none }
 /* Let the panel lead, then bring the photos in from the centre of each cross. */
 .paged .illustration img {
