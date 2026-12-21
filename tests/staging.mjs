@@ -12,6 +12,12 @@ for (const file of [
   'demos/games-'+pins.moon+'/games.wasm',
   'demos/ipod-'+pins.moon+'/mcui_example.wasm',
   'demos/ipod-'+pins.moon+'/mcui_example.webp',
+  'notices/phoebe.txt',
+  'demos/phoebe-'+pins.phoebe+'/phoebe.wasm',
+  'demos/phoebe-'+pins.phoebe+'/phoebe.webp',
+  'notices/rachel.txt',
+  'demos/rachel-'+pins.rachel+'/rachel.wasm',
+  'demos/rachel-'+pins.rachel+'/rachel.webp',
   'demos/stopwatch-'+pins.stopwatch+'/stopwatch.wasm',
   'demos/stopwatch-'+pins.stopwatch+'/stopwatch.webp',
 ]) {
@@ -21,6 +27,8 @@ for (const file of [
   renameSync(path+'.off',path)
 }
 for (const [file,entry] of [
+  ['demos/phoebe-'+pins.phoebe+'/phoebe.js','_phoebe_input'],
+  ['demos/rachel-'+pins.rachel+'/rachel.js','_rachel_input'],
   ['demos/stopwatch-'+pins.stopwatch+'/stopwatch.js','_watch_selection'],
   ['demos/tab5-'+pins.tab5+'/index.html','device.tab5Input'],
 ]) {

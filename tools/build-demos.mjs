@@ -27,6 +27,9 @@ function checkout(folder, repo, revision) {
 
 const tab = checkout('tab5', 'm5stack/M5Tab5-UserDemo', versions.tab5)
 const moon = checkout('moon', 'Forairaaaaa/mooncake-ui', versions.moon)
+const rachel = checkout('rachel', 'Forairaaaaa/Rachel', versions.rachel)
+const phoebe = checkout('phoebe', 'Forairaaaaa/Phoebe', versions.phoebe)
+const smooth = checkout('phoebe-smooth', 'Forairaaaaa/smooth_ui_toolkit', versions.smooth)
 const watch = checkout('stopwatch', 'm5stack/M5StopWatch-UserDemo', versions.stopwatch)
 const sdk = tab + '/.cache/emsdk'
 if (!process.argv.includes('--games-only')) {
@@ -94,8 +97,27 @@ run('.', 'bash', '-ec', [
 ].join('\n'), 'build-showcase', sdk)
 for (const ext of ['js','wasm','webp']) {
   cpSync('build/devices/cover/mcui_example.' + ext, root + 'ipod-' + versions.moon + '/mcui_example.' + ext)
+  cpSync('build/devices/rachel.' + ext, root + 'rachel-' + versions.rachel + '/rachel.' + ext)
+  cpSync('build/devices/phoebe.' + ext, root + 'phoebe-' + versions.phoebe + '/phoebe.' + ext)
   cpSync('build/devices/stopwatch.' + ext, root + 'stopwatch-' + versions.stopwatch + '/stopwatch.' + ext)
 }
+// Rachel wraps LVGL's MIT-licensed animation paths in utils/smooth_menu/lv_anim.
+writeFileSync('public/notices/rachel.txt', [
+  'Animation paths from LVGL v8.3.10, Copyright (c) 2021 LVGL Kft',
+  'https://github.com/lvgl/lvgl/blob/v8.3.10/LICENCE.txt',
+  '',
+  readFileSync(rachel + '/LICENSE', 'utf8'),
+].join('\n'))
+writeFileSync('public/notices/phoebe.txt',[
+  'Phoebe launcher and dial layout, adapted for MooncakeUI',
+  readFileSync(phoebe + '/LICENSE','utf8'),
+  'Smooth UI Toolkit v1.1.2',
+  readFileSync(smooth + '/LICENSE','utf8'),
+  'fpm (https://github.com/MikeLankamp/fpm)',
+  readFileSync('devices/notices/fpm.txt','utf8'),
+  'Rajdhani Bold, repacked from the Phoebe LVGL bitmaps',
+  readFileSync('devices/notices/rajdhani.txt','utf8'),
+].join('\n'))
 cpSync(watch + '/LICENSE', 'public/notices/stopwatch.txt')
 cpSync(watch + '/main/assets/fonts/montserrat/OFL.txt', 'public/notices/stopwatch-fonts.txt')
 const cover = 'build/devices/cover/example_app/'

@@ -188,7 +188,7 @@ test('resting shadows share the iPod diffusion and drop across case sizes',async
   for (const size of [{width:1280,height:750},{width:390,height:844}]) {
     await page.setViewportSize(size)
     const shadows = []
-    const ink = {ipod:.32, monica:.32, tab5:.32, stopwatch:.34, arcade:.24 * 2/3}
+    const ink = {ipod:.32, monica:.32, rachel:.12, phoebe:.18, tab5:.32, stopwatch:.34, arcade:.24 * 2/3}
     for (const [id, strength] of Object.entries(ink)) {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+id+'"]').click()
@@ -323,9 +323,9 @@ test('headlines use measured width and accept a per-story override',async ({page
   await expect(title).toHaveCSS('text-align','right')
 })
 
-test('the device headings share a baseline and the watches follow their reference layouts', async ({page}) => {
+test('the device headings share a baseline and the handhelds follow their reference layouts', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
-  for (const slug of ['ipod','monica','tab5','stopwatch']) {
+  for (const slug of ['ipod','monica','rachel','phoebe','tab5','stopwatch']) {
     await page.goto('./#'+slug)
     const chapter = page.locator('#'+slug)
     await expect(chapter).toBeVisible()
@@ -344,13 +344,48 @@ test('the device headings share a baseline and the watches follow their referenc
       expect(box.height).toBeCloseTo(300*scale,0)
       expect(box.y).toBeCloseTo(height/2 - 437*scale,0)
       expect(heading.y).toBeCloseTo(height/2 - 145*scale,0)
-      expect(heading.x).toBeCloseTo((slug === 'stopwatch' || slug === 'monica' ? 136 : 1070)*scale,0)
+      expect(heading.x).toBeCloseTo((slug === 'stopwatch' || slug === 'monica' || slug === 'phoebe' ? 136 : 1070)*scale,0)
       if (slug === 'monica') {
         const watch = (await chapter.locator('.device').boundingBox())!
         expect(watch.width).toBeCloseTo(355*scale,0)
         expect(watch.height).toBeCloseTo(437*scale,0)
         expect(watch.x).toBeCloseTo(1285*scale,0)
         expect(watch.y + watch.height / 2).toBeCloseTo(height / 2,0)
+      }
+      if (slug === 'phoebe') {
+        const shell = (await chapter.locator('.device').boundingBox())!
+        const lcd = (await chapter.locator('canvas').boundingBox())!
+        const mm = shell.width / 36
+        expect(shell.height).toBeCloseTo(48.6*mm,0)
+        expect(lcd.width).toBeCloseTo(20.88*mm,0)
+        expect(lcd.height).toBeCloseTo(24.36*mm,0)
+        expect(lcd.y-shell.y).toBeCloseTo(10.8*mm,0)
+        expect(lcd.x-shell.x).toBeCloseTo(7.56*mm,0)
+        await expect(chapter.locator('.shadow')).toBeVisible()
+        for (const [key,x,z] of [['back',-17.53,-8.468],['up',17.53,-8.468],['ok',17.53,.032],['down',17.53,8.532]] as const) {
+          const button = (await chapter.locator('.phoebe-'+key).boundingBox())!
+          expect(button.x+button.width/2-shell.x).toBeCloseTo((x+18)*mm,0)
+          expect(button.y+button.height/2-shell.y).toBeCloseTo((z+24.3)*mm,0)
+        }
+      }
+      if (slug === 'rachel') {
+        const shell = (await chapter.locator('.device').boundingBox())!
+        const lcd = (await chapter.locator('canvas').boundingBox())!
+        // Front view of Rachel v201.step. Use the opening as the scale reference.
+        const mm = lcd.width / 23.5
+        expect(lcd.width).toBeCloseTo(240*scale,0)
+        expect(lcd.height).toBeCloseTo(lcd.width,0)
+        expect(shell.width).toBeCloseTo(59.635*mm,0)
+        expect(shell.height).toBeCloseTo(37.387*mm,0)
+        expect(shell.x + shell.width/2).toBeCloseTo(457.5*scale,0)
+        expect(shell.y + shell.height/2).toBeCloseTo(height/2,0)
+        expect(lcd.x-shell.x).toBeCloseTo(18.089*mm,0)
+        expect(lcd.y-shell.y).toBeCloseTo(5.009*mm,0)
+        for (const [key,x,y] of [['stick',7.194,12.614],['right',56.343,12.69],['select',10.415,29.841]] as const) {
+          const button = (await chapter.locator('.rachel-controls .'+key).boundingBox())!
+          expect(button.x + button.width/2 - shell.x).toBeCloseTo(x*mm,0)
+          expect(button.y + button.height/2 - shell.y).toBeCloseTo(y*mm,0)
+        }
       }
       if (slug === 'stopwatch') {
         const watch = (await chapter.locator('.device').boundingBox())!

@@ -1,6 +1,6 @@
 ---
 slug: arcade
-order: 5
+order: 7
 draft: false
 title: Arcade
 titleAlign: right

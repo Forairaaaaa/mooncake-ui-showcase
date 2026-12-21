@@ -4,11 +4,23 @@ export const themes = {
   ice: ['#f0f7ff', '#aed3ff'],
   butter: ['#fffef8', '#fee57c'],
   lilac: ['#f9f7ff', '#d0c3f4'],
+  leaf: ['#f5faef', '#aed18e'],
+  honey: ['#fcf6ef', '#e6c6a2'],
   silver: ['#ececec', '#c1c1c1'],
   mint: ['#f6fbf7', '#9ddbbd'],
 }
 
 export const demos = {
+  phoebe: {
+    url: 'https://github.com/Forairaaaaa/Phoebe',
+    label: 'Phoebe watch',
+    link: 'See the original watch',
+  },
+  rachel: {
+    url: 'https://github.com/Forairaaaaa/Rachel',
+    label: 'Rachel handheld',
+    link: 'See the original handheld',
+  },
   monica: {
     url: 'https://github.com/Forairaaaaa/Monica',
     label: 'Monica watch',
@@ -48,9 +60,9 @@ export const story = z.object({
   authorUrl: z.url({protocol:/^https?$/}).optional(),
   description: z.string().trim().min(1),
   lang: z.string().min(2),
-  theme: z.enum(['ice', 'butter', 'lilac', 'silver', 'mint']),
+  theme: z.enum(['ice', 'butter', 'lilac', 'honey', 'silver', 'mint', 'leaf']),
   side: z.enum(['left', 'right']),
-  demo: z.enum(['ipod', 'monica', 'tab5', 'stopwatch', 'arcade']),
+  demo: z.enum(['ipod', 'monica', 'rachel', 'phoebe', 'tab5', 'stopwatch', 'arcade']),
 })
 
 export type Story = z.infer<typeof story>

@@ -1,0 +1,61 @@
+/* The 23.5 mm opening spans 240 px at 1920 × 1080. */
+[data-demo=rachel] .device-anchor {
+  --panel-width: min(72.08%, 60dvh, 45.3rem);
+  margin-inline: -5.06cqw 5.06cqw;
+}
+.handheld[data-kind=rachel] {
+  aspect-ratio: 59.63496 / 37.38686;
+}
+[data-kind=rachel] .shadow {
+  --shadow-ink: 12%;
+  border-radius: 30% 30% 12% 12% / 26% 26% 17% 17%;
+}
+/* Keep the LCD on the same pixel grid when the case comes to rest. */
+[data-kind=rachel] .housing { will-change: transform }
+[data-kind=rachel] .housing > svg { overflow: visible }
+[data-kind=rachel] :is(canvas, .load-status) {
+  --mm: calc(100cqw / 59.63496);
+  left: calc(18.08913 * var(--mm));
+  top: calc(5.00882 * var(--mm));
+  width: calc(23.5 * var(--mm));
+  height: calc(23.5 * var(--mm));
+  border-radius: calc(.5 * var(--mm));
+  cursor: pointer;
+}
+[data-kind=rachel] .load-status { font-size: max(.75rem, 2.5cqw) }
+.rachel-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rachel-controls button {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: auto;
+  border-radius: 50%;
+}
+.rachel-controls svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+  fill: #fcf9f6;
+  stroke: #d3ceca;
+  stroke-width: .09;
+}
+.rachel-controls button:is(:hover,:focus-visible) svg { fill: #fffcf9; stroke: #aca7a2 }
+.rachel-controls button:is(:active,[data-down]) svg { fill: #ece8e4 }
+.rachel-controls .stick { cursor: grab }
+.rachel-controls .stick:active { cursor: grabbing }
+.rachel-controls .stick svg {
+  translate: var(--stick-x, 0) var(--stick-y, 0);
+}
+.rachel-controls .small-key {
+  border-radius: 100cqw;
+  rotate: 15deg;
+}
+@media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
+  [data-demo=rachel] .device-anchor {
+    --panel-width: min(92%, 68dvh, 32rem);
+    margin-inline: auto;
+  }
+}

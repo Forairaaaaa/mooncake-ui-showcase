@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="486" viewBox="-18 -24.3 36 48.6"
+     fill="none" stroke="#383838" stroke-width=".1" stroke-linejoin="round" color="#f5faef">
+  <title>Phoebe</title>
+  <desc>Phoebe3D.step, front view in millimetres. The 20.88 × 24.36 mm LCD is centred at (0, -1.32).</desc>
+
+  <!-- The outer paths use the leaf paper colour to keep the cast shadow outside the drawing. -->
+  <g id="Lugs" inkscape:groupmode="layer" inkscape:label="表耳">
+    <g id="Lug">
+      <path fill="currentColor" stroke-width=".14" d="M10.2-19.18A1 1 0 0 0 11.2-20.18V-23.68
+        A.5.5 0 0 1 11.7-24.18H13.7A1.5 1.5 0 0 1 15.2-22.68V-16.96
+        A4.4 4.4 0 0 0 11.38-19.18Z"/>
+      <path stroke-width=".08" d="M10.82-19.18Q11.4-19.53 11.4-20.18V-23.68
+        Q11.4-24.01 11.7-24.01H13.7A1.3 1.33 0 0 1 15-22.68V-18.98H12.69
+        A4.4 4.4 0 0 0 11.38-19.18Z"/>
+      <path fill="none" stroke-width=".07" d="M11.2-20.13L11.4-20.23M11.2-23.63L11.4-23.73
+        M11.7-24.18V-24.01M13.7-24.18V-24.01M15.2-22.63L15-22.73M15-18.98L15.2-18.6"/>
+    </g>
+    <use xlink:href="#Lug" transform="scale(-1 1)"/>
+    <use xlink:href="#Lug" transform="scale(1 -1)"/>
+    <use xlink:href="#Lug" transform="scale(-1 -1)"/>
+  </g>
+
+  <g id="Ends" inkscape:groupmode="layer" inkscape:label="表耳间的壳体">
+    <g id="End">
+      <path fill="currentColor" stroke-width=".13" d="M-10.39-19.18Q-9.98-19.18-9.9-19.58L-9.66-20.77
+        A1 1 0 0 1-8.68-21.58H8.68A1 1 0 0 1 9.66-20.77L9.9-19.58
+        Q9.98-19.18 10.39-19.18Z"/>
+      <path stroke-width=".08" d="M-9.91-19.18Q-9.74-19.35-9.69-19.62L-9.46-20.74
+        A.8.8 0 0 1-8.68-21.39H8.68A.8.8 0 0 1 9.46-20.74L9.69-19.62
+        Q9.74-19.35 9.91-19.18Z"/>
+      <path fill="none" stroke-width=".07" d="M-8.68-21.58V-21.39M8.68-21.58V-21.39
+        M-9.66-20.77L-9.46-20.74M9.66-20.77L9.46-20.74M-9.9-19.58L-9.69-19.62M9.9-19.58L9.69-19.62"/>
+    </g>
+    <use xlink:href="#End" transform="scale(1 -1)"/>
+  </g>
+
+  <g id="Keys" inkscape:groupmode="layer" inkscape:label="侧键">
+    <defs>
+      <g id="Key">
+        <path fill="currentColor" stroke-width=".14" d="M17.18-2.4H17.68L17.88-2.2V2.2L17.68 2.4H17.18Z"/>
+        <path fill="none" stroke-width=".075" d="M17.68-2.4V2.4M17.18-1.9H17.88M17.18 1.9H17.88"/>
+      </g>
+    </defs>
+    <use id="Back" xlink:href="#Key" y="-8.468" transform="scale(-1 1)"/>
+    <use id="Up" xlink:href="#Key" y="-8.468"/>
+    <use id="OK" xlink:href="#Key" y=".032"/>
+    <use id="Down" xlink:href="#Key" y="8.532"/>
+  </g>
+
+  <g id="Case" inkscape:groupmode="layer" inkscape:label="表壳">
+    <path id="Outline" fill="currentColor" stroke-width=".14" d="M-11.38-19.18H11.38A4.4 4.4 0 0 1 15.78-14.78V-14.47
+      A1 1 0 0 0 16.48-13.516A1 1 0 0 1 17.18-12.562V12.627
+      A1 1 0 0 1 16.48 13.581A1 1 0 0 0 15.78 14.535V14.78
+      A4.4 4.4 0 0 1 11.38 19.18H-11.38A4.4 4.4 0 0 1-15.78 14.78V14.535
+      A1 1 0 0 0-16.48 13.581A1 1 0 0 1-17.18 12.627V-12.562
+      A1 1 0 0 1-16.48-13.516A1 1 0 0 0-15.78-14.47V-14.78
+      A4.4 4.4 0 0 1-11.38-19.18Z"/>
+    <path id="Rim" d="M-11.38-18.78H11.38A4 4 0 0 1 15.38-14.78V-14.47
+      A1.4 1.4 0 0 0 16.36-13.135A.6.6 0 0 1 16.78-12.562V12.627
+      A.6.6 0 0 1 16.36 13.2A1.4 1.4 0 0 0 15.38 14.535V14.78
+      A4 4 0 0 1 11.38 18.78H-11.38A4 4 0 0 1-15.38 14.78V14.535
+      A1.4 1.4 0 0 0-16.36 13.2A.6.6 0 0 1-16.78 12.627V-12.562
+      A.6.6 0 0 1-16.36-13.135A1.4 1.4 0 0 0-15.38-14.47V-14.78
+      A4 4 0 0 1-11.38-18.78Z"/>
+    <path id="RimJoints" fill="none" stroke-width=".07" d="M11.38-19.18V-18.78M15.78-14.78H15.38
+      M15.78-14.47H15.38M16.48-13.516L16.36-13.135M17.18-12.562H16.78
+      M17.18 12.627H16.78M16.48 13.581L16.36 13.2M15.78 14.535H15.38M15.78 14.78H15.38M11.38 19.18V18.78"/>
+    <use xlink:href="#RimJoints" transform="scale(-1 1)"/>
+  </g>
+
+  <g id="Bezel" inkscape:groupmode="layer" inkscape:label="表圈与下沿切口">
+    <rect x="-14.78" y="-18.18" width="29.56" height="36.36" rx="3.4"/>
+    <path id="Bevel" stroke-width=".085" d="M-11.38-17.27H11.38A2.49 2.49 0 0 1 13.87-14.78V14.78
+      A2.49 2.49 0 0 1 11.38 17.27H7.57Q7.4 17.24 7.37 16.98L7 14.68
+      H-7L-7.37 16.98Q-7.4 17.24-7.57 17.27H-11.38
+      A2.49 2.49 0 0 1-13.87 14.78V-14.78A2.49 2.49 0 0 1-11.38-17.27Z"/>
+    <path id="Face" d="M-11.38-16.98H11.38A2.2 2.2 0 0 1 13.58-14.78V14.78
+      A2.2 2.2 0 0 1 11.38 16.98H7.37L7 14.68H-7L-7.37 16.98H-11.38
+      A2.2 2.2 0 0 1-13.58 14.78V-14.78A2.2 2.2 0 0 1-11.38-16.98Z"/>
+    <path id="Notch" d="M-7 14.68H7L7.37 17.37Q7.4 17.55 7.57 17.58H-7.57Q-7.4 17.55-7.37 17.37Z"/>
+    <path id="BezelJoints" stroke-width=".07" fill="none" d="M11.38-18.18V-16.98M14.78-14.78H13.58
+      M14.78 14.78H13.58M11.38 18.18V16.98M7.57 17.27V17.58M7.37 16.98V17.37"/>
+    <use xlink:href="#BezelJoints" transform="scale(-1 1)"/>
+  </g>
+
+  <g id="Display" inkscape:groupmode="layer" inkscape:label="屏幕与开口倒角">
+    <rect id="Opening" x="-11.69" y="-14.75" width="23.38" height="26.86" rx="1.7"/>
+    <rect id="Inset" x="-10.49" y="-13.55" width="20.98" height="24.46" rx=".5" stroke-width=".13"/>
+    <path fill="none" stroke-width=".075" d="M-9.99-14.75V-13.55M9.99-14.75V-13.55M-9.99 12.11V10.91M9.99 12.11V10.91
+      M-11.69-13.05H-10.49M11.69-13.05H10.49M-11.69 10.41H-10.49M11.69 10.41H10.49"/>
+    <rect id="LCD" x="-10.44" y="-13.5" width="20.88" height="24.36" stroke="none"/>
+  </g>
+</svg>

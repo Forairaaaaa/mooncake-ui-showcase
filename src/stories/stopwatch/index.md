@@ -1,6 +1,6 @@
 ---
 slug: stopwatch
-order: 4
+order: 6
 draft: false
 title: Stopwatch
 heading: M5Stack StopWatch UserDemo

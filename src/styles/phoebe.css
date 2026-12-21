@@ -1,0 +1,50 @@
+[data-demo=phoebe] .device-anchor {
+  --panel-width: min(46.7%, 42dvh, 29.4rem);
+  margin-inline: 5.06cqw -5.06cqw;
+}
+/* Give both thumbnails the same height. Let the card speak for itself. */
+[data-demo=phoebe] figure:last-of-type {
+  &:not(:has(button[aria-expanded=false])) { max-width: 278px }
+  & button[aria-expanded=false] + figcaption { display: none }
+}
+.handheld[data-kind=phoebe] { aspect-ratio: 36 / 48.6 }
+[data-kind=phoebe] .shadow {
+  --shadow-ink: 18%;
+  border-radius: 22% / 18%;
+}
+.phoebe-frame { display: block; width: 100%; height: 100%; pointer-events: none }
+[data-kind=phoebe] .housing { --mm: calc(100cqw / 36) }
+[data-kind=phoebe] :is(canvas,.load-status) {
+  top: calc(10.8 * var(--mm));
+  left: calc(7.56 * var(--mm));
+  width: calc(20.88 * var(--mm));
+  height: calc(24.36 * var(--mm));
+  cursor: pointer;
+}
+.phoebe-controls { position: absolute; inset: 0; pointer-events: none }
+.phoebe-controls button {
+  position: absolute;
+  left: calc(35.53 * var(--mm));
+  width: calc(7 * var(--mm));
+  height: calc(8.4 * var(--mm));
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+.phoebe-controls .phoebe-back { left: calc(.47 * var(--mm)) }
+.phoebe-controls button::after {
+  content: '';
+  display: block;
+  margin: auto;
+  width: calc(.7 * var(--mm));
+  height: calc(4.8 * var(--mm));
+  clip-path: polygon(0 0, 71% 0, 100% 4.17%, 100% 95.83%, 71% 100%, 0 100%);
+}
+.phoebe-controls .phoebe-back::after { scale: -1 1 }
+.phoebe-controls button:is(:hover,:focus-visible)::after { background: #38383835 }
+.phoebe-controls button:is(:active,[data-down])::after { background: #383838 }
+@media (width < 640px), (width < 760px) and (height > 540px), (width < 1160px) and (orientation: portrait) {
+  [data-demo=phoebe] .device-anchor {
+    --panel-width: min(66%, 34dvh, 20rem);
+    margin-inline: auto;
+  }
+}

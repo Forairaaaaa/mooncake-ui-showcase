@@ -66,7 +66,33 @@ set_property(TARGET stopwatch PROPERTY SOURCES "${watch_sources}")
 file(STRINGS "${watch}/../version.txt" firmware_version LIMIT_COUNT 1)
 target_compile_definitions(stopwatch PRIVATE STOPWATCH_FIRMWARE_VERSION="${firmware_version}")
 
-foreach(app mcui_example stopwatch)
+set(rachel_apps "${upstreams}/rachel/src/rachel/apps")
+set(smooth_menu "${rachel_apps}/utils/smooth_menu")
+add_executable(rachel rachel.cc
+  "${smooth_menu}/lv_anim/lv_anim.cpp"
+  "${smooth_menu}/menu/menu.cpp"
+  "${smooth_menu}/selector/selector.cpp"
+  "${smooth_menu}/camera/camera.cpp"
+  "${smooth_menu}/simple_menu/simple_menu.cpp")
+target_include_directories(rachel PRIVATE "${rachel_apps}")
+
+set(smooth "${upstreams}/phoebe-smooth/src/core")
+set(dial_fonts "${upstreams}/phoebe/app/assets/lvgl_assets/fonts")
+set(dial_packer "${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack-phoebe.mjs")
+set(dial_header "${CMAKE_CURRENT_BINARY_DIR}/phoebe_fonts.h")
+add_custom_command(OUTPUT "${dial_header}"
+  COMMAND node "${dial_packer}" "${dial_fonts}" "${dial_header}"
+  DEPENDS "${dial_packer}" "${dial_fonts}/ui_font_RajdhaniBold16.c"
+    "${dial_fonts}/ui_font_RajdhaniBold24.c" "${dial_fonts}/ui_font_RajdhaniBold36.c"
+    "${dial_fonts}/ui_font_RajdhaniBold48.c"
+  VERBATIM)
+add_executable(phoebe phoebe.cc "${dial_header}"
+  "${smooth}/easing_path/easing_path.cpp"
+  "${smooth}/transition/transition.cpp"
+  "${smooth}/transition2d/transition2d.cpp")
+target_include_directories(phoebe PRIVATE "${smooth}" "${CMAKE_CURRENT_BINARY_DIR}")
+
+foreach(app mcui_example stopwatch rachel phoebe)
   target_sources(${app} PRIVATE display.cc)
   target_include_directories(${app} PRIVATE .)
   target_compile_features(${app} PRIVATE cxx_std_20)

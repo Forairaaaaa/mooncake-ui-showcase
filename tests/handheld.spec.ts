@@ -172,7 +172,7 @@ test('only the active handheld loads, retries and accepts input', async ({page})
   await expect(page.locator('.handheld[data-ready]')).toHaveCount(1)
 })
 
-for (const name of ['ipod','monica','stopwatch']) {
+for (const name of ['ipod','monica','rachel','phoebe','stopwatch']) {
   test(name + ' steadies during a press and returns to floating after release outside', async ({page}) => {
     await page.emulateMedia({ reducedMotion:'no-preference' })
     const device = await openDevice(page, name)
@@ -181,7 +181,7 @@ for (const name of ['ipod','monica','stopwatch']) {
     const {x,y,width,height} = (await device.boundingBox())!
     await page.mouse.move(x + width/2, y + height/2)
     await expect(face).toHaveCSS('transform','none')
-    const button = device.locator('.center-key,.wreath,.pusher-b')
+    const button = device.locator('.center-key,.wreath,.stick,.phoebe-ok,.pusher-b')
     const box = (await button.boundingBox())!
     await page.mouse.move(box.x + box.width/2, box.y + box.height/2)
     await page.mouse.down()
@@ -204,7 +204,7 @@ for (const name of ['ipod','monica','stopwatch']) {
       expect(box.y+box.height).toBeLessThan(height-44)
       expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth+1)).toBe(true)
       if (width < height) expect(article.y).toBeGreaterThan(box.y+box.height)
-      else if (name === 'ipod') expect(article.x).toBeGreaterThan(box.x+box.width)
+      else if (name === 'ipod' || name === 'rachel') expect(article.x).toBeGreaterThan(box.x+box.width)
       else expect(box.x).toBeGreaterThan(article.x+article.width)
     }
   })

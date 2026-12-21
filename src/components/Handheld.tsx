@@ -1,8 +1,10 @@
 /** @jsxImportSource preact */
 import { demos } from '../catalog.ts'
 import { Panel } from './Panel.tsx'
+import { Phoebe } from './Phoebe.tsx'
+import { Rachel } from './Rachel.tsx'
 
-interface Props { kind: 'ipod' | 'stopwatch', base: string, src: string }
+interface Props { kind: 'ipod' | 'stopwatch' | 'rachel' | 'phoebe', base: string, src: string }
 
 export function Handheld({ kind, base, src }: Props) {
   const player = kind === 'ipod'
@@ -13,7 +15,7 @@ export function Handheld({ kind, base, src }: Props) {
       <div class="device handheld" data-kind={kind} data-src={base + src} role="group" aria-label={demos[kind].label}>
         <div class="shadow" aria-hidden="true"></div>
         <div class="housing">
-          {player ? <>
+          {kind === 'phoebe' ? <Phoebe/> : kind === 'rachel' ? <Rachel/> : player ? <>
             {/* A1238, in mm. Wheel and key placements measured on Apple's silver 160 GB front view. */}
             <svg class="player-face" viewBox="0 0 61.8 103.5" aria-hidden="true">
               <rect x=".05" y=".05" width="61.7" height="103.4" rx="6.35" fill="#dadbdd" stroke="#bcbec1" stroke-width=".1"/>

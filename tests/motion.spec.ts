@@ -149,7 +149,7 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await expect(deck).toHaveAttribute('data-face','1')
   await expect(page.locator('#cover .board').first()).toHaveCSS('translate','none')
   await expect(page.locator('#cover .board').first()).toHaveCSS('will-change','auto')
-  await expect(page.locator('.count')).toHaveText('1/6')
+  await expect(page.locator('.count')).toHaveText('1/8')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
@@ -244,7 +244,7 @@ test('the Stopwatch grain stays beside the case as the title scrolls past', asyn
 test('each chapter previews a floating frame at the final panel size',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.enhanced')
-  for (const id of ['ipod','monica','tab5','stopwatch','arcade']) {
+  for (const id of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
     const panel = page.locator('#'+id+' .device-anchor')
     const frame = panel.locator('.panel-placeholder')
     await page.evaluate(()=>document.body.dispatchEvent(new WheelEvent('wheel',{
@@ -424,7 +424,7 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   const screen = await page.locator('#tab5 iframe').elementHandle()
   const entries = await page.evaluate(() => history.length)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '5/6')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '7/8')
   await expect(page.locator('.current')).toHaveText('Stopwatch')
   await page.keyboard.press('PageUp')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')

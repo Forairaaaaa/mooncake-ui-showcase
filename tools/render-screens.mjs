@@ -2,6 +2,8 @@
 // The asset baker already supplies Pillow for encoding the raw framebuffer.
 import {execFileSync} from 'node:child_process'
 import player from '../build/devices/cover/mcui_example.js'
+import rachel from '../build/devices/rachel.js'
+import phoebe from '../build/devices/phoebe.js'
 import watch from '../build/devices/stopwatch.js'
 
 async function render(create, name, width, height, draw) {
@@ -23,6 +25,8 @@ async function render(create, name, width, height, draw) {
 }
 
 await render(watch, 'stopwatch', 466, 466, api => api._watch_frame(0, 0, 0, 0, 0))
+await render(rachel, 'rachel', 240, 240, api => api._rachel_frame(0, -1, true))
+await render(phoebe, 'phoebe', 144, 168, api => api._phoebe_frame(0, 2024, 10, 26, 6, 17*3600+37*60, true))
 await render(player, 'cover/mcui_example', 640, 480, api => {
   if (!api._player_init()) return false
   api._player_input(3, 6, 0) // Same initial menu key as bindPlayer.

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import factory from '../build/web/games.js'
+import rachelFactory from '../build/devices/rachel.js'
+import phoebeFactory from '../build/devices/phoebe.js'
 import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
 assert.equal(api._Create(3,0), 0)
@@ -109,6 +111,143 @@ for (const [face,paper] of papers.entries()) {
   assert.deepEqual(frame(),before)
   api._Destroy(handle)
 }
+
+// Sample the LCD at the integer positions from Rachel's smooth_menu/lv_anim.
+const rachel = await rachelFactory()
+assert.equal(rachel._display_init(240,240,0),0)
+function rachelFrame(dt=16) {
+  const state = rachel._rachel_frame(dt,12*60, false)
+  assert.ok(rachel._display_draws() >= 0)
+  return state
+}
+const shade = (x,y) => rachel.HEAPU8[rachel._display_pixels()+4*(y*240+x)]
+assert.equal(rachelFrame(0),2)
+assert.ok(shade(40,0)<60 && shade(120,210)<60)
+assert.equal(rachelFrame(300),2)
+assert.ok(shade(120,173)<60 && shade(120,174)>220) // bottom panel, 240 → 158
+rachelFrame(700)
+assert.ok(shade(40,0)<60 && shade(120,158)>220)
+rachelFrame(300) // the clock starts a second after the panel
+assert.ok(shade(40,18)>220 && shade(40,19)<60)
+assert.equal(rachelFrame(301),1)
+assert.equal(rachelFrame(),0)
+// The icon on either side is 78 pixels away and 26 pixels lower.
+for (const [x,top] of [[42,73],[120,47],[198,73]]) {
+  assert.ok(shade(x,top-1)<60 && shade(x,top)>220)
+}
+rachel._rachel_input(-1)
+assert.equal(rachelFrame(80),2)
+// The selector has moved from x=94 to x=52, leaving 36 px to Settings.
+assert.ok(shade(84,58)<60 && shade(84,59)>220)
+assert.ok(shade(162,60)<60 && shade(162,61)>220)
+rachelFrame(300)
+assert.ok(shade(42,73)<60 && shade(120,47)>220)
+rachel._rachel_input(0)
+rachelFrame(90) // the expanding square is 195 px across
+assert.ok(shade(22,78)<60 && shade(23,78)>220)
+rachelFrame(270)
+assert.ok(shade(35,41)<60) // the list has only just started to open
+rachelFrame(410)
+assert.ok(shade(35,41)>180 && shade(35,70)<60)
+rachel._rachel_input(1)
+rachelFrame(50)
+assert.ok(shade(24,61)<60 && shade(24,62)>180)
+rachelFrame(50)
+assert.ok(shade(35,41)<60 && shade(35,70)>180)
+// Height and position have settled. Width still overshoots 84 and returns.
+assert.ok(shade(90,70)<60)
+rachelFrame(200)
+assert.ok(shade(93,70)>180)
+assert.equal(rachelFrame(110),1)
+assert.ok(shade(93,70)<60)
+rachel._rachel_hold(true)
+rachelFrame(410)
+assert.ok(shade(24,70)<60 && shade(24,71)>180 && shade(100,72)>180)
+rachel._rachel_input(0)
+rachelFrame(100)
+assert.ok(shade(24,68)>180)
+rachelFrame(310)
+rachelFrame(410)
+assert.ok(shade(180,41)>180) // Display → Brightness
+// A short tap squeezes the highlight from 24 px to 18 px and releases
+// in place. Holding A reaches the same pose without leaving the list.
+const brightness = rachel._rachel_label()
+rachel._rachel_tap(60,50)
+assert.equal(rachelFrame(100),2)
+assert.ok(shade(24,41)<60 && shade(24,42)>180)
+assert.equal(rachelFrame(410),1)
+assert.equal(rachel._rachel_label(),brightness)
+assert.ok(shade(24,39)>180)
+rachel._rachel_hold(true)
+assert.equal(rachelFrame(410),1)
+assert.ok(shade(24,41)<60 && shade(24,42)>180)
+rachel._rachel_input(0)
+assert.equal(rachelFrame(410),1)
+assert.equal(rachel._rachel_label(),brightness)
+assert.equal(rachelFrame(),0)
+rachel._rachel_input(2)
+rachelFrame(410)
+rachel._rachel_input(2)
+rachelFrame(90)
+assert.ok(shade(26,78)<60 && shade(27,78)>220) // closing, 320 → 62
+assert.equal(rachelFrame(270),1)
+assert.ok(shade(120,47)>220 && shade(42,73)<60)
+
+// The camera stays put through hour 6. Only the next row crosses the LCD edge.
+for (const action of [0,1,1,1,0,0,1,1,1,1,1,1]) {
+  rachel._rachel_input(action)
+  assert.equal(rachel._rachel_frame(0,720,true),1)
+}
+assert.ok(shade(16,212)<60 && shade(16,213)>180)
+rachel._rachel_input(1)
+rachelFrame(100)
+assert.ok(shade(16,228)<60 && shade(16,229)>180)
+rachelFrame(310)
+assert.ok(shade(16,215)<60 && shade(16,216)>180)
+rachel._display_stop()
+
+// Sample the ball just beyond the right edge of the two widget outlines.
+// At 60% of Phoebe's 300 ms easeOutBack, the 80 px hop overshoots by 7 px.
+const phoebe = await phoebeFactory()
+assert.equal(phoebe._display_init(144,168,0),0)
+function phoebeFrame(dt, seconds = 34567, reduced = false) {
+  const state = phoebe._phoebe_frame(dt,2024,10,26,6,seconds,reduced)
+  assert.ok(phoebe._display_draws() >= 0)
+  return state
+}
+const mono = (x,y) => phoebe.HEAPU8[phoebe._display_pixels()+4*(144*y+x)]
+function ballRows() {
+  const rows = []
+  for (let y=0;y<168;y++) if (mono(136,y)<100) rows.push(y)
+  return [rows[0],rows.at(-1)]
+}
+assert.equal(phoebeFrame(0),1)
+assert.equal(phoebeFrame(10),0)
+assert.equal(phoebeFrame(990,34568),1)
+assert.ok(mono(8,155)>200 && mono(40,75)<40)
+phoebe._phoebe_input(1)
+assert.equal(phoebeFrame(1001),1)
+assert.deepEqual(ballRows(),[undefined,undefined])
+phoebe._phoebe_input(0)
+phoebeFrame(1001)
+assert.deepEqual(ballRows(),[68,79])
+phoebe._phoebe_input(1)
+assert.equal(phoebeFrame(50),2)
+assert.deepEqual(ballRows(),[117,128])
+phoebeFrame(130)
+assert.deepEqual(ballRows(),[155,166])
+assert.equal(phoebeFrame(121),1)
+assert.deepEqual(ballRows(),[148,159])
+phoebe._phoebe_hold(true)
+phoebeFrame(401)
+assert.deepEqual(ballRows(),[undefined,undefined])
+phoebe._phoebe_hold(false)
+phoebeFrame(601)
+assert.deepEqual(ballRows(),[148,159])
+phoebe._phoebe_input(-1)
+assert.equal(phoebeFrame(0,34567,true),1)
+assert.deepEqual(ballRows(),[68,79])
+phoebe._display_stop()
 
 // Walk the firmware's carousel in software, including the turn from the
 // final icon to the first. A changing label alone is not a rendered app.

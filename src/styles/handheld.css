@@ -1,4 +1,4 @@
-/* Both devices share the tablet's shadow and motion. */
+/* The handhelds share the tablet's shadow and motion. */
 [data-demo=stopwatch] .device-anchor { --panel-width: min(52.78%, 48dvh, 33rem) }
 .handheld {
   aspect-ratio: 1;

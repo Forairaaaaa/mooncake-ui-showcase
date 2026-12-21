@@ -19,7 +19,7 @@ export function checkSite(dir) {
     if (staged[key] !== value) throw Error('Revision mismatch for ' + key)
   }
   for (const name of ['lora','libre-baskerville','cormorant-garamond','montserrat','mooncake-ui',
-                      'stopwatch','stopwatch-fonts','showcase','emscripten','musl','libcxx','zlib','tab5','stb','pngdec','jpegdec','animatedgif','third-party']) {
+                      'rachel','phoebe','stopwatch','stopwatch-fonts','showcase','emscripten','musl','libcxx','zlib','tab5','stb','pngdec','jpegdec','animatedgif','third-party']) {
     file('notices/' + name + '.txt')
   }
   if (staged.coverFlow?.interTight) file('notices/inter-tight.txt')
@@ -32,14 +32,18 @@ export function checkSite(dir) {
   const games = 'demos/games-' + pins.moon + '/'
   const tab = 'demos/tab5-' + pins.tab5 + '/'
   const ipod = 'demos/ipod-' + pins.moon + '/mcui_example'
+  const rachel = 'demos/rachel-' + pins.rachel + '/rachel'
+  const phoebe = 'demos/phoebe-' + pins.phoebe + '/phoebe'
   const watch = 'demos/stopwatch-' + pins.stopwatch + '/stopwatch'
-  const modules = [games+'games',ipod,watch]
+  const modules = [games+'games',ipod,rachel,phoebe,watch]
   if (modules.some(path => !html.includes(base + path + '.js')) || !html.includes(base + tab + 'index.html')) {
     throw Error('Wrong demo base or revision')
   }
   file(games+'games.js')
   const devices = [
     [ipod,'_player_init','_player_frame','_player_input'],
+    [rachel,'_rachel_frame','_rachel_input','_rachel_hold','_rachel_label'],
+    [phoebe,'_phoebe_frame','_phoebe_input','_phoebe_hold','_phoebe_screen','_phoebe_label'],
     [watch,'_watch_frame','_watch_selection','_watch_page','_watch_brightness','_watch_badge_pixels'],
   ]
   for (const [path,...entries] of devices) {

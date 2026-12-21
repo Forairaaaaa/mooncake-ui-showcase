@@ -1,4 +1,6 @@
 import { bindPlayer } from './player'
+import { bindPhoebe } from './phoebe'
+import { bindRachel } from './rachel'
 import { bindWatch } from './watch'
 import { loading } from './loading'
 
@@ -98,7 +100,10 @@ export function attachHandheld(device: HTMLElement) {
       if (signal.aborted) return
       const panel = {...screen(device,api,signal,useGL), wake}
       panel.canvas.addEventListener('webglcontextlost',fail,{signal})
-      const draw = device.dataset.kind === 'ipod' ? bindPlayer(panel,api) : bindWatch(panel,api)
+      const bind = device.dataset.kind === 'ipod' ? bindPlayer :
+        device.dataset.kind === 'phoebe' ? bindPhoebe :
+        device.dataset.kind === 'rachel' ? bindRachel : bindWatch
+      const draw = bind(panel,api)
       function wake() {
         clearTimeout(timer)
         if (!frame && !signal.aborted && !document.hidden) frame = requestAnimationFrame(animate)

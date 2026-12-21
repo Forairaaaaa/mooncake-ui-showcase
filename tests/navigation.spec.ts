@@ -6,7 +6,7 @@ test('chapter history returns to the opening and restores focus', async ({page})
   await expect(page.locator('#cover')).toBeVisible()
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#ipod$/)
-  await expect(page.locator('.count')).toHaveText('2/6')
+  await expect(page.locator('.count')).toHaveText('2/8')
   const reader = page.locator('#ipod')
   await reader.evaluate(el => el.scrollTop = 130)
   await expect(reader).toHaveJSProperty('scrollTop',130)
@@ -70,7 +70,7 @@ for (const compact of [false, true]) {
     await expect.poll(offset).toBe(0)
     await page.waitForTimeout(220)
     await page.mouse.wheel(0,-650)
-    await expect(page).toHaveURL(/#monica$/)
+    await expect(page).toHaveURL(/#phoebe$/)
     await page.goBack()
     await expect.poll(offset).toBe(0)
   })
@@ -154,7 +154,7 @@ test('the reading thumb adapts to expanded figures and can drag to the last line
 })
 
 test('each display title and article scroll together at full opacity',async ({page})=>{
-  for (const slug of ['ipod','monica','tab5','stopwatch','arcade']) {
+  for (const slug of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
     await page.goto('./#'+slug)
     await page.waitForSelector('.enhanced')
     await page.evaluate(()=>document.fonts.ready)
@@ -212,7 +212,7 @@ test('a note keeps the wheel tail at its boundary and releases a fresh navigatio
   await expect(page.locator('section:not([hidden])')).toHaveCount(1)
   await expect(page).toHaveURL(/#tab5$/)
   await page.keyboard.press('PageUp')
-  await expect(page).toHaveURL(/#monica$/)
+  await expect(page).toHaveURL(/#phoebe$/)
 })
 
 test('a short note sends the first wheel gesture directly to the page', async ({page}) => {
@@ -334,11 +334,11 @@ test('a new circle starts near the number and keeps its point on resize and reve
   await page.setViewportSize({width:1280,height:750})
   await page.mouse.move(10,420)
   const points = [first,retry]
-  const ids = ['cover','ipod','monica','tab5','stopwatch','arcade']
+  const ids = ['cover','ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']
   // Retries and out-of-order visits should all sample close to the number.
-  for (const i of [5,1,4,2,3]) {
+  for (const i of [7,1,6,2,5,3,4]) {
     await page.goto('./#'+ids[i])
-    await expect(page.locator('.count')).toHaveText((i+1)+'/6')
+    await expect(page.locator('.count')).toHaveText((i+1)+'/'+ids.length)
     points.push(await preview(i===ids.length-1 ? -140 : 140))
   }
   points.push(await preview(-140))
@@ -366,7 +366,7 @@ test('clicks on either side of the visible circle choose that page in both direc
   }
   await pick(325,false)
   await expect(deck).toHaveAttribute('data-state','auto')
-  await expect(page.locator('.count')).toHaveText('1/6')
+  await expect(page.locator('.count')).toHaveText('1/8')
   expect(await page.evaluate(()=>history.length)).toBe(entries)
   await pick(325,true)
   await expect(page).toHaveURL(/#ipod$/)
@@ -390,15 +390,15 @@ test('a click can follow a small preview, even before the page number changes', 
   await expect(main).toHaveAttribute('data-navigation','preview')
   const count = page.locator('.count')
   const box = (await count.boundingBox())!
-  await expect.poll(()=>page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeGreaterThan(50)
-  await expect(count).toHaveText('3/6')
+  await expect.poll(()=>page.locator('#rachel').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeGreaterThan(50)
+  await expect(count).toHaveText('3/8')
   await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
-  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page).toHaveURL(/#rachel$/)
   await page.mouse.move(12,410)
   await page.mouse.wheel(0,-220)
   await expect(main).toHaveAttribute('data-navigation','preview')
-  await expect.poll(()=>page.locator('#tab5').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeLessThan(1280)
-  await expect(count).toHaveText('4/6')
+  await expect.poll(()=>page.locator('#rachel').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeLessThan(1280)
+  await expect(count).toHaveText('4/8')
   await page.touchscreen.tap(32,45)
   await expect(page).toHaveURL(/#monica$/)
   await page.close()
@@ -412,7 +412,7 @@ test('a moving circle crossing the pointer before mouseup keeps the pressed page
   for (const dy of [370,-370]) {
     await page.mouse.move(10,400)
     await page.mouse.wheel(0,dy)
-    const sheet = page.locator(dy>0 ? '#tab5' : '#monica')
+    const sheet = page.locator(dy>0 ? '#rachel' : '#monica')
     await expect(main).toHaveAttribute('data-navigation','scrubbing')
     await expect(sheet).toHaveCSS('clip-path',/circle/)
     // This spot is about 680px from the number. Let the mask pass right
@@ -551,7 +551,7 @@ test('touch uses the initial direction and requires another swipe to leave a not
       return [reading,tail,next]
     },down)
     expect(native).toEqual([true,true,false])
-    await expect(page).toHaveURL(down ? /#stopwatch$/ : /#monica$/)
+    await expect(page).toHaveURL(down ? /#stopwatch$/ : /#phoebe$/)
     await page.goBack()
     await expect(page).toHaveURL(/#tab5$/)
   }
@@ -560,7 +560,7 @@ test('touch uses the initial direction and requires another swipe to leave a not
 test('short notches accumulate across pauses and menu links jump directly',async ({page})=>{
   await page.goto('./')
   const count=page.locator('.count')
-  await expect(count).toHaveText('1/6')
+  await expect(count).toHaveText('1/8')
   const pulse = async (values:number[]) => {
     await page.evaluate(values=>{
       for (const deltaY of values) document.body.dispatchEvent(
@@ -573,19 +573,25 @@ test('short notches accumulate across pauses and menu links jump directly',async
   await expect(page.locator('#ipod')).toHaveCSS('clip-path',/circle/)
   await pulse([100,100,100,100,100,100])
   await expect(page).toHaveURL(/#ipod$/)
-  await expect(count).toHaveText('2/6')
+  await expect(count).toHaveText('2/8')
   await pulse([124,140,130,90,70,42,30,20,10,7,4,3,1])
   await expect(page).toHaveURL(/#monica$/)
-  await expect(count).toHaveText('3/6')
+  await expect(count).toHaveText('3/8')
+  await pulse([420,201,120,56,21,8])
+  await expect(page).toHaveURL(/#rachel$/)
+  await expect(count).toHaveText('4/8')
+  await pulse([420,201,120,56,21,8])
+  await expect(page).toHaveURL(/#phoebe$/)
+  await expect(count).toHaveText('5/8')
   await pulse([420,201,120,56,21,8])
   await expect(page).toHaveURL(/#tab5$/)
-  await expect(count).toHaveText('4/6')
+  await expect(count).toHaveText('6/8')
   await pulse([420,201,120,56,21,8])
   await expect(page).toHaveURL(/#stopwatch$/)
-  await expect(count).toHaveText('5/6')
+  await expect(count).toHaveText('7/8')
   await pulse([420,201,120,56,21,8])
   await expect(page).toHaveURL(/#arcade$/)
-  await expect(count).toHaveText('6/6')
+  await expect(count).toHaveText('8/8')
   await page.locator('summary').click()
   await page.locator('nav a[href="#tab5"]').click()
   await expect(page).toHaveURL(/#tab5$/)
@@ -608,6 +614,14 @@ test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.locator('#monica .wreath').hover()
   await page.waitForTimeout(180)
   await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#rachel$/)
+  await page.locator('#rachel canvas').hover()
+  await page.waitForTimeout(180)
+  await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#phoebe$/)
+  await page.locator('#phoebe canvas').hover()
+  await page.waitForTimeout(180)
+  await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#tab5$/)
   await page.locator('#tab5 iframe').hover()
   await page.waitForTimeout(180)
@@ -617,7 +631,7 @@ test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.waitForTimeout(180)
   await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#arcade$/)
-  for (const id of ['ipod','monica','tab5','stopwatch','arcade']) {
+  for (const id of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
     await expect(page.locator('#'+id)).toHaveJSProperty('scrollTop',0)
   }
 })

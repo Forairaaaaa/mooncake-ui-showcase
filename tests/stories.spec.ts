@@ -28,10 +28,20 @@ test('no script reading order', async ({browser,baseURL}) => {
   await expect(page.locator('#tab5 article h2')).toBeVisible()
   await expect(page.locator('#tab5 .copy-article')).toBeHidden()
   await expect(page.locator('#tab5 .manual-copy')).toBeHidden()
-  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(5)
+  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(7)
   await expect(page.locator('#monica a[href="https://lottiefiles.com/nastyamitko"]')).toHaveText('Nastya Mitko')
   await expect(page.locator('#monica a[href$="CJUS86nLib"]')).toBeVisible()
   await expect(page.locator('#monica article > p').last()).toHaveText('Welcome to the real world!')
+  await expect(page.locator('#phoebe article')).toContainText('monochrome Sharp Memory LCD')
+  await expect(page.locator('#phoebe article a[href*="nintendo.com"]')).toHaveText('Splatoon 3')
+  const rachel = page.locator('#rachel article')
+  await expect(rachel.locator('h2')).toHaveText('Mini Game Console')
+  await expect(rachel.locator('figure img[alt*="Rachel"]')).toBeVisible()
+  await expect(rachel).toContainText('MP3 and MP4 players')
+  await expect(rachel.locator('figure img[alt*="Nintendo Switch"]')).toBeVisible()
+  await expect(rachel.locator('a[href="https://support.nintendo.com/hk/switch/support/user/index.html"]')).toBeVisible()
+  await expect(rachel.locator('a[href="https://kenney.nl/assets/input-prompts"]')).toBeVisible()
+  await expect(rachel.locator('figure img[alt*="Four diamonds"]')).toBeVisible()
   await expect(page.locator('#ipod article a[href="https://github.com/tvillarete/ipod-classic-js"]')).toBeVisible()
   await expect(page.locator('#stopwatch a[href*="1200425056026362058"]')).toBeVisible()
   await expect(page.locator('#ipod article figure img[alt*="turn"]')).toHaveCount(1)
@@ -51,7 +61,7 @@ test('each article copies its Markdown, captions and a clean permalink', async (
   })
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./?from=preview#ipod')
-  for (const name of ['ipod','monica','tab5','stopwatch','arcade']) {
+  for (const name of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
     if (name !== 'ipod') {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+name+'"]').click()
@@ -69,7 +79,9 @@ test('each article copies its Markdown, captions and a clean permalink', async (
     const text = copies.at(-1)!
     expect(text).toContain('# '+await section.locator('h2').textContent()+'\n\nBy Forairaaaaa\n')
     expect(text).toMatch(/\*\*[^*]+\*\*/)
-    expect(text).toContain('### ')
+    for (const heading of await section.locator('article h3').allTextContents()) {
+      expect(text).toContain('### '+heading)
+    }
     expect(text).toMatch(/\]\(https:\/\//)
     for (const caption of await section.locator('figcaption').allTextContents()) {
       expect(text).toContain('*'+caption+'*')
@@ -79,7 +91,7 @@ test('each article copies its Markdown, captions and a clean permalink', async (
     expect(text.endsWith(new URL('#'+name,baseURL).href)).toBe(true)
     await expect(section.locator('.manual-copy')).toBeHidden()
   }
-  expect(copies).toHaveLength(5)
+  expect(copies).toHaveLength(7)
   await expect(page.locator('#arcade .copy-article')).not.toHaveAttribute('data-copied','')
 })
 
