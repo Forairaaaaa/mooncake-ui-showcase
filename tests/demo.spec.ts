@@ -28,25 +28,26 @@ test('a stationary Tab5 pauses the card sequence even across the iframe', async 
   await expect(page).toHaveURL(/#tab5$/)
 })
 
-test('the watch tours its own launcher, then hands it over to the reader', async ({page}) => {
+test('the watch records a lap, tours its launcher and hands it over to the reader', async ({page}) => {
   await page.goto('./#stopwatch')
   const watch = page.locator('#stopwatch .handheld')
   const lcd = watch.locator('canvas')
   await expect(watch).toHaveAttribute('data-screen','stopwatch')
-  await expect(lcd).toHaveAccessibleName(/^Stopwatch\. Watch home/,{timeout:8000})
-  const side = watch.locator('.pusher-a')
-  await side.evaluate(key=>{
+  const presses = await watch.evaluateHandle(device=>{
+    const keys:string[] = []
     const observer = new MutationObserver(changes=>{
-      if (changes.some(change=>change.oldValue===null)) {
-        key.dataset.pressedOnce = ''
-        observer.disconnect()
+      for (const change of changes) {
+        if (change.oldValue === null) keys.push((change.target as HTMLElement).dataset.key!)
       }
+      if (keys.length >= 4) observer.disconnect()
     })
-    observer.observe(key,{attributeFilter:['data-down'],attributeOldValue:true})
+    observer.observe(device,{subtree:true,attributeFilter:['data-down'],attributeOldValue:true})
+    return keys
   })
+  await expect(lcd).toHaveAccessibleName(/^Stopwatch\. Watch home/,{timeout:8000})
   await expect(lcd).toHaveAccessibleName(/^WatchFace\./,{timeout:7000})
-  await expect(side).toHaveAttribute('data-pressed-once','')
-  await expect(side).not.toHaveAttribute('data-down','')
+  expect(await presses.jsonValue()).toEqual(['2','1','2','1']) // Start, lap, stop, previous.
+  await expect(watch.locator('[data-down]')).toHaveCount(0)
   await hoverDisplay(page,lcd)
   await page.waitForTimeout(3600)
   await expect(watch).toHaveAttribute('data-screen','home')

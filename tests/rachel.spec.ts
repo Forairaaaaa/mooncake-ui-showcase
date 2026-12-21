@@ -9,7 +9,7 @@ test('the stick, face keys and keyboard browse the same Rachel menus', async ({p
   const lcd = device.locator('canvas')
   const open = device.getByRole('button',{name:'A · Open'})
   const back = device.getByRole('button',{name:'Select · Back'})
-  await expect(page.locator('.count')).toHaveText('4/8')
+  await expect(page.locator('.count')).toHaveText('5/8')
   await expect(device).toHaveAttribute('data-selection','Ble Gamepad')
   const {x,y,width,height} = (await stick.boundingBox())!
   await page.mouse.move(x+width/2,y+height/2)
@@ -113,6 +113,19 @@ test('Rachel keeps games and songs selected until Quit or Back', async ({page})=
   await lcd.press('ArrowDown')
   await lcd.press('Enter')
   await expect(lcd).toHaveAccessibleName(/^Launcher, Music/)
+})
+
+test('Rachel presses A on Time and follows the carousel back from Music',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('./#rachel')
+  const device = page.locator('#rachel .device')
+  await page.waitForSelector('#rachel [data-selection="Time"] .right[data-down]',{timeout:11000})
+  await expect(device).toHaveAttribute('data-screen','[TIME]')
+  await expect(device.locator('.right')).not.toHaveAttribute('data-down','')
+  await expect(device).toHaveAttribute('data-selection','Music',{timeout:8500})
+  await expect(device).toHaveAttribute('data-selection','Ble Gamepad')
+  await expect(device).toHaveAttribute('data-screen','Launcher')
 })
 
 test('the Rachel tour visits Settings and yields to the first button press',async ({page})=>{

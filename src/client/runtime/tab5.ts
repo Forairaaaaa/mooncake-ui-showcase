@@ -13,23 +13,27 @@ function preview(device:HTMLElement, frame:Tab5Frame, signal:AbortSignal) {
     after,
     tap() { send('down',x,y); send('up',x,y) },
   })
-  const close = tap(3100,40,40)
+  const close = (after:number) => tap(after,40,40)
+  const calendar = (after:number) => tap(after,1062,132)
   demo(device,signal,[
-    tap(4800,1062,132), // RTC
+    calendar(3200), // Wait for the boot animation.
     {
-      after:2700, duration:690,
+      after:1150, duration:420,
       move:p => send(p === 0 ? 'down' : 'move',1084,Math.round(522 - 158*p)),
       release:cancel => send(cancel ? 'cancel' : 'up',1084,364),
     },
-    close, // Leave the clock unchanged.
-    tap(2900,1053,245), // GPIO
-    tap(2700,250,325),
-    tap(2400,250,325),
-    close,
+    close(1450), // Leave the clock unchanged.
+    calendar(930), close(120), // Catch the spring on its way out.
+    tap(900,1053,245), // GPIO
+    tap(1100,250,325),
+    tap(340,250,388),
+    tap(970,250,388),
+    tap(280,250,325),
+    close(720),
     // The IMU samples the floating case's pitch and yaw. Let the balls
     // roll with the tablet instead of trying to grab a moving target.
-    tap(3200,1011,558),
-    tap(6100,40,40),
+    tap(950,1011,558),
+    close(3800),
   ],frame.contentWindow!)
 }
 

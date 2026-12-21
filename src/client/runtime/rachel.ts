@@ -160,12 +160,31 @@ export function bindRachel({device,canvas,present,wake,signal}:Panel, api:Rachel
     delete device.dataset.selection
   },{once:true})
   describe()
-  // Return to the opening icon before repeating the tour.
+  const tap = (after:number, action:number) => ({after,tap:()=>showPress(action)})
+  // Keep A down through the selector's squeeze. Opening on release lets the
+  // firmware finish the rebound before it fans out the next list.
+  const choose = (after:number) => ({
+    after, duration:160,
+    move:(p:number) => {
+      if (p > 0) return
+      release()
+      confirm.dataset.down = ''
+      hold(true)
+    },
+    release:(cancelled:boolean) => {
+      release()
+      if (cancelled) hold(false)
+      else press(open)
+    },
+  })
   demo(device,signal,[
-    [3400,previous], [1800,open], // Settings
-    [2000,next], [1300,next], [1300,next], [1200,open], // Time
-    [1700,next], [1900,back], [1400,back], [1300,next],
-  ].map(([after,action]) => ({after,tap:()=>showPress(action)})))
+    tap(2150,previous), choose(980), // Settings
+    tap(1150,next), tap(340,next), tap(280,next), choose(570), // Time
+    tap(1280,next), tap(940,back), tap(760,back),
+    // Follow the curve out to Music, then retrace it to the gamepad.
+    tap(850,next), tap(530,next), tap(370,next), tap(460,next),
+    tap(1450,previous), tap(410,previous), tap(350,previous),
+  ])
   return (now:number) => {
     const time = new Date()
     const stamp = Math.max(last ?? 0,Math.round(now))

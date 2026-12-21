@@ -64,23 +64,36 @@ export function bindPlayer({device,canvas,present,signal,wake}:Panel, api:CoverF
     }
   },{signal})
   key(keys.Escape)
-  // Use the real wheel detents so a long turn has the same momentum as a drag.
-  let angle = 0
-  const turn = (phase:number) => point(phase,ring.x + 154*Math.sin(angle),ring.y - 154*Math.cos(angle))
+  // Both the shelf and the track list take their steps from the wheel detents.
+  function spin(after:number, duration:number, radians:number) {
+    function turn(phase:number, angle:number) {
+      point(phase,ring.x + 154*Math.sin(angle),ring.y - 154*Math.cos(angle))
+    }
+    return {
+      after, duration,
+      move:(p:number) => turn(p === 0 ? 0 : 1,p*radians),
+      release:(interrupted:boolean) => interrupted ? cancel() : turn(2,radians),
+    }
+  }
   demo(device,signal,[
-    { after:3200, tap:() => tap(2) },
+    { after:1900, tap:() => tap(2) },
+    spin(1150,1100,2*Math.PI),
     {
-      after:2800, duration:1250,
-      move:progress => {
-        angle = progress * 2 * Math.PI
-        turn(progress === 0 ? 0 : 1)
+      after:1500, duration:135,
+      move:p => {
+        if (p > 0) return
+        wheel.dataset.center = ''
+        point(0,ring.x,ring.y)
       },
-      release:interrupted => interrupted ? cancel() : turn(2),
+      release:interrupted => {
+        delete wheel.dataset.center
+        if (interrupted) cancel()
+        else point(2,ring.x,ring.y)
+      },
     },
-    { after:3400, tap:() => tap(4) },
-    { after:2700, tap:() => tap(2) },
-    { after:2200, tap:() => tap(2) },
-    { after:3300, tap:() => tap(0) },
+    spin(1250,490,Math.PI/2),
+    { after:560, tap:() => tap(1) },
+    { after:1850, tap:() => tap(0) },
   ])
   let last = 0
   return (now:number) => {

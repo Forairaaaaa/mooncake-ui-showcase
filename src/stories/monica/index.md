@@ -1,6 +1,6 @@
 ---
 slug: monica
-order: 2
+order: 3
 draft: false
 title: Monica
 heading: The one with the purple door
@@ -15,7 +15,9 @@ demo: monica
 
 I built this little AMOLED watch in 2023 and named it after Monica Geller from *Friends*.
 
-Did it use MooncakeUI? No, it ran on LVGL. I just wanted an excuse to use [that purple](https://www.allocine.fr/diaporamas/cinema/diaporama-18678971/).
+Did it use MooncakeUI? No, it ran on LVGL. I pulled the Spring Wreath face out of the firmware and rebuilt it for this MooncakeUI showcase.
+
+Really, I just wanted an excuse to use [that purple](https://www.allocine.fr/diaporamas/cinema/diaporama-18678971/).
 
 ![A small yellow frame around the peephole of Monica’s purple apartment door.](./door.jpg#thumbnail "Monica’s front door in Friends. Warner Bros., via AlloCiné.")
 

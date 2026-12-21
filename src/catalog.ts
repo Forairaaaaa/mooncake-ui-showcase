@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 export const themes = {
   ice: ['#f0f7ff', '#aed3ff'],
-  butter: ['#fffef8', '#fee57c'],
+  butter: ['#fbf9ef', '#fee57c'],
   lilac: ['#f9f7ff', '#d0c3f4'],
-  leaf: ['#f5faef', '#aed18e'],
-  honey: ['#fcf6ef', '#e6c6a2'],
+  leaf: ['#f5faef', '#bdd9a5'],
+  honey: ['#fcf6ef', '#eacdad'],
   silver: ['#ececec', '#c1c1c1'],
   mint: ['#f6fbf7', '#9ddbbd'],
 }
@@ -62,7 +62,7 @@ export const story = z.object({
   lang: z.string().min(2),
   theme: z.enum(['ice', 'butter', 'lilac', 'honey', 'silver', 'mint', 'leaf']),
   side: z.enum(['left', 'right']),
-  demo: z.enum(['ipod', 'monica', 'rachel', 'phoebe', 'tab5', 'stopwatch', 'arcade']),
+  demo: z.enum(['ipod', 'tab5', 'monica', 'rachel', 'phoebe', 'stopwatch', 'arcade']),
 })
 
 export type Story = z.infer<typeof story>

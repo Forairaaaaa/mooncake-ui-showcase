@@ -77,7 +77,7 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
         const slot = el.querySelector<HTMLElement>('.device')!
         el.querySelector('.display span')!.textContent = String(title)
         el.querySelector('h2')!.textContent = title === 'Monica' ? 'Monica watch' : 'M5Stack ' + title + ' UserDemo'
-        const paper = title === 'Stopwatch' ? ['#fffef8','#fee57c'] : ['#f9f7ff','#d0c3f4']
+        const paper = title === 'Stopwatch' ? ['#fbf9ef','#fee57c'] : ['#f9f7ff','#d0c3f4']
         el.style.setProperty('--paper',paper[0])
         el.style.setProperty('--tint',paper[1])
         slot.style.aspectRatio = w + '/' + h
@@ -325,7 +325,7 @@ test('headlines use measured width and accept a per-story override',async ({page
 
 test('the device headings share a baseline and the handhelds follow their reference layouts', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
-  for (const slug of ['ipod','monica','rachel','phoebe','tab5','stopwatch']) {
+  for (const slug of ['ipod','tab5','monica','rachel','phoebe','stopwatch']) {
     await page.goto('./#'+slug)
     const chapter = page.locator('#'+slug)
     await expect(chapter).toBeVisible()

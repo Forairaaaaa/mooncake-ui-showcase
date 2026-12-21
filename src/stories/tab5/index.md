@@ -1,6 +1,6 @@
 ---
 slug: tab5
-order: 5
+order: 2
 draft: false
 title: Tab5
 heading: M5Stack Tab5 UserDemo

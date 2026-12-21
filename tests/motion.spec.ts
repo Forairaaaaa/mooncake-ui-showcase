@@ -244,7 +244,7 @@ test('the Stopwatch grain stays beside the case as the title scrolls past', asyn
 test('each chapter previews a floating frame at the final panel size',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.enhanced')
-  for (const id of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
+  for (const id of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     const panel = page.locator('#'+id+' .device-anchor')
     const frame = panel.locator('.panel-placeholder')
     await page.evaluate(()=>document.body.dispatchEvent(new WheelEvent('wheel',{
@@ -282,9 +282,9 @@ test('each chapter previews a floating frame at the final panel size',async ({pa
 for (const forward of [true,false]) {
   test('the same spread and panel retrace a turn starting '+(forward?'below':'above'),async ({page})=>{
     await page.setViewportSize({width:1280,height:750})
-    await page.goto(forward ? './#ipod' : './#monica')
-    const base = page.locator('#ipod')
-    const overlay = page.locator('#monica')
+    await page.goto(forward ? './#monica' : './#rachel')
+    const base = page.locator('#monica')
+    const overlay = page.locator('#rachel')
     const main = page.locator('main')
     await expect(page.locator('section:not([hidden]) .housing')).not.toHaveCSS('transform','none')
     const scrub = async (deltaY:number, phase = 'held') => {
@@ -307,11 +307,11 @@ for (const forward of [true,false]) {
     const incoming = forward ? overlay : base
     const outgoing = forward ? base : overlay
     await expect(incoming.locator('.device-anchor')).not.toHaveAttribute('data-started','')
-    if (forward) await expect(incoming.locator('.wreath')).toBeDisabled()
+    if (!forward) await expect(incoming.locator('.wreath')).toBeDisabled()
     else await expect(incoming.locator('.first-frame')).toBeHidden()
     await expect(outgoing.locator('.device')).toHaveAttribute('data-ready','')
-    const player = await base.locator('canvas').elementHandle()
-    const watch = await overlay.locator('canvas').elementHandle()
+    const handheld = await overlay.locator('canvas').elementHandle()
+    const watch = await base.locator('canvas').elementHandle()
     await expect(overlay.locator('.device')).toHaveCSS('opacity','0')
     const behind = await pose()
     const paper = await shift()
@@ -366,12 +366,12 @@ for (const forward of [true,false]) {
     await page.setViewportSize({width:1280,height:750})
     await expect.poll(pose).toEqual(behind)
     await expect.poll(()=>shift(overlay)).toEqual(upper)
-    for (const node of [watch,player]) expect(await node.evaluate(el => el.isConnected)).toBe(true)
+    for (const node of [watch,handheld]) expect(await node.evaluate(el => el.isConnected)).toBe(true)
     await page.keyboard.press(forward ? 'PageDown' : 'PageUp')
     await expect(main).toHaveAttribute('data-navigation','settled')
     await expect(incoming.locator('.device')).toHaveAttribute('data-ready','')
-    // The player releases its WebGL canvas. The wreath reuses its 2D canvas.
-    expect(await player.evaluate(el => el.isConnected)).toBe(false)
+    // Rachel releases its WebGL canvas. The wreath reuses its 2D canvas.
+    expect(await handheld.evaluate(el => el.isConnected)).toBe(false)
     expect(await watch.evaluate(el => el.isConnected)).toBe(true)
     await expect(outgoing.locator('.device')).not.toHaveAttribute('data-ready','')
     await expect(overlay.locator('.device')).toHaveCSS('transform','none')
@@ -386,7 +386,7 @@ test('the panel rises and settles without overshoot after a fast wipe',async ({p
   await page.goto('./#ipod')
   await page.waitForSelector('#ipod .device[data-ready]')
   const frames = await page.evaluate(async () => {
-    const paper = document.querySelector<HTMLElement>('#monica')!
+    const paper = document.querySelector<HTMLElement>('#tab5')!
     const panel = paper.querySelector('.device')!
     const main = document.querySelector('main')!
     const player = document.querySelector<HTMLElement>('#ipod .housing')!
@@ -414,8 +414,8 @@ test('the panel rises and settles without overshoot after a fast wipe',async ({p
     (!i || (f.scale >= rise[i-1].scale && f.y <= rise[i-1].y)))).toBe(true)
   expect(frames.at(-1)).toMatchObject({started:true,scale:1,y:0})
   expect(new Set(frames.filter(f=>f.busy).map(f=>f.player)).size).toBeGreaterThan(5)
-  await expect(page).toHaveURL(/#monica$/)
-  await expect(page.locator('#monica canvas')).toHaveCSS('opacity','1')
+  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page.locator('#tab5 .lcd')).toHaveCSS('opacity','1')
 })
 
 test('reversing a keyboard turn keeps the current pair and the live Tab5',async ({page})=>{
@@ -424,13 +424,13 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   const screen = await page.locator('#tab5 iframe').elementHandle()
   const entries = await page.evaluate(() => history.length)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '7/8')
-  await expect(page.locator('.current')).toHaveText('Stopwatch')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '4/8')
+  await expect(page.locator('.current')).toHaveText('Monica')
   await page.keyboard.press('PageUp')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
   await expect(page).toHaveURL(/#tab5$/)
   await expect(page.locator('.current')).toHaveText('Tab5')
-  await expect(page.locator('#stopwatch')).toBeHidden()
+  await expect(page.locator('#monica')).toBeHidden()
   expect(await screen.evaluate(el => el.isConnected)).toBe(true)
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })

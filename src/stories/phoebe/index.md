@@ -1,6 +1,6 @@
 ---
 slug: phoebe
-order: 4
+order: 5
 draft: false
 title: Phoebe
 heading: A drop of ink

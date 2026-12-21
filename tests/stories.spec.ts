@@ -61,7 +61,7 @@ test('each article copies its Markdown, captions and a clean permalink', async (
   })
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./?from=preview#ipod')
-  for (const name of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
+  for (const name of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     if (name !== 'ipod') {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+name+'"]').click()

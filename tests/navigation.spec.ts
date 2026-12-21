@@ -63,14 +63,14 @@ for (const compact of [false, true]) {
       await expect(title).toHaveCSS('opacity','1')
     }
     await page.mouse.wheel(0,650)
-    await expect(page).toHaveURL(/#stopwatch$/)
+    await expect(page).toHaveURL(/#monica$/)
     await page.goBack()
     await expect(section).toBeFocused()
     await expect(section.locator('article')).toBeInViewport()
     await expect.poll(offset).toBe(0)
     await page.waitForTimeout(220)
     await page.mouse.wheel(0,-650)
-    await expect(page).toHaveURL(/#phoebe$/)
+    await expect(page).toHaveURL(/#ipod$/)
     await page.goBack()
     await expect.poll(offset).toBe(0)
   })
@@ -154,7 +154,7 @@ test('the reading thumb adapts to expanded figures and can drag to the last line
 })
 
 test('each display title and article scroll together at full opacity',async ({page})=>{
-  for (const slug of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
+  for (const slug of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     await page.goto('./#'+slug)
     await page.waitForSelector('.enhanced')
     await page.evaluate(()=>document.fonts.ready)
@@ -212,7 +212,7 @@ test('a note keeps the wheel tail at its boundary and releases a fresh navigatio
   await expect(page.locator('section:not([hidden])')).toHaveCount(1)
   await expect(page).toHaveURL(/#tab5$/)
   await page.keyboard.press('PageUp')
-  await expect(page).toHaveURL(/#phoebe$/)
+  await expect(page).toHaveURL(/#ipod$/)
 })
 
 test('a short note sends the first wheel gesture directly to the page', async ({page}) => {
@@ -228,7 +228,7 @@ test('a short note sends the first wheel gesture directly to the page', async ({
   await page.goBack()
   await expect(page).toHaveURL(/#stopwatch$/)
   await page.mouse.wheel(0,-680)
-  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page).toHaveURL(/#phoebe$/)
 })
 
 test('a short stacked viewport can bring an offscreen article into view', async ({page}) => {
@@ -334,7 +334,7 @@ test('a new circle starts near the number and keeps its point on resize and reve
   await page.setViewportSize({width:1280,height:750})
   await page.mouse.move(10,420)
   const points = [first,retry]
-  const ids = ['cover','ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']
+  const ids = ['cover','ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']
   // Retries and out-of-order visits should all sample close to the number.
   for (const i of [7,1,6,2,5,3,4]) {
     await page.goto('./#'+ids[i])
@@ -391,14 +391,14 @@ test('a click can follow a small preview, even before the page number changes', 
   const count = page.locator('.count')
   const box = (await count.boundingBox())!
   await expect.poll(()=>page.locator('#rachel').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeGreaterThan(50)
-  await expect(count).toHaveText('3/8')
+  await expect(count).toHaveText('4/8')
   await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
   await expect(page).toHaveURL(/#rachel$/)
   await page.mouse.move(12,410)
   await page.mouse.wheel(0,-220)
   await expect(main).toHaveAttribute('data-navigation','preview')
   await expect.poll(()=>page.locator('#rachel').evaluate(el=>parseFloat(el.style.clipPath.slice(7)))).toBeLessThan(1280)
-  await expect(count).toHaveText('4/8')
+  await expect(count).toHaveText('5/8')
   await page.touchscreen.tap(32,45)
   await expect(page).toHaveURL(/#monica$/)
   await page.close()
@@ -498,7 +498,7 @@ test('a fresh wheel reads the live note during a preview and turns the page past
   await page.mouse.move(20,420)
   await page.mouse.wheel(0,85)
   await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
-  await expect(page.locator('#stopwatch')).toBeVisible()
+  await expect(page.locator('#monica')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
   await expect(section).toHaveJSProperty('scrollTop',85)
@@ -520,7 +520,7 @@ test('a fresh wheel reads the live note during a preview and turns the page past
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
   expect(await section.evaluate(el => el.scrollTop)).toBe(line)
   await page.mouse.wheel(0,400)
-  await expect(page).toHaveURL(/#stopwatch$/)
+  await expect(page).toHaveURL(/#monica$/)
   await page.goBack()
   await expect(section.locator('article')).toBeInViewport()
   await expect.poll(() => section.evaluate(el => el.scrollTop)).toBe(0)
@@ -551,7 +551,7 @@ test('touch uses the initial direction and requires another swipe to leave a not
       return [reading,tail,next]
     },down)
     expect(native).toEqual([true,true,false])
-    await expect(page).toHaveURL(down ? /#stopwatch$/ : /#phoebe$/)
+    await expect(page).toHaveURL(down ? /#monica$/ : /#ipod$/)
     await page.goBack()
     await expect(page).toHaveURL(/#tab5$/)
   }
@@ -575,16 +575,16 @@ test('short notches accumulate across pauses and menu links jump directly',async
   await expect(page).toHaveURL(/#ipod$/)
   await expect(count).toHaveText('2/8')
   await pulse([124,140,130,90,70,42,30,20,10,7,4,3,1])
-  await expect(page).toHaveURL(/#monica$/)
+  await expect(page).toHaveURL(/#tab5$/)
   await expect(count).toHaveText('3/8')
   await pulse([420,201,120,56,21,8])
-  await expect(page).toHaveURL(/#rachel$/)
+  await expect(page).toHaveURL(/#monica$/)
   await expect(count).toHaveText('4/8')
   await pulse([420,201,120,56,21,8])
-  await expect(page).toHaveURL(/#phoebe$/)
+  await expect(page).toHaveURL(/#rachel$/)
   await expect(count).toHaveText('5/8')
   await pulse([420,201,120,56,21,8])
-  await expect(page).toHaveURL(/#tab5$/)
+  await expect(page).toHaveURL(/#phoebe$/)
   await expect(count).toHaveText('6/8')
   await pulse([420,201,120,56,21,8])
   await expect(page).toHaveURL(/#stopwatch$/)
@@ -610,6 +610,10 @@ test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.locator('#ipod canvas').hover()
   await page.waitForTimeout(180)
   await page.mouse.wheel(0,640)
+  await expect(page).toHaveURL(/#tab5$/)
+  await page.locator('#tab5 iframe').hover()
+  await page.waitForTimeout(180)
+  await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#monica$/)
   await page.locator('#monica .wreath').hover()
   await page.waitForTimeout(180)
@@ -622,16 +626,12 @@ test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.locator('#phoebe canvas').hover()
   await page.waitForTimeout(180)
   await page.mouse.wheel(0,640)
-  await expect(page).toHaveURL(/#tab5$/)
-  await page.locator('#tab5 iframe').hover()
-  await page.waitForTimeout(180)
-  await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#stopwatch$/)
   await page.locator('#stopwatch canvas').hover()
   await page.waitForTimeout(180)
   await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#arcade$/)
-  for (const id of ['ipod','monica','rachel','phoebe','tab5','stopwatch','arcade']) {
+  for (const id of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     await expect(page.locator('#'+id)).toHaveJSProperty('scrollTop',0)
   }
 })

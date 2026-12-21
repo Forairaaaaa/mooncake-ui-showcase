@@ -49,6 +49,10 @@
 .rachel-controls .stick svg {
   translate: var(--stick-x, 0) var(--stick-y, 0);
 }
+@media (prefers-reduced-motion: no-preference) {
+  /* Ease the demo and keyboard nudges, keeping a dragged stick under the finger. */
+  .rachel-controls .stick:not(:active) svg { transition: translate 75ms ease-out }
+}
 .rachel-controls .small-key {
   border-radius: 100cqw;
   rotate: 15deg;

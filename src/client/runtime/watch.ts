@@ -188,22 +188,28 @@ export function bindWatch({device,canvas,present,signal,wake}:Panel, api:StopWat
     delete device.dataset.screen
   },{once:true})
 
-  // Let the launcher's own spring do the full move after each A press.
-  const previous = {
-    after:2750, duration:160,
-    move:(p:number) => { if (p === 0) press(buttons[0],true) },
-    release:(cancel:boolean) => press(buttons[0],false,cancel),
-  }
-  const select = {after:2900, tap:openApp}
+  const push = (after:number, button:HTMLButtonElement) => ({
+    after, duration:130,
+    move:(p:number) => { if (p === 0) press(button,true) },
+    release:(cancel:boolean) => press(button,false,cancel),
+  })
+  const [a,b] = buttons
+  const previous = (after:number) => push(after,a)
   demo(device,signal,[
-    {after:3900,tap:goHome}, previous, select,
-    {after:4200,tap:goHome}, previous, previous, select,
+    push(1450,b), push(1200,a), push(950,b), // Start, lap, stop.
+    {after:1150,tap:goHome},
+    // Let the first two glows settle before browsing in quicker runs.
+    previous(1400), {after:1450,tap:openApp}, // WatchFace
+    {after:2600,tap:goHome},
+    previous(750), previous(430), {after:1000,tap:openApp}, // Settings
     {
-      after:2600, duration:760,
+      after:950, duration:380,
       move:p => touch(36,334-203*p,true),
       release,
     },
-    {after:3400,tap:goHome}, previous, previous, previous, previous, previous, select,
+    {after:1650,tap:goHome},
+    previous(760), previous(410), previous(300), previous(340), previous(510),
+    {after:1100,tap:openApp}, // Stopwatch
   ])
   return (now:number) => {
     if (device.hasAttribute('data-off')) return Infinity
