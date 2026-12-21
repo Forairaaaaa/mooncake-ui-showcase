@@ -25,16 +25,16 @@ const face = `M16.414 1.5H43.221Q43.65 1.5 44.065 1.647L55.554 5.768
 function Case() {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      <path d={outline} fill="#f9f6f3" stroke="#d1cdc9" stroke-width=".08"/>
+      <path d={outline} fill="#fdfcfa" stroke="color-mix(in srgb, var(--tint) 25%, #e9e9e9)" stroke-width=".08"/>
       {/* Ease the seam out from the centre so it clears the A button. */}
       <path d={face} transform="translate(-.6 -.37) scale(1.02)"
-        fill="none" stroke="#e5e2df" stroke-width=".06"/>
+        fill="none" stroke="color-mix(in srgb, var(--tint) 25%, #e6e6e6)" stroke-width=".06"/>
       <rect x="16.08913" y="3.00882" width="27.5" height="27.5" rx="2.5"
-        fill="#f4f1ee" stroke="#e3e0dd" stroke-width=".06"/>
+        fill="#fcfbf9" stroke="color-mix(in srgb, var(--tint) 25%, #eee)" stroke-width=".06"/>
       <rect x="18.08913" y="5.00882" width="23.5" height="23.5" rx=".5"
         fill="#303034" stroke="#303034" stroke-width=".34"/>
       <path d="M48.817 25.927l3.864 -1.035M48.817 27.927l3.864 -1.035M48.817 29.927l3.864 -1.035"
-        stroke="#7b7672" stroke-width=".72" stroke-linecap="round"/>
+        stroke="color-mix(in srgb, var(--tint) 25%, #777)" stroke-width=".72" stroke-linecap="round"/>
     </svg>
   )
 }

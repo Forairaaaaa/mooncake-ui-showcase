@@ -188,7 +188,7 @@ test('resting shadows share the iPod diffusion and drop across case sizes',async
   for (const size of [{width:1280,height:750},{width:390,height:844}]) {
     await page.setViewportSize(size)
     const shadows = []
-    const ink = {ipod:.32, monica:.32, rachel:.12, phoebe:.18, tab5:.32, stopwatch:.34}
+    const ink = {ipod:.32, monica:.32, rachel:.08, phoebe:.09, tab5:.32, stopwatch:.34}
     for (const [id, strength] of Object.entries(ink)) {
       await page.locator('summary').click()
       await page.locator('nav a[href="#'+id+'"]').click()

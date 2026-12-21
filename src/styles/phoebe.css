@@ -9,7 +9,7 @@
 }
 .handheld[data-kind=phoebe] { aspect-ratio: 36 / 48.6 }
 [data-kind=phoebe] .shadow {
-  --shadow-ink: 18%;
+  --shadow-ink: 9%;
   border-radius: 22% / 18%;
 }
 .phoebe-frame { display: block; width: 100%; height: 100%; pointer-events: none }

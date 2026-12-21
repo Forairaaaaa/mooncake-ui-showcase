@@ -7,7 +7,7 @@
   aspect-ratio: 59.63496 / 37.38686;
 }
 [data-kind=rachel] .shadow {
-  --shadow-ink: 12%;
+  --shadow-ink: 8%;
   border-radius: 30% 30% 12% 12% / 26% 26% 17% 17%;
 }
 /* Keep the LCD on the same pixel grid when the case comes to rest. */
@@ -38,12 +38,15 @@
   display: block;
   width: 100%;
   pointer-events: none;
-  fill: #fcf9f6;
-  stroke: #d3ceca;
+  fill: #fefcf9;
+  stroke: color-mix(in srgb, var(--tint) 25%, #cdcdcd);
   stroke-width: .09;
 }
-.rachel-controls button:is(:hover,:focus-visible) svg { fill: #fffcf9; stroke: #aca7a2 }
-.rachel-controls button:is(:active,[data-down]) svg { fill: #ece8e4 }
+.rachel-controls button:is(:hover,:focus-visible) svg {
+  fill: #fffefc;
+  stroke: color-mix(in srgb, var(--tint) 25%, #a6a6a6);
+}
+.rachel-controls button:is(:active,[data-down]) svg { fill: #ebe9e6 }
 .rachel-controls .stick { cursor: grab }
 .rachel-controls .stick:active { cursor: grabbing }
 .rachel-controls .stick svg {
