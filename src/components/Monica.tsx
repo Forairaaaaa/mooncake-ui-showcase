@@ -12,8 +12,8 @@ export function Monica({src}: {src: string}) {
             <canvas width="368" height="448" aria-hidden="true"/>
           </button>
           <span class="sr" role="img" aria-label="Spring Wreath watch face"/>
-          <div class="load-status" role="status" hidden>
-            <span>Couldn’t load the watch face.</span>
+          <div class="load-status" role="status">
+            <span>Loading…</span>
             <button hidden type="button">Retry</button>
           </div>
         </div>

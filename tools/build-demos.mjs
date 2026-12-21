@@ -95,6 +95,9 @@ run('.', 'bash', '-ec', [
   'cmake --build build/devices',
   'node tools/render-screens.mjs "$python"'
 ].join('\n'), 'build-showcase', sdk)
+for (const ext of ['js','wasm']) {
+  cpSync('build/devices/monica.' + ext, root + 'monica-' + versions.monica + '/monica.' + ext)
+}
 for (const ext of ['js','wasm','webp']) {
   cpSync('build/devices/cover/mcui_example.' + ext, root + 'ipod-' + versions.moon + '/mcui_example.' + ext)
   cpSync('build/devices/rachel.' + ext, root + 'rachel-' + versions.rachel + '/rachel.' + ext)

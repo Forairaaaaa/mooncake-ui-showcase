@@ -27,12 +27,13 @@ async function loadModule(src: string): Promise<BoardModule> {
 // a failed or timed-out request never prevents a new attempt.
 let engine: BoardModule | undefined
 
-export async function createGame(src: string, canvas: HTMLCanvasElement, mono: boolean) {
+export async function createGame(src: string, canvas: HTMLCanvasElement) {
   const api = engine ??= await loadModule(src)
   const image = new ImageData(360,360)
   const context = canvas.getContext('2d')
   if (!context) throw Error('Missing canvas context')
-  const handle = api._Create(1, Number(mono))
+  // Draw charcoal ink and red accents over the card's own paper.
+  const handle = api._Create(1, 1)
   if (!handle) throw Error('Game initialization failed')
   const bytes = image.data.byteLength
   if (api._Length(handle) !== bytes) {

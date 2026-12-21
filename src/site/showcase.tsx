@@ -34,7 +34,7 @@ export function renderShowcase(base: string) {
   const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data)]
   const papers = Object.fromEntries(stories.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
   const demos = {
-    monica: 'monica/spring-wreath.webp',
+    monica: 'demos/monica-' + revisions.monica + '/monica.js',
     phoebe: 'demos/phoebe-' + revisions.phoebe + '/phoebe.js',
     rachel: 'demos/rachel-' + revisions.rachel + '/rachel.js',
     arcade: base + 'demos/games-' + revisions.moon + '/games.js',

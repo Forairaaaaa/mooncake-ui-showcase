@@ -259,7 +259,10 @@ test('each chapter previews a floating frame at the final panel size',async ({pa
       await page.setViewportSize(viewport)
       const preview = await frame.evaluate(async (el:HTMLElement)=>{
         const panel = el.parentElement!
-        const box = panel.querySelector<HTMLElement>('.device,.deck-shadow')!
+        const box = panel.querySelector<HTMLElement>('.device,.deck')!
+        // Include the two exposed card edges in the Arcade preview.
+        const step = parseFloat(getComputedStyle(box).getPropertyValue('--fan-step')) || 0
+        const width = parseFloat(getComputedStyle(box).width) * (1 + 2 * step/100)
         const face = panel.querySelector<HTMLElement>('.housing,.tablet,.board[data-depth="0"]')!
         const poses = new Set<string>()
         const pose = (item:HTMLElement) => [item.style.transform,item.style.translate,item.style.rotate].join(' ')
@@ -268,7 +271,7 @@ test('each chapter previews a floating frame at the final panel size',async ({pa
           if (pose(el)!==pose(face)) return false
           poses.add(pose(el))
         }
-        return poses.size > 1 && Math.abs(el.offsetWidth-box.offsetWidth) <= 1 &&
+        return poses.size > 1 && Math.abs(el.offsetWidth-width) <= 1 &&
           Math.abs(el.offsetHeight-box.offsetHeight) <= 1
       })
       expect(preview, id + ' at ' + viewport.width).toBe(true)
@@ -370,9 +373,9 @@ for (const forward of [true,false]) {
     await page.keyboard.press(forward ? 'PageDown' : 'PageUp')
     await expect(main).toHaveAttribute('data-navigation','settled')
     await expect(incoming.locator('.device')).toHaveAttribute('data-ready','')
-    // Rachel releases its WebGL canvas. The wreath reuses its 2D canvas.
+    // Both devices swap their canvas when starting or releasing MooncakeUI.
     expect(await handheld.evaluate(el => el.isConnected)).toBe(false)
-    expect(await watch.evaluate(el => el.isConnected)).toBe(true)
+    expect(await watch.evaluate(el => el.isConnected)).toBe(false)
     await expect(outgoing.locator('.device')).not.toHaveAttribute('data-ready','')
     await expect(overlay.locator('.device')).toHaveCSS('transform','none')
     await expect(overlay.locator('.device-anchor')).toHaveCSS('clip-path','none')

@@ -76,6 +76,23 @@ for (const compact of [false, true]) {
   })
 }
 
+test('the reading thumb follows the title tint on each page', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#ipod')
+  const chapters = await page.locator('section[data-side]').evaluateAll(nodes=>nodes.map(el=>el.id))
+  expect(chapters.length).toBeGreaterThan(0)
+  for (const [index,slug] of chapters.entries()) {
+    if (index) await page.keyboard.press('PageDown')
+    const section = page.locator('#'+slug)
+    await expect(section).toBeVisible()
+    const thumb = section.locator('.reading-thumb')
+    const color = () => thumb.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)
+    const original = await color()
+    await section.evaluate(el=>el.style.setProperty('--tint','#000'))
+    expect(await color(),slug).not.toBe(original)
+  }
+})
+
 test('the reading thumb follows keyboard scrolling and fades out at rest', async ({page}) => {
   await page.goto('./#tab5')
   await page.waitForSelector('.enhanced')

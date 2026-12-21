@@ -15,7 +15,7 @@ demo: monica
 
 I built this little AMOLED watch in 2023 and named it after Monica Geller from *Friends*.
 
-Did it use MooncakeUI? No, it ran on LVGL. I pulled the Spring Wreath face out of the firmware and rebuilt it for this MooncakeUI showcase.
+Did it use MooncakeUI? No, it ran on LVGL. I pulled the Spring Wreath face out of the firmware and rebuilt it in MooncakeUI for this page.
 
 Really, I just wanted an excuse to use [that purple](https://www.allocine.fr/diaporamas/cinema/diaporama-18678971/).
 

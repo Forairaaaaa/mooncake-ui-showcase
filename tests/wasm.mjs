@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import factory from '../build/web/games.js'
 import rachelFactory from '../build/devices/rachel.js'
+import monicaFactory from '../build/devices/monica.js'
 import phoebeFactory from '../build/devices/phoebe.js'
 import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
@@ -208,6 +209,19 @@ rachel._display_stop()
 
 // Sample the ball just beyond the right edge of the two widget outlines.
 // At 60% of Phoebe's 300 ms easeOutBack, the 80 px hop overshoots by 7 px.
+const monica = await monicaFactory()
+assert.equal(monica._display_init(368,448,0),0)
+const clockPixels = monica._display_pixels()
+let previous
+for (let frame=0; frame<=60; ++frame) {
+  monica._monica_frame(frame,12*60,12,31,4)
+  assert.ok(monica._display_draws() >= 0)
+  const pixels = monica.HEAPU8.subarray(clockPixels,clockPixels+368*448*4)
+  if (previous) assert.ok(!previous.equals(pixels), 'Duplicate bloom frame ' + frame)
+  previous = Buffer.from(pixels)
+}
+monica._display_stop()
+
 const phoebe = await phoebeFactory()
 assert.equal(phoebe._display_init(144,168,0),0)
 function phoebeFrame(dt, seconds = 34567, reduced = false) {

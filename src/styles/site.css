@@ -169,11 +169,13 @@ section {
   position: relative;
   --paper-x: 0px;
   --paper-y: 0px;
+}
+.composition, [data-demo=arcade] .deck {
   --ink-grain: url('./ink-grain.png?inline');
   --grain-size: 256px 128px;
 }
 @media (resolution >= 1.5dppx) {
-  .composition { --grain-size: 128px 64px }
+  .composition, [data-demo=arcade] .deck { --grain-size: 128px 64px }
 }
 .composition > :is(h1,.deck) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {

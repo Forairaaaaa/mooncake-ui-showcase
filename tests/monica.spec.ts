@@ -43,7 +43,7 @@ test('two wheel notches leave the watch live and the first click replays the wre
     await expect(watch.locator('.housing')).toHaveCSS('transform','none')
     await expect(watch).toHaveCSS('opacity','1')
     await page.mouse.click(x,y)
-    expect(await foliage(face)).toBeLessThan(4000)
+    await expect.poll(()=>foliage(face)).toBeLessThan(4000)
     await expect(main).toHaveAttribute('data-navigation','settled')
     await expect(page).toHaveURL(/#monica$/)
   }
@@ -63,12 +63,14 @@ test('Monica keeps local time across midnight and allows keyboard replay under r
   const {leaves:full, digits} = await pixels(face)
   expect(full).toBeGreaterThan(8000)
   await page.clock.fastForward(10000)
+  await page.clock.runFor(16)
   await expect(time).toHaveAccessibleName('00:00, 1/1 Fri. 2,333 sample steps.')
   const midnight = await pixels(face)
   expect(Math.abs(midnight.digits - digits)).toBeGreaterThan(100)
   // WebKit can vary a handful of antialiased edge pixels when the clock changes.
   expect(Math.abs(midnight.leaves - full)).toBeLessThan(30)
   await watch.getByRole('button',{name:'Replay Spring Wreath'}).press('Enter')
+  await page.clock.runFor(16)
   expect(await foliage(face)).toBeLessThan(full / 10)
   await page.clock.runFor(300)
   const growing = await foliage(face)
@@ -76,7 +78,7 @@ test('Monica keeps local time across midnight and allows keyboard replay under r
   expect(growing).toBeLessThan(full)
   await page.clock.runFor(800)
   expect(await foliage(face)).toBe(midnight.leaves)
-  expect(modules).toEqual([])
+  expect(modules.map(url=>new URL(url).pathname.split('/').pop())).toEqual(['monica.wasm'])
 })
 
 test('the wreath blooms once on wake, replays on demand and sleeps off screen', async ({page})=>{
@@ -88,12 +90,19 @@ test('the wreath blooms once on wake, replays on demand and sleeps off screen', 
   await expect(watch).toHaveAttribute('data-ready','')
   const face = watch.locator('canvas')
   const first = await foliage(face)
-  await page.clock.runFor(1100)
+  // Step through a second of 16 ms refreshes, counting actual changes to the bloom.
+  const samples = new Set<number>()
+  for (let i=0; i<64; i++) {
+    await page.clock.runFor(16)
+    samples.add(await foliage(face))
+  }
+  expect(samples.size).toBeGreaterThan(50)
   const full = await foliage(face)
   expect(full).toBeGreaterThan(first + 8000)
   await page.clock.runFor(450)
   expect(await foliage(face)).toBe(full)
   await watch.locator('.wreath').evaluate((el:HTMLButtonElement)=>el.click())
+  await page.clock.runFor(16)
   expect(await foliage(face)).toBe(first)
   await page.clock.runFor(310)
   const partial = await foliage(face)
@@ -107,16 +116,17 @@ test('the wreath blooms once on wake, replays on demand and sleeps off screen', 
     Reflect.deleteProperty(document,'hidden')
     document.dispatchEvent(new Event('visibilitychange'))
   })
+  await page.clock.runFor(16)
   await expect(watch.getByRole('img')).toHaveAccessibleName(/^08:01,/)
   expect(Math.abs(await foliage(face) - first)).toBeLessThan(30)
   await page.clock.runFor(1100)
   expect(Math.abs(await foliage(face) - full)).toBeLessThan(30)
 })
 
-test('the face loads only on its own page and can recover from a missing sheet', async ({page})=>{
-  const sheet = '**/monica/spring-wreath.webp'
+test('the face loads only on its own page and can recover from a missing WASM module', async ({page})=>{
+  const wasm = '**/monica.wasm*'
   let attempts = 0
-  await page.route(sheet, route=>{ attempts++; return route.abort() })
+  await page.route(wasm, route=>{ attempts++; return route.abort() })
   await page.goto('./')
   await page.waitForSelector('#cover .deck[data-state=auto]')
   await page.keyboard.press('PageDown')
@@ -131,14 +141,14 @@ test('the face loads only on its own page and can recover from a missing sheet',
   const retry = watch.getByRole('button',{name:'Retry'})
   await expect(retry).toBeVisible()
   await expect(page.locator('#monica figure img')).toHaveAttribute('alt',/peephole/)
-  await page.unroute(sheet)
+  await page.unroute(wasm)
   await retry.tap()
   await expect(watch).toHaveAttribute('data-ready','')
   await expect(retry).toBeHidden()
   const face = watch.locator('canvas')
   const full = await foliage(face)
   await watch.locator('.wreath').tap()
-  expect(await foliage(face)).toBeLessThan(full)
+  await expect.poll(()=>foliage(face)).toBeLessThan(full)
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#rachel$/)
   await expect(watch).not.toHaveAttribute('data-ready','')

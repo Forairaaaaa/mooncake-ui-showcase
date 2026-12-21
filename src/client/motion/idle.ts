@@ -16,7 +16,6 @@ function paintShadow(shade: HTMLElement, pose: ReturnType<ReturnType<typeof crea
 
 function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
-  const shade = cards.querySelector<HTMLElement>('.shadow')
   const faces = cards.querySelector<HTMLElement>('.faces')!
   const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
   // Keep the moving cards off the static cover's paint layer.
@@ -47,12 +46,9 @@ function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
         const pose = motion(dt,hovering || moving)
         card.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
         card.style.rotate = pose ? `${pose.roll}deg` : ''
-        if (shade && card.dataset.depth === '0') {
-          paintShadow(shade, pose)
-          if (placeholder && !placeholder.hidden) {
-            placeholder.style.translate = card.style.translate
-            placeholder.style.rotate = card.style.rotate
-          }
+        if (placeholder && !placeholder.hidden && card.dataset.depth === '0') {
+          placeholder.style.translate = card.style.translate
+          placeholder.style.rotate = card.style.rotate
         }
       }
     },
@@ -62,7 +58,6 @@ function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
       cards.removeEventListener('pointerdown',leave)
       faces.style.transform = ''
       if (placeholder) placeholder.style.translate = placeholder.style.rotate = ''
-      if (shade) paintShadow(shade, null)
       for (const {card} of boards) card.style.translate = card.style.rotate = card.style.willChange = ''
     },
   }

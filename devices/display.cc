@@ -56,13 +56,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE int display_init(int width, int height, int use_
   return software.Create(allocator, width, height, PixelFormat::kArgb8888) == RenderStatus::kOk ? 0 : -1;
 }
 
-void presentFrame(const DisplayList& list) {
+void presentFrame(const DisplayList& list, VectorScratch scratch) {
   if (gpu.Initialized()) {
     const auto stats = gpu.RenderDisplayList(list, target);
     draws = stats.status == RenderStatus::kOk ? stats.native_draw_calls : -1;
     return;
   }
   // The software fallback uses the same full-colour artwork as the GL path.
+  raster.SetVectorScratch(scratch);
   if (software.RenderTo(raster, list, Color::FromHex(0)) != RenderStatus::kOk) {
     draws = -1;
     return;

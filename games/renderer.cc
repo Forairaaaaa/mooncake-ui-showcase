@@ -118,7 +118,8 @@ struct Palette {
   Color divider{};
 };
 
-constexpr Palette kMono{Color::FromHex(0xffffff), Color::FromHex(0x414141),
+// The card supplies the paper colour under the ink on both decks.
+constexpr Palette kMono{Color::FromHex(0, 0), Color::FromHex(0x414141),
                         Color::FromHex(0xcccccc), kStackRed, Color::FromHex(0xdddddd)};
 
 constexpr Palette Colors(const Trail&) {
@@ -265,7 +266,8 @@ Renderer::Renderer(bool mono)
     : mono_(mono), compositor_(*this, rasterizer_,
                   {.primary_surface = mcui::render::Surface::FromArgb8888(surface_.data(), kSide, kSide, kSide),
                    .prev_cmd_storage = history_.List().MutableData(),
-                   .prev_cmd_capacity = history_.List().Capacity()}) {}
+                   .prev_cmd_capacity = history_.List().Capacity(),
+                   .clear_color = Color::FromHex(0, 0)}) {}
 
 // Match the CSS card behind the canvas without a round trip through RGB565.
 mcui::render::DisplayCaps Renderer::Caps() const {
@@ -273,16 +275,16 @@ mcui::render::DisplayCaps Renderer::Caps() const {
 }
 
 void Renderer::Present(const Rect& area, const mcui::render::Surface& src) {
-  // All boards have opaque backgrounds. Only reorder changed pixels for ImageData.
+  // ImageData expects straight alpha, including at antialiased edges.
   for (int y = 0; y < area.height; ++y) {
     const auto* row = src.RowArgb8888(y);
     auto* out = rgba_.data() + ((area.y + y) * kSide + area.x) * 4;
     for (int x = 0; x < area.width; ++x) {
-      const uint32_t pixel = row[x];
-      *out++ = static_cast<uint8_t>(pixel >> 16);
-      *out++ = static_cast<uint8_t>(pixel >> 8);
-      *out++ = static_cast<uint8_t>(pixel);
-      *out++ = static_cast<uint8_t>(pixel >> 24);
+      const auto pixel = Color::FromPremulArgb8888(row[x]);
+      *out++ = pixel.r;
+      *out++ = pixel.g;
+      *out++ = pixel.b;
+      *out++ = pixel.a;
     }
   }
 }
@@ -294,7 +296,7 @@ bool Renderer::Paint(const Board& board,
   Canvas canvas(list, {0, 0, kSide, kSide});
   std::visit([&](const auto& game) {
     const auto palette = mono_ ? kMono : Colors(game);
-    canvas.Clear(1, palette.paper);
+    if (palette.paper.a) canvas.Clear(1, palette.paper);
     Draw(canvas, game, palette, pop, dim, intro_ms, burst);
   }, board);
   return compositor_.RenderFrame(list).status == mcui::render::RenderStatus::kOk;

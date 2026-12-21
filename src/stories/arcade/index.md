@@ -9,7 +9,7 @@ author: Forairaaaaa
 authorUrl: https://github.com/Forairaaaaa
 description: The three games from the cover, with a couple of notes on the graphics.
 lang: en
-theme: mint
+theme: rose
 side: left
 demo: arcade
 ---

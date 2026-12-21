@@ -331,7 +331,7 @@ export function deck(root: HTMLElement, src: string) {
       failed()
     }, 15000)
     try {
-      const instance = await createGame(src + '?attempt=' + current, canvas, root.hasAttribute('data-mono'))
+      const instance = await createGame(src + '?attempt=' + current, canvas)
       if (current !== generation || !active) return instance.destroy()
       game = instance
       automatic()

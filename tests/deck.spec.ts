@@ -14,6 +14,38 @@ async function expectHintFade(hint:Locator) {
   await expect(hint).toHaveCSS('opacity','0')
 }
 
+async function expectGrain(deck:Locator) {
+  for (const board of await deck.locator('.board').all()) {
+    const grain = await board.evaluate(el=>{
+      const layer = getComputedStyle(el,'::after')
+      const ink = getComputedStyle(document.querySelector('.cover-copy')!).maskImage
+      return {
+        same:layer.backgroundImage.startsWith('url(') && ink.includes(layer.backgroundImage),
+        alpha:parseFloat(layer.opacity), events:layer.pointerEvents, motion:layer.animationName,
+      }
+    })
+    expect(grain).toMatchObject({same:true, events:'none', motion:'none'})
+    expect(grain.alpha).toBeGreaterThan(0)
+    expect(grain.alpha).toBeLessThan(.5)
+  }
+}
+
+async function expectPalette(deck:Locator) {
+  const colors = await deck.locator('canvas').evaluate((c:HTMLCanvasElement)=>{
+    const pixels = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data
+    let ink = false, accent = false
+    for (let i=0;i<pixels.length;i+=4) {
+      const r=pixels[i], g=pixels[i+1], b=pixels[i+2]
+      if (r===65 && g===65 && b===65) ink = true
+      if (r===245 && g===110 && b===110) accent = true
+      // Grey ink and the red accents have equal green and blue channels.
+      if (g!==b || r<g) throw Error('Unexpected colour on a game card')
+    }
+    return {paper:Array.from(pixels.slice(0,4)), ink, accent}
+  })
+  expect(colors).toEqual({paper:[0,0,0,0],ink:true,accent:true})
+}
+
 test('all three cover games use white paper, charcoal ink and Stack red',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
@@ -33,19 +65,7 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
     await expect(board).toHaveCSS('outline-width','1px')
     await expect(board).toHaveCSS('outline-offset','-1px')
   }
-  for (const board of await deck.locator('.board').all()) {
-    const grain = await board.evaluate(el=>{
-      const layer = getComputedStyle(el,'::after')
-      const ink = getComputedStyle(document.querySelector('.cover-copy')!).maskImage
-      return {
-        same:layer.backgroundImage.startsWith('url(') && ink.includes(layer.backgroundImage),
-        alpha:parseFloat(layer.opacity), events:layer.pointerEvents, motion:layer.animationName,
-      }
-    })
-    expect(grain).toMatchObject({same:true, events:'none', motion:'none'})
-    expect(grain.alpha).toBeGreaterThan(0)
-    expect(grain.alpha).toBeLessThan(.5)
-  }
+  await expectGrain(deck)
   for (const face of [0,1,2]) {
     if (face) await deck.locator('.switch').click()
     await expect(deck).toHaveAttribute('data-face',String(face))
@@ -69,38 +89,31 @@ test('all three cover games use white paper, charcoal ink and Stack red',async (
     for (const pixel of controls) expect(pixel).toEqual([grey,grey,grey,255])
     await expect(deck.locator('.score')).toHaveCSS('color','rgb(65, 65, 65)')
     await expect(deck.locator('.key-hint')).toHaveCSS('color','rgb(65, 65, 65)')
-    const colors = await deck.locator('canvas').evaluate((c:HTMLCanvasElement)=>{
-      const pixels = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data
-      let ink = false, accent = false
-      for (let i=0;i<pixels.length;i+=4) {
-        const r=pixels[i], g=pixels[i+1], b=pixels[i+2]
-        if (r===65 && g===65 && b===65) ink = true
-        if (r===245 && g===110 && b===110) accent = true
-        // The antialiased edges of the red shapes blend into the white card.
-        if (g!==b || r<g) throw Error('Unexpected colour on the cover')
-      }
-      return {paper:Array.from(pixels.slice(0,4)), ink, accent}
-    })
-    expect(colors).toEqual({paper:[255,255,255,255],ink:true,accent:true})
+    await expectPalette(deck)
   }
 })
 
-test('each Arcade card keeps its own paper colour when it moves to the front',async ({page}) => {
+test('Arcade cards use the chapter paper with the cover ink and grain',async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./#arcade')
   const deck = page.locator('#arcade .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
-  await expect(deck.locator('.gamepad')).toHaveCount(0)
-  const paper = [[232,240,255], [232,226,252], [223,245,232]]
-  expect(await deck.locator('.board').first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none')
+  await expect(deck.locator('.gamepad, .card-shell, .shadow')).toHaveCount(0)
+  await expectGrain(deck)
+  const paper = await page.locator('#arcade').evaluate(el=>getComputedStyle(el).backgroundColor)
+  for (const board of await deck.locator('.board').all()) {
+    await expect(board).toHaveCSS('background-color',paper)
+    await expect(board).toHaveCSS('box-shadow','none')
+  }
   for (const [step,face] of [2,0,1,2].entries()) {
     if (step) await deck.locator('.switch').click()
     await expect(deck).toHaveAttribute('data-face',String(face))
-    for (const [i,rgb] of paper.entries()) {
-      await expect(deck.locator('.board').nth(i)).toHaveCSS('background-color','rgb(' + rgb.join(', ') + ')')
-    }
-    const pixel = await deck.locator('canvas').evaluate((c:HTMLCanvasElement) =>
-      Array.from(c.getContext('2d')!.getImageData(180,0,1,1).data))
-    expect(pixel).toEqual([...paper[face],255])
+    const front = deck.locator('.board[data-depth="0"]')
+    await expect(front).toHaveCSS('background-color',paper)
+    await expect(front).toHaveCSS('outline-color','rgb(170, 170, 170)')
+    expect(await front.evaluate(el=>getComputedStyle(el,'::after').bottom)).toBe('0px')
+    await expect(deck.locator('.score')).toHaveCSS('color','rgb(65, 65, 65)')
+    await expectPalette(deck)
     await expect(deck).not.toHaveAttribute('data-moving',/.+/)
   }
 })
@@ -575,7 +588,8 @@ function stackRows(cards:Locator) {
     const pixels = canvas.getContext('2d')!.getImageData(0,0,360,360).data
     const rows:number[] = []
     for (let y=0;y<20;y++) for (let x=0;x<14;x++) {
-      if (pixels[((28+16*y)*360+31+16*x)*4]<160) rows.push(y)
+      const i = ((28+16*y)*360+31+16*x)*4
+      if (pixels[i+3] && pixels[i]<160) rows.push(y)
     }
     return rows
   })
@@ -687,7 +701,7 @@ test('Bricks moves continuously before and after taking control',async ({page})=
   const ballY = () => cards.locator('canvas').evaluate((el:HTMLCanvasElement)=>{
     const rgba = el.getContext('2d')!.getImageData(0,0,360,360).data
     for (let i=0;i<rgba.length;i+=4) {
-      if (rgba[i]===0xfa && rgba[i+1]===0x47) return Math.floor(i/1440)
+      if (rgba[i]===0xf5 && rgba[i+1]===0x6e) return Math.floor(i/1440)
     }
     return -1
   })
@@ -708,7 +722,7 @@ test('Bricks moves continuously before and after taking control',async ({page})=
 function paddleLeft(cards:Locator) {
   return cards.locator('canvas').evaluate((el:HTMLCanvasElement)=>{
     const row = el.getContext('2d')!.getImageData(0,324,360,1).data
-    for (let x=0; x<360; x++) if (row[4*x] === 0x49 || row[4*x] === 0x41) return x
+    for (let x=0; x<360; x++) if (row[4*x] === 0x41) return x
     return -1
   })
 }

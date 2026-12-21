@@ -72,10 +72,9 @@ export function Deck({first = 'Stack', chapter}: Props) {
   const hint = chapter ? chapter + '-hint' : 'hint'
   const front = games.findIndex(game => game.name === first)
   return (
-    <div class="deck" data-layer={chapter ? undefined : 'panel'} data-mono={chapter ? undefined : ''}
+    <div class="deck" data-layer={chapter ? undefined : 'panel'}
       data-face={front} data-state="loading">
       <div class="cards" role="group" aria-label={first} aria-describedby={hint} tabIndex={0}>
-        {chapter && <div class="deck-shadow" aria-hidden="true"><div class="shadow"/></div>}
         <div class="faces">
           {games.map((game,i) => <div class="board" data-depth={(i - front + games.length) % games.length}>
             {game.name === first && <Playfield cover={!chapter}/>}

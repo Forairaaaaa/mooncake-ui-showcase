@@ -65,7 +65,7 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   content: '';
   position: absolute;
   inset: 0 11px;
-  background: color-mix(in srgb, var(--paper) 34%, currentColor);
+  background: color-mix(in srgb, var(--tint) 72%, currentColor);
   border-radius: 2px;
 }
 .reading-thumb[data-visible] { pointer-events: auto; opacity: .38; transition-duration: .1s }

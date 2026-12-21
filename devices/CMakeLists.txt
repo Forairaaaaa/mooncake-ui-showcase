@@ -92,7 +92,16 @@ add_executable(phoebe phoebe.cc "${dial_header}"
   "${smooth}/transition2d/transition2d.cpp")
 target_include_directories(phoebe PRIVATE "${smooth}" "${CMAKE_CURRENT_BINARY_DIR}")
 
-foreach(app mcui_example stopwatch rachel phoebe)
+set(wreath_header "${CMAKE_CURRENT_BINARY_DIR}/monica_assets.h")
+set(wreath_baker "${CMAKE_CURRENT_SOURCE_DIR}/../tools/bake-monica.mjs")
+add_custom_command(OUTPUT "${wreath_header}"
+  COMMAND node "${wreath_baker}" "${CMAKE_CURRENT_SOURCE_DIR}/monica" "${wreath_header}"
+  DEPENDS "${wreath_baker}" monica/fonts.json.gz monica/wreath.json.gz
+  VERBATIM)
+add_executable(monica monica.cc "${wreath_header}")
+target_include_directories(monica PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
+foreach(app mcui_example stopwatch rachel phoebe monica)
   target_sources(${app} PRIVATE display.cc)
   target_include_directories(${app} PRIVATE .)
   target_compile_features(${app} PRIVATE cxx_std_20)

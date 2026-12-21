@@ -7,7 +7,7 @@ export const themes = {
   leaf: ['#f5faef', '#bdd9a5'],
   honey: ['#fcf6ef', '#eacdad'],
   silver: ['#ececec', '#c1c1c1'],
-  mint: ['#f6fbf7', '#9ddbbd'],
+  rose: ['#fff5f5', '#fbb4b4'],
 }
 
 export const demos = {
@@ -60,7 +60,7 @@ export const story = z.object({
   authorUrl: z.url({protocol:/^https?$/}).optional(),
   description: z.string().trim().min(1),
   lang: z.string().min(2),
-  theme: z.enum(['ice', 'butter', 'lilac', 'honey', 'silver', 'mint', 'leaf']),
+  theme: z.enum(['ice', 'butter', 'lilac', 'honey', 'silver', 'rose', 'leaf']),
   side: z.enum(['left', 'right']),
   demo: z.enum(['ipod', 'tab5', 'monica', 'rachel', 'phoebe', 'stopwatch', 'arcade']),
 })

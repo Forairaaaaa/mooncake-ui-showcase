@@ -1,3 +1,4 @@
+import { bindMonica } from './monica'
 import { bindPlayer } from './player'
 import { bindPhoebe } from './phoebe'
 import { bindRachel } from './rachel'
@@ -61,7 +62,9 @@ export function attachHandheld(device: HTMLElement) {
   const message = status.querySelector('span')!
   const retry = status.querySelector('button')!
   let stop = () => {}
-  let attempt = 0, useGL = true
+  let attempt = 0
+  // Monica's many small vector paths are faster as one MooncakeUI software frame.
+  let useGL = device.dataset.kind !== 'monica'
   async function load() {
     stop()
     const controller = new AbortController()
@@ -101,6 +104,7 @@ export function attachHandheld(device: HTMLElement) {
       const panel = {...screen(device,api,signal,useGL), wake}
       panel.canvas.addEventListener('webglcontextlost',fail,{signal})
       const bind = device.dataset.kind === 'ipod' ? bindPlayer :
+        device.dataset.kind === 'monica' ? bindMonica :
         device.dataset.kind === 'phoebe' ? bindPhoebe :
         device.dataset.kind === 'rachel' ? bindRachel : bindWatch
       const draw = bind(panel,api)

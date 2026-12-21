@@ -21,7 +21,7 @@ Each deck SHALL run one game at a time on a single 360 × 360 canvas rendered by
 - **WHEN** the visitor cycles from Stack through Trail and Bricks back to Stack
 - **THEN** each swap moves the same canvas, score element and hint to the incoming card, clears prior input and starts that game in autoplay
 - **AND** the visible numeric score appears on Stack and Bricks
-- **AND** the cover keeps its white cards while the Games chapter keeps blue Stack, violet Trail and mint Bricks
+- **AND** Arcade uses the chapter paper with the same grain, charcoal ink and red accents as the cover, with the playfield filling the card and no grips
 
 ### Requirement: Direct card manipulation
 

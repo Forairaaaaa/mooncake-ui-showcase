@@ -1,5 +1,6 @@
 .composition, [data-demo=arcade] .device-anchor { --fan-step: 10.55% }
 .deck {
+  --ink: #414141;
   position: absolute;
   top: calc(50% + 1.46cqw);
   left: 24.3%;
@@ -16,16 +17,6 @@
   container-type: inline-size;
 }
 .cards:active { cursor: grabbing }
-.deck-shadow {
-  /* One shadow under the whole stack, including the two exposed edges. */
-  position: absolute;
-  inset: 0 calc(-2 * var(--fan-step)) 0 0;
-  pointer-events: none;
-}
-.deck-shadow .shadow {
-  border-radius: 5% / 6%;
-  --shadow-ink: 24%;
-}
 .cards, .switch { -webkit-tap-highlight-color: transparent }
 .cards:focus, .switch:focus { outline: none }
 .faces, .board {
@@ -38,8 +29,8 @@
   --roll: -3.27deg;
   --x: 0%;
   transform: translateX(var(--x)) rotate(var(--roll));
-  background: #e8f0ff;
-  outline: 1px solid rgb(28 50 45 / 5%);
+  background: var(--paper, white);
+  outline: 1px solid #aaa;
   outline-offset: -1px;
 }
 [data-layer=panel]:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
@@ -49,14 +40,8 @@
   container-type: inline-size;
 }
 .playfield canvas { display: block; width: 100%; height: 100% }
-.board:nth-child(2) { background: #e8e2fc }
-.board:nth-child(3) { background: #dff5e8 }
-[data-mono] .board {
-  background: white;
-  outline-color: #aaa;
-}
 /* The recessed edge travels with the controls. Keep the two backs straight. */
-[data-mono] .board[data-depth="0"] {
+.composition .board[data-depth="0"] {
   background: none;
   outline: none;
 }
@@ -72,7 +57,7 @@
 }
 /* Leave the bottom quarter of the cover card for the controls. The game
    keeps its square pixels and the score stays with the preview column. */
-[data-mono] .playfield {
+.composition .playfield {
   inset: 1.25% 13.25% auto;
   aspect-ratio: 1;
 }
@@ -169,8 +154,8 @@
 @media (prefers-reduced-motion:reduce) {
   .gamepad button::before { transition: none }
 }
-/* A lighter pass of the overprint grain travels with each white card. */
-[data-mono] .board::after {
+/* A lighter pass of the overprint grain travels with each card. */
+.board::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -180,16 +165,13 @@
   opacity: .25;
 }
 /* Stop the grain just above the open edge. */
-[data-mono] .board[data-depth="0"]::after { bottom: 5.55% }
+.composition .board[data-depth="0"]::after { bottom: 5.55% }
 @media (resolution >= 1.5dppx) {
-  [data-mono] .board::after { opacity: .32 }
+  .board::after { opacity: .32 }
 }
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
-[data-moving=drag]:not([data-mono]) .board[data-depth="0"] {
-  box-shadow: 0 2.5cqw 5cqw -1cqw rgb(61 53 104 / calc(7% * var(--shadow-strength, 1)));
-}
 [data-moving=drag] .card-shell {
   filter: drop-shadow(0 2.5cqw 2.5cqw rgb(0 0 0 / 6%));
 }
@@ -215,10 +197,6 @@
   80% { scale: .96 }
   to { scale: 1 }
 }
-.deck[data-face="0"] { --ink: #6282b6 }
-.deck[data-face="1"] { --ink: #816cbe }
-.deck[data-face="2"] { --ink: #498f73 }
-.deck[data-mono] { --ink: #414141 }
 [data-face="2"] .score { top: 5% }
 .key-hint {
   position: absolute;
@@ -282,10 +260,10 @@
   margin: auto;
   width: fit-content;
   height: fit-content;
-  color: #554297;
+  color: var(--ink);
+  outline-color: currentColor;
   text-decoration: underline;
 }
-[data-mono] .retry { color: var(--ink); outline-color: currentColor }
 @media (width < 960px) and (aspect-ratio >= 6/5) {
   .deck { width: 16%; left: 20% }
 }
@@ -300,7 +278,6 @@
 }
 [data-demo=arcade] .device-anchor {
   --panel-width: min(52.2%, 42.3dvh, 26.1rem);
-  --shadow-strength: calc(2 / 3 * 2 / 3);
 }
 [data-demo=arcade] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
 .device-anchor .deck {

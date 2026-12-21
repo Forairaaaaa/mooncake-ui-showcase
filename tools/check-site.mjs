@@ -23,8 +23,7 @@ export function checkSite(dir) {
     file('notices/' + name + '.txt')
   }
   if (staged.coverFlow?.interTight) file('notices/inter-tight.txt')
-  for (const name of ['spring-wreath.webp','COPYING.txt','Open-Sans.txt','NOTICE.txt']) file('monica/' + name)
-  if (!html.includes(base + 'monica/spring-wreath.webp')) throw Error('Wrong Monica asset base')
+  for (const name of ['COPYING.txt','Open-Sans.txt','NOTICE.txt']) file('monica/' + name)
   const expected = JSON.parse(readFileSync('package.json','utf8')).dependencies.gsap
   if (staged.gsap !== expected || !readFileSync(file('notices/gsap.txt'),'utf8').includes(expected)) {
     throw Error('GSAP version or notice mismatch')
@@ -33,9 +32,10 @@ export function checkSite(dir) {
   const tab = 'demos/tab5-' + pins.tab5 + '/'
   const ipod = 'demos/ipod-' + pins.moon + '/mcui_example'
   const rachel = 'demos/rachel-' + pins.rachel + '/rachel'
+  const monica = 'demos/monica-' + pins.monica + '/monica'
   const phoebe = 'demos/phoebe-' + pins.phoebe + '/phoebe'
   const watch = 'demos/stopwatch-' + pins.stopwatch + '/stopwatch'
-  const modules = [games+'games',ipod,rachel,phoebe,watch]
+  const modules = [games+'games',ipod,monica,rachel,phoebe,watch]
   if (modules.some(path => !html.includes(base + path + '.js')) || !html.includes(base + tab + 'index.html')) {
     throw Error('Wrong demo base or revision')
   }
@@ -43,6 +43,7 @@ export function checkSite(dir) {
   const devices = [
     [ipod,'_player_init','_player_frame','_player_input'],
     [rachel,'_rachel_frame','_rachel_input','_rachel_hold','_rachel_label'],
+    [monica,'_monica_frame'],
     [phoebe,'_phoebe_frame','_phoebe_input','_phoebe_hold','_phoebe_screen','_phoebe_label'],
     [watch,'_watch_frame','_watch_selection','_watch_page','_watch_brightness','_watch_badge_pixels'],
   ]
