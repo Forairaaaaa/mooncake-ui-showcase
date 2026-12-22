@@ -104,6 +104,7 @@ for (const ext of ['js','wasm','webp']) {
   cpSync('build/devices/phoebe.' + ext, root + 'phoebe-' + versions.phoebe + '/phoebe.' + ext)
   cpSync('build/devices/stopwatch.' + ext, root + 'stopwatch-' + versions.stopwatch + '/stopwatch.' + ext)
 }
+mkdirSync('public/notices', {recursive:true})
 // Rachel wraps LVGL's MIT-licensed animation paths in utils/smooth_menu/lv_anim.
 writeFileSync('public/notices/rachel.txt', [
   'Animation paths from LVGL v8.3.10, Copyright (c) 2021 LVGL Kft',
