@@ -4,6 +4,7 @@
 @import '@fontsource/lora/latin-700-italic.css';
 @import '@fontsource/libre-baskerville/latin-700.css';
 @import './site.css';
+@import './hello.css';
 @import './story.css';
 @import './handheld.css';
 @import './rachel.css';

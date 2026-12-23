@@ -138,15 +138,6 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   text-wrap: balance;
 }
 .display[data-covered] span { pointer-events: none }
-/* Preserve the word's line box and hit area while its letters move. */
-.display span[data-ink] { color: transparent }
-.display span[data-ink]::before, .display [data-letter] { color: var(--tint) }
-.display [data-letter] {
-  position: absolute;
-  font-style: normal;
-  pointer-events: none;
-}
-.display [data-letter]::before { content: attr(data-letter) / '' }
 .display .ink-dust { bottom: -.15em }
 /* Let the exposed end of the title respond through the empty watch column. */
 [data-demo=stopwatch] .device-anchor { pointer-events: none }

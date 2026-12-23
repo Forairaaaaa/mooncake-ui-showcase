@@ -79,7 +79,7 @@ function stipple(radius: number) {
 
 // Keep the original text in flow. Splitting it into boxes would lose kerning
 // (especially the Ta pair in Tab5) and could change the title alignment.
-function chapterLetters(line: HTMLElement) {
+function positionLetters(line: HTMLElement) {
   const text = line.firstChild!
   const range = document.createRange()
   const box = line.getBoundingClientRect()
@@ -105,12 +105,15 @@ function chapterLetters(line: HTMLElement) {
 // the next one. Measure the resting positions only on the first pass.
 function brushType() {
   function measure(line: HTMLElement, box: DOMRect) {
-    const title = line.parentElement!.matches('h1, .display')
+    const title = line.matches('h1 span, .display span, .profile span')
     const reach = title ? box.height * .74 : box.width * .2
-    const lift = title ? Math.min(6,box.height * .03) : Math.min(2.5,box.height * .1)
-    const pieces = Array.from(line.querySelectorAll<HTMLElement>('i:not(.ink-dust)'), node => {
+    const lift = title ? Math.min(6,Math.max(2,box.height * .03)) : Math.min(2.5,box.height * .1)
+    const icon = line.closest('a')?.querySelector('svg')
+    const nodes: (HTMLElement | SVGSVGElement)[] = [...line.querySelectorAll<HTMLElement>('i:not(.ink-dust)')]
+    if (icon) nodes.unshift(icon)
+    const pieces = nodes.map(node => {
       const rect = node.getBoundingClientRect()
-      return {node, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
+      return {node, icon:node === icon, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
     })
     return {pieces, reach, lift, height:box.height}
   }
@@ -122,14 +125,17 @@ function brushType() {
     tick(dt: number, active: HTMLElement | null, px: number, py: number, dx: number, dy: number) {
       for (const [line,{pieces,reach,lift,height}] of lines) {
         let moving = false
-        for (const {node,cx,cy,x,y} of pieces) {
+        for (const {node,icon,cx,cy,x,y} of pieces) {
           // Neighbouring words can overlap. Let the nearer row take more of the pull.
           const d = (cx - px) / reach, v = (cy - py) / height
           const force = active === line ? lift * Math.exp(-d*d - 1.6*v*v) : 0
+          // Lift the mark with the whole link, then pull it further as the brush passes over it.
+          const rise = icon && active === line ? 2 + force : 0
           const tx = x.advance(dt,force * (.35*d + .45*v + .65*dx),13)
-          const ty = y.advance(dt,force * (d * (1.25*d - .65*dx) - 1 + .48*dy),15)
+          const ty = y.advance(dt,icon ? -rise : force * (d * (1.25*d - .65*dx) - 1 + .48*dy),15)
           if (tx || ty) moving = true
-          node.style.transform = tx || ty ? `translate(${tx}px,${ty}px)` : ''
+          const turn = icon ? ` rotate(${ty * 2 + tx * 3}deg)` : ''
+          node.style.transform = tx || ty ? `translate(${tx}px,${ty}px)` + turn : ''
         }
         if (!moving && line !== active) lines.delete(line)
       }
@@ -208,11 +214,12 @@ export function printInk(main: HTMLElement) {
     // Stopwatch mask. On the cover it spans the full height of the column.
     if (layer.parentElement !== host) {
       clear()
-      if (host !== cover) letters = chapterLetters(host)
+      if (host !== cover && !host.matches('.portrait')) letters = positionLetters(next)
       host.append(layer)
       bounds = layer.getBoundingClientRect()
-      const width = host === cover ? sheet.clientWidth : host.closest('.spread')!.clientWidth
-      const r = Math.round(Math.max(42,Math.min(148,width * (host === cover ? .078 : .1))))
+      const width = host === cover ? sheet.clientWidth : host.closest('.spread, .profile')!.clientWidth
+      const reach = host === cover ? width * .078 : Math.min(width * .1, bounds.height)
+      const r = Math.round(Math.max(42, Math.min(148,reach)))
       if (!brush || radius !== r) {
         radius = r
         brush = stipple(radius)
@@ -228,7 +235,7 @@ export function printInk(main: HTMLElement) {
     releaseType()
     band = next
     const box = next.getBoundingClientRect()
-    card = next.matches('[data-slot]')
+    card = next.matches('[data-slot], .portrait')
     if (card) {
       depth = .28
     } else if (next.matches('.cover-stream')) {
@@ -238,15 +245,17 @@ export function printInk(main: HTMLElement) {
       const nodes = next.matches('.overprint') ? [...next.querySelectorAll('span')] : [next]
       lines = nodes.map(node => ({node,box:node.getBoundingClientRect()}))
       depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))
+      // Keep the smaller italic labels legible under the brush.
+      if (next.matches('.profile a span')) depth = .36
+      if (next.matches('.profile p span')) depth = .54
     }
     slip.speed = px < box.left + box.width/2 ? 23 : -23
     for (const {node} of lines) node.dataset.ink = node.textContent!
     gsap.ticker.add(tick)
   }
 
-  function move(event: PointerEvent) {
+  function move(event: PointerEvent, area: HTMLElement) {
     if (event.pointerType !== 'mouse' || reduced.matches) return
-    const area = event.currentTarget as HTMLElement
     // WebKit can replay the stationary pointer after a wheel gesture.
     if (area === scrolledTitle && event.clientX === px && event.clientY === py) return
     scrolledTitle = null
@@ -256,11 +265,12 @@ export function printInk(main: HTMLElement) {
     if (!next) { band = null; return }
     px = event.clientX
     py = event.clientY
-    if (next !== band) enter(next,area === sheet ? cover : area)
+    if (next !== band) enter(next,area === sheet ? cover : event.currentTarget as HTMLElement)
   }
-  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span')) {
-    area.addEventListener('pointermove', move)
-    area.addEventListener('pointerleave', () => { band = scrolledTitle = null })
+  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span, .profile span, .portrait')) {
+    const hit = area.closest('a') ?? area
+    hit.addEventListener('pointermove', event => move(event,area))
+    hit.addEventListener('pointerleave', () => { band = scrolledTitle = null })
   }
   main.addEventListener('scroll', event => {
     if (layer.parentElement !== cover && (event.target as Element).contains(layer)) {

@@ -162,7 +162,7 @@ section {
   overflow-wrap: anywhere;
   outline: none !important;
 }
-:where(#cover) { position: relative; display: grid; place-items: center }
+:where(#cover, #hello) { position: relative; display: grid; place-items: center }
 .composition {
   width: min(100%, 208.333dvh);
   aspect-ratio: 25/12;
@@ -180,12 +180,12 @@ section {
   --paper-x: 0px;
   --paper-y: 0px;
 }
-.composition, .display, [data-demo=arcade] .deck {
+.composition, .display, .profile, [data-demo=arcade] .deck {
   --ink-grain: url('./ink-grain.png?inline');
   --grain-size: 256px;
 }
 @media (resolution >= 1.5dppx) {
-  .composition, .display, [data-demo=arcade] .deck { --grain-size: 128px }
+  .composition, .display, .profile, [data-demo=arcade] .deck { --grain-size: 128px }
 }
 .composition > :is(h1,.cover-games) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {
@@ -378,6 +378,15 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 /* The slur catches just a few fibres before the speckled paper shows through. */
 .ink-dust { position: absolute; inset: 0; overflow: clip; pointer-events: none }
 .ink-dust canvas { display: block }
+/* Preserve the word's line box and hit area while its letters move. */
+:is(.display,.profile) span[data-ink] { color: transparent }
+:is(.display,.profile) span[data-ink]::before, [data-letter] { color: var(--tint) }
+[data-letter] {
+  position: absolute;
+  font-style: inherit;
+  pointer-events: none;
+}
+[data-letter]::before { content: attr(data-letter) / '' }
 [data-ink]::before {
   content: attr(data-ink) / '';
   position: absolute;
@@ -399,7 +408,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
   mask-repeat: no-repeat, no-repeat, repeat;
   mask-composite: intersect, subtract;
 }
-:is(h1,.display) [data-ink]::before {
+:is(h1,.display,.profile) [data-ink]::before {
   --reach: .9;
   --radius: .67em;
   --height: .24em;
@@ -445,7 +454,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article) { visibility: hidden }
+.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article,.profile) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;

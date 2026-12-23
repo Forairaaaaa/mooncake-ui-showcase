@@ -434,7 +434,7 @@ test('one canvas, a fresh opening on every swap and a single takeover cue',async
     await expect(page.locator('#arcade .score')).toHaveCSS('font-family',/Lora/)
     await expect(page.locator('#arcade .score')).toHaveText(/^\d{3,6}$/)
   }
-  await expect(page.locator('.count')).toHaveText('8/8')
+  await expect(page.locator('.count')).toHaveText('8/9')
 })
 
 test('both key groups and the caption fit small screens during the pop',async ({page})=>{
@@ -1027,7 +1027,7 @@ test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',a
   await page.goto('./#arcade')
   const games = page.locator('#arcade .deck')
   const cards = games.locator('.cards')
-  await expect(page.locator('.count')).toHaveText('8/8')
+  await expect(page.locator('.count')).toHaveText('8/9')
   await expect(cards).toHaveAttribute('data-game','Bricks')
   await expect(games.locator('.board')).toHaveCount(3)
   for (const board of await games.locator('.board').all()) {

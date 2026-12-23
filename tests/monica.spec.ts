@@ -136,7 +136,7 @@ test('the face loads only on its own page and can recover from a missing WASM mo
   await expect(page).toHaveURL(/#tab5$/)
   expect(attempts).toBe(0)
   await page.keyboard.press('PageDown')
-  await expect(page.locator('.count')).toHaveText('4/8')
+  await expect(page.locator('.count')).toHaveText('4/9')
   const watch = page.locator('#monica .device')
   const retry = watch.getByRole('button',{name:'Retry'})
   await expect(retry).toBeVisible()

@@ -34,6 +34,7 @@ test('all published scenes expose their layers before device startup',async ({br
     {id:'phoebe', title:'Phoebe', panels:1, articles:1},
     {id:'stopwatch', title:'Stopwatch', panels:1, articles:1},
     {id:'arcade', title:'Arcade', panels:1, articles:1},
+    {id:'hello', title:'Hello', panels:1, articles:0},
   ])
   await page.close()
 })

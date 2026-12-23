@@ -50,6 +50,26 @@ function pointerTilt(target: HTMLElement, surface: HTMLElement | SVGSVGElement) 
   }
 }
 
+function floatPortrait(frame: HTMLElement, image: HTMLImageElement) {
+  const tilt = pointerTilt(frame,image)
+  const motion = createMotion()
+  const scale = new Spring(1)
+  return {
+    tick(dt: number) {
+      const hovering = tilt.tick(dt)
+      const pose = motion(dt,hovering)
+      const zoom = scale.advance(dt,hovering ? 1.045 : 1,hovering ? 20 : 13)
+      image.style.scale = zoom === 1 ? '' : String(zoom)
+      image.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
+      image.style.rotate = pose ? `${pose.roll}deg` : ''
+    },
+    stop() {
+      tilt.stop()
+      image.style.translate = image.style.rotate = image.style.scale = ''
+    },
+  }
+}
+
 function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
   const faces = cards.querySelector<HTMLElement>('.faces')!
@@ -175,8 +195,9 @@ export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
   const cover = panel.querySelector<HTMLElement>('.cover-game')
   const deck = cover ?? root.querySelector<HTMLElement>('.deck')
+  const portrait = panel.querySelector<HTMLImageElement>('.portrait img')
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')
-  if (!deck && !device) return
+  if (!deck && !device && !portrait) return
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {
     if (reduced.matches) return stop()
@@ -196,7 +217,8 @@ export function idle({root, panel}: Scene) {
       if (device) advanceDemo(device,0,true)
       return
     }
-    effect ??= deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
+    effect ??= portrait ? floatPortrait(panel,portrait)
+      : deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
     gsap.ticker.add(tick)
   }
   const observer = new MutationObserver(records=>{
