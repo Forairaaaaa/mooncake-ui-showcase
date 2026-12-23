@@ -5,7 +5,8 @@ import { themes } from '../catalog.ts'
 import { Chapter } from '../components/Chapter.tsx'
 import { CoverGames } from '../components/CoverGames.tsx'
 import { Masthead } from '../components/Masthead.tsx'
-import { CoverIllustrations } from '../components/CoverIllustrations.tsx'
+import { PlayerFace } from '../components/PlayerFace.tsx'
+import { StopwatchFace } from '../components/StopwatchFace.tsx'
 import { loadStories } from './stories.tsx'
 
 function CoverTitle() {
@@ -75,9 +76,10 @@ export function renderShowcase(base: string) {
           <div class="composition">
             <CoverTitle/>
             <div class="cover-stream" aria-hidden="true">
-              {stories.filter(({data}) => data.demo === 'ipod' || data.demo === 'phoebe').map(({data}) =>
-                <span data-source={data.slug}><i>{data.title}</i> {data.description}</span>)}
-              <CoverIllustrations/>
+              {stories.filter(({data}) => data.demo === 'ipod' || data.demo === 'stopwatch').map(({data}) =>
+                <span data-source={data.slug}>{data.description}</span>)}
+              <PlayerFace outline/>
+              <StopwatchFace outline/>
             </div>
             <CoverCopy />
             <CoverGames />

@@ -4,6 +4,7 @@ import { PlayerFace, WheelMark } from './PlayerFace.tsx'
 import { Panel } from './Panel.tsx'
 import { Phoebe } from './Phoebe.tsx'
 import { Rachel } from './Rachel.tsx'
+import { StopwatchFace } from './StopwatchFace.tsx'
 
 interface Props { kind: 'ipod' | 'stopwatch' | 'rachel' | 'phoebe', base: string, src: string }
 
@@ -36,24 +37,7 @@ export function Handheld({ kind, base, src }: Props) {
               <button class="center-key" aria-label="Select"></button>
             </div>
           </> : <>
-            {/* C152 front projection in mm, measured from M5_Hardware/Products/C152_StopWatch/Structures. */}
-            <svg class="watch-face" viewBox="-26 -26 52 52" aria-hidden="true">
-              {[-45,45].map(angle => (
-                <g transform={`rotate(${angle})`}>
-                  <path class={angle < 0 ? 'cap-a' : 'cap-b'} style={{color: angle < 0 ? '#ffd453' : '#689bf0'}}
-                    fill="currentColor" stroke="color-mix(in srgb, currentColor 95%, black)"
-                    stroke-width=".14" stroke-linejoin="round"
-                    d="M-4.33 -25.72 L-3.6 -27.06 Q-3.33 -27.52 -2.835 -27.55
-                       Q0 -27.85 2.835 -27.55 Q3.33 -27.52 3.6 -27.06 L4.33 -25.72 V-24 H-4.33Z"/>
-                </g>
-              ))}
-              <g transform="rotate(-135)">
-                <path class="cap-power" fill="#c23c28" d="M-4.27 -25.59 Q-4.16 -25.75 -3.95 -25.79 Q-2.38 -26.01 -.83 -26.1
-                  C-.52 -26.1 -.47 -26.6 0 -26.6 S.52 -26.1 .83 -26.1 Q2.38 -26.01 3.95 -25.79 Q4.16 -25.75 4.27 -25.59 V-24 H-4.27Z"/>
-              </g>
-              <circle r="25.9" fill="#000" stroke="#343438" stroke-width=".2"/>
-              <circle r="24.54" fill="none" stroke="#303034" stroke-width=".14"/>
-            </svg>
+            <StopwatchFace/>
             <button class="pusher pusher-a" data-key="1" aria-label="A · Lap or reset" aria-keyshortcuts="a"></button>
             <button class="pusher pusher-b" data-key="2" aria-label="B · Start or stop" aria-keyshortcuts="b"></button>
             <button class="pusher power" aria-label="Power · Press to reset or turn on, double press to turn off"

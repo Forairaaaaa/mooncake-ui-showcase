@@ -53,23 +53,25 @@ export async function coverStream(strip: HTMLElement) {
   await document.fonts.ready
   // Measure at 100px so we can lay the same copy out in em at any viewport size.
   const font = '100px ' + getComputedStyle(strip).fontFamily
+  const emphasis = 'italic 700 ' + font
+  const accents = /(bottom edge|three springs|whole circle|A new sleeve|edge-on|a little crescent|twelve o’clock|A short arc|two bright dots)/
+  function paragraph(body: string) {
+    const runs = body.split(accents).map((text,i) => i % 2
+      ? {text, font:emphasis, break:'never' as const}
+      : {text, font})
+    return {text:prepareRichInline(runs), runs}
+  }
   const stories = Array.from(strip.querySelectorAll<HTMLElement>('[data-source]'), entry => {
     const chapter = document.getElementById(entry.dataset.source!)!
     const player = chapter.dataset.demo === 'ipod'
-    function paragraph(body: string, title?: string | null) {
-      const runs = [{text:' ' + body, font}]
-      if (title) runs.unshift({text:title, font:'italic 700 ' + font})
-      return {text:prepareRichInline(runs), count:runs.length}
-    }
-    const copy = Array.from(chapter.querySelectorAll('article > p'), (p, i) => {
-      const heading = i ? p.previousElementSibling?.closest('h3') : entry.querySelector('i')
-      return paragraph(p.textContent!, heading?.textContent)
-    })
-    if (player) copy.unshift(paragraph(entry.lastChild!.textContent!))
+    // Take the stopwatch excerpt from “Around the rim”, excluding the image credit.
+    const selector = player ? 'article > p' : 'article > h3 ~ p:not(:has(> em:only-child))'
+    const copy = Array.from(chapter.querySelectorAll(selector), p => paragraph(p.textContent!))
+    if (player) copy.unshift(paragraph(entry.textContent!))
     return {player,copy}
   })
   const ipod = strip.querySelector<SVGSVGElement>('.ipod-outline')!
-  const phoebe = strip.querySelector<SVGSVGElement>('.phoebe-outline')!
+  const stopwatch = strip.querySelector<SVGSVGElement>('.stopwatch-outline')!
   const flow = paperFlow()
   let pieces: Piece[] = []
   let em = 1, pageHeight = 1
@@ -94,32 +96,35 @@ export async function coverStream(strip: HTMLElement) {
     const lines: Piece[] = [], plates: Piece[] = []
     let y = -leading / 2
     for (const {player,copy} of stories) {
-      const node = player ? ipod : phoebe
+      const node = player ? ipod : stopwatch
       const {width:panelWidth, height:panelHeight} = node.viewBox.baseVal
-      const plateHeight = Math.min(w * (player ? .425 : .38), h * .21)
+      const plateHeight = Math.min(w * (player ? .425 : .32), h * .21)
       const plateWidth = plateHeight * panelWidth / panelHeight
       const left = player ? w * .07 : w * .73 - plateWidth
-      const top = Math.min(y + leading * (player ? 5 : 2), h - plateHeight - 1)
+      const top = Math.min(y + leading * (player ? 5 : 4), h - plateHeight - 1)
       const plate = {node, y:top + plateHeight/2, edge:left + plateWidth, height:plateHeight, clearance:left - .24,
         push:new Spring(0), turn:new Spring(0), dx:0}
       node.style.cssText = `left:${left}em; top:${top}em; width:${plateWidth}em; height:${plateHeight}em`
       plates.push(plate)
 
-      for (const {text,count} of copy) {
-        // Give Phoebe room for the watch and its opening paragraphs.
+      for (const {text,runs} of copy) {
+        // Leave room for the stopwatch and its opening paragraphs.
         if (y > h || (player && y > Math.max(h * .48, h - 26))) break
+        const count = runs.length
         let start: RichInlineCursor | undefined
         while (y < h + leading) {
           const wraps = y > top - leading && y < top + plateHeight + leading
           const t = 2 * y/h - 1
           const margin = w * (.685 + t * (.1 - .08*t*t))
-          const right = wraps ? (player ? w * .72 : left - 1.5) : margin
-          const from = wraps && player ? plate.edge + 1.25 : start ? -3.5 : 1.2
+          const right = wraps ? (player ? w * .72 : left - 1.25) : margin
+          const inset = !start || runs[start.itemIndex]?.font === emphasis
+          const from = wraps ? (player ? plate.edge + 1.25 : .9) : inset ? 1.2 : -3.5
           if (wraps && player && right - from < 4.5) {
             y = top + plateHeight + leading
             continue
           }
-          const measure = Math.max(4.5, right - from)
+          // On short screens let long words bleed left instead of splitting beside the dial.
+          const measure = Math.max(wraps && !player ? 7 : 4.5, right - from)
           let range = layoutNextRichInlineLineRange(text, measure * 100, start)
           if (!range) break
           // Keep the last few words visible beyond the left trim.
@@ -132,11 +137,11 @@ export async function coverStream(strip: HTMLElement) {
           row.style.top = (y - leading/2) + 'em'
           for (const fragment of line.fragments) {
             if (fragment.gapBefore) row.append(' ')
-            if (fragment.itemIndex === count - 1) row.append(fragment.text)
+            if (runs[fragment.itemIndex].font === font) row.append(fragment.text)
             else {
-              const name = document.createElement('i')
-              name.textContent = fragment.text
-              row.append(name)
+              const accent = document.createElement('i')
+              accent.textContent = fragment.text
+              row.append(accent)
             }
           }
           const last = line.end.itemIndex === count

@@ -239,8 +239,17 @@ h1 span + span {
 .ipod-outline { color: #575757 }
 .ipod-outline :is(rect,circle) { fill: none; stroke: currentColor; stroke-width: .38 }
 .ipod-outline rect:first-child { stroke-width: .57 }
-.ipod-outline path { fill: currentColor }
-.phoebe-outline { color: white }
+.ipod-outline svg path { fill: currentColor }
+.stopwatch-outline > circle,
+.stopwatch-outline :is(.cap-a,.cap-b,.cap-power) { fill: white; stroke: #575757; stroke-width: .22; stroke-linejoin: round }
+.stopwatch-outline > circle:first-of-type { stroke-width: .34 }
+.screen-sketch {
+  fill: none;
+  stroke: #575757;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .55;
+}
 .cover-stream > div {
   position: absolute;
   width: max-content;
@@ -336,7 +345,8 @@ button.empty-frame:disabled { cursor: default; color: inherit }
   position: relative;
   display: inline-block;
   vertical-align: top;
-  margin: .15em 0 5.7em 12%;
+  /* Centre the line between the upper overprint and the lowercase letters in “showcase”. */
+  margin: .65em 0 5.2em 12%;
   font-size: 1.15em;
   line-height: 1.5;
 }

@@ -36,6 +36,16 @@ export function PlayerFace({outline = false}: {outline?: boolean}) {
       <rect x=".05" y=".05" width="61.7" height="103.4" rx="6.35" fill="#dadbdd" stroke="#bcbec1" stroke-width=".1"/>
       <rect x="4.65" y="4.55" width="52.5" height="39.8" rx="1.1" fill="#303034"/>
       <rect x="5.32" y="5.22" width="51.16" height="38.46" rx=".43" fill="#202023"/>
+      {outline && <g class="screen-sketch" transform="translate(30.9 5.22)" stroke-width=".45">
+        <path d="M-10.2 6.4H10.2V26.8H-10.2Z"/>
+        {[-1,1].map(side => (
+          <g transform={`scale(${side} 1)`}>
+            <path d="M10.2 10.1 17.1 6.2V27.3L10.2 25.5M17.1 8.8 21.8 6.4V27L17.1 25.7"/>
+            <path opacity=".5" d="M10.2 27.8v2.4M17.1 28.3v3.6M21.8 28v2.4"/>
+          </g>
+        ))}
+        <path d="M-11 31.7H11M-5.4 34.5H5.4"/>
+      </g>}
       {/* Keep both clearances concentric, even at fractional CSS sizes. */}
       <g transform="translate(30.9 73.15)">
         <circle r="19.23" fill="#bfc1c4"/>

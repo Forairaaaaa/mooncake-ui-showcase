@@ -76,22 +76,16 @@ test('cover copy drifts and bends locally without changing line breaks',async ({
   expect(Math.max(...idle)).toBeLessThan(240)
   await expect.poll(edge).not.toEqual(idle)
 
-  const plates = stream.locator(':scope > .ipod-outline, :scope > .phoebe-outline')
+  const plates = stream.locator(':scope > .ipod-outline, :scope > .stopwatch-outline')
   const frames = () => plates.evaluateAll(items => items.map(n => n.getBoundingClientRect().x))
   const first = await frames()
   expect(first).toHaveLength(2)
-  await expect(stream.locator('.ipod-outline path')).toHaveCount(4)
-  // An unresolved external SVG layer leaves the plate's layout box intact.
-  const layers = stream.locator('.phoebe-outline use')
-  await expect(layers.first()).toBeAttached()
-  await expect.poll(() => layers.evaluateAll(nodes =>
-    nodes.every(node => (node as SVGUseElement).getBBox().width > 0)
-  )).toBe(true)
+  await expect(stream.locator('.ipod-outline svg path')).toHaveCount(4)
+  await expect(stream.locator('.stopwatch-outline :is(.cap-a,.cap-b,.cap-power)')).toHaveCount(3)
+  await expect(stream.locator('.stopwatch-outline > circle')).toHaveCount(3)
+  for (const plate of await plates.all()) await expect(plate.locator('.screen-sketch')).toBeVisible()
+  await expect(page.locator('.housing .screen-sketch')).toHaveCount(0)
   await expect.poll(async()=> (await frames()).every((v,i)=>v !== first[i])).toBe(true)
-  const copy = text.join(' ').replace(/\s+/g,' ')
-  expect(copy).toContain('Click Wheel')
-  expect(copy).toContain('Sharp Memory LCD')
-  expect(copy).not.toMatch(/Tab5|Rachel|Stopwatch|Arcade/)
 
   const wraps = () => stream.evaluate(el => {
     const boxes = Array.from(el.querySelectorAll('div'), line => line.getBoundingClientRect())
@@ -132,6 +126,25 @@ test('cover copy drifts and bends locally without changing line breaks',async ({
   await page.setViewportSize({width:1440,height:900})
   await expect(stream).toBeVisible()
   await expect(rows).toHaveText(text)
+})
+
+test('cover excerpts keep the highlighted phrases together and inside the trim',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const rows = page.locator('.cover-stream > div')
+  for (const [width,height] of [[1440,900],[2560,1080],[568,320]]) {
+    await page.setViewportSize({width,height})
+    await page.goto('./')
+    await expect(rows.first()).toBeAttached()
+    const copy = (await rows.allTextContents()).join(' ').replace(/\s+/g,' ')
+    expect(copy).toContain('Click Wheel')
+    expect(copy).toContain('The clock takes its cue')
+    expect(copy).not.toMatch(/Tab5|Rachel|Phoebe|Arcade|Press blue|WatchFace/)
+    const accents = rows.locator('i')
+    const words = await accents.allTextContents()
+    expect(words).toEqual(expect.arrayContaining(['three springs','a little crescent','twelve o’clock']))
+    expect(words.join(' ')).not.toMatch(/iPod|Phoebe|Stopwatch/i)
+    expect(await accents.evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().left >= 0))).toBe(true)
+  }
 })
 
 test('the cover ink streaks first, dissolves locally, then reforms on leave',async ({page})=>{
