@@ -5,6 +5,7 @@ import { themes } from '../catalog.ts'
 import { Chapter } from '../components/Chapter.tsx'
 import { CoverGames } from '../components/CoverGames.tsx'
 import { Masthead } from '../components/Masthead.tsx'
+import { CoverIllustrations } from '../components/CoverIllustrations.tsx'
 import { loadStories } from './stories.tsx'
 
 // Interleave the two opening sentences and the strapline from the MooncakeUI README.
@@ -57,6 +58,11 @@ export function renderShowcase(base: string) {
           </a>
           <div class="composition">
             <h1 id="cover-title" data-layer="title"><span>MooncakeUI</span> <span>showcase</span></h1>
+            <div class="cover-stream" aria-hidden="true">
+              {stories.filter(({data}) => data.demo === 'ipod' || data.demo === 'phoebe').map(({data}) =>
+                <span data-source={data.slug}><i>{data.title}</i> {data.description}</span>)}
+              <CoverIllustrations/>
+            </div>
             <CoverCopy />
             <CoverGames />
           </div>

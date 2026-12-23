@@ -9,7 +9,7 @@ checkSite(dir)
 for (const file of [
   'demos/monica-'+pins.monica+'/monica.wasm',
   'monica/COPYING.txt','monica/Open-Sans.txt','monica/NOTICE.txt',
-  'notices/gsap.txt','notices/montserrat.txt','notices/stopwatch.txt','notices/stopwatch-fonts.txt',
+  'notices/gsap.txt','notices/pretext.txt','notices/montserrat.txt','notices/stopwatch.txt','notices/stopwatch-fonts.txt',
   'demos/games-'+pins.moon+'/games.wasm',
   'demos/ipod-'+pins.moon+'/mcui_example.wasm',
   'demos/ipod-'+pins.moon+'/mcui_example.webp',

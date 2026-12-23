@@ -46,3 +46,13 @@ chapters(main, scenes, {
   },
 })
 scenes.forEach(idle)
+
+// Keep text measurement out of the navigation bundle and off portrait covers.
+const stream = main.querySelector<HTMLElement>('.cover-stream')!
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return
+  observer.disconnect()
+  import('./motion/cover-stream')
+    .then(({coverStream}) => coverStream(stream))
+    .catch(() => { stream.style.opacity = '1' }) // Leave the printed summaries in place.
+}).observe(stream)

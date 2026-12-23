@@ -18,7 +18,7 @@ export function checkSite(dir) {
   for (const [key, value] of Object.entries(pins)) {
     if (staged[key] !== value) throw Error('Revision mismatch for ' + key)
   }
-  for (const name of ['lora','libre-baskerville','cormorant-garamond','montserrat','mooncake-ui',
+  for (const name of ['lora','libre-baskerville','cormorant-garamond','montserrat','mooncake-ui','pretext',
                       'rachel','phoebe','stopwatch','stopwatch-fonts','showcase','emscripten','musl','libcxx','zlib','tab5','stb','pngdec','jpegdec','animatedgif','third-party']) {
     file('notices/' + name + '.txt')
   }
@@ -71,7 +71,7 @@ export function checkSite(dir) {
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     if (/^(https:|data:|#)/.test(url)) continue
     if (!url.startsWith(base)) throw Error('Wrong project base for ' + url)
-    const name = url.slice(base.length)
+    const name = url.slice(base.length).split('#')[0]
     const asset = file(name.endsWith('/') ? name+'index.html' : name)
     if (name.endsWith('.css')) {
       for (const [, ref] of readFileSync(asset, 'utf8').matchAll(/url\(["']?([^"')]+)["']?\)/g)) {

@@ -70,7 +70,7 @@
   </g>
 
   <g id="Bezel" inkscape:groupmode="layer" inkscape:label="表圈与下沿切口">
-    <rect x="-14.78" y="-18.18" width="29.56" height="36.36" rx="3.4"/>
+    <rect id="BezelEdge" x="-14.78" y="-18.18" width="29.56" height="36.36" rx="3.4"/>
     <path id="Bevel" stroke-width=".085" d="M-11.38-17.27H11.38A2.49 2.49 0 0 1 13.87-14.78V14.78
       A2.49 2.49 0 0 1 11.38 17.27H7.57Q7.4 17.24 7.37 16.98L7 14.68
       H-7L-7.37 16.98Q-7.4 17.24-7.57 17.27H-11.38

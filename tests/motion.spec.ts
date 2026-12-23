@@ -51,6 +51,77 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   await expect(page.locator('.cover-copy')).toHaveCSS('animation-name','none')
 })
 
+test('cover copy drifts and bends locally without changing line breaks',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./')
+  const stream = page.locator('.cover-stream')
+  const rows = stream.locator(':scope > div')
+  await expect(rows.first()).toBeAttached()
+  await expect(stream).toHaveCSS('opacity','1')
+  const text = await rows.allTextContents()
+  const edge = () => rows.evaluateAll(lines => lines.map(line => line.getBoundingClientRect().right))
+  const idle = await edge()
+  expect(Math.max(...idle)).toBeLessThan(240)
+  await expect.poll(edge).not.toEqual(idle)
+
+  const plates = stream.locator(':scope > .ipod-outline, :scope > .phoebe-outline')
+  const frames = () => plates.evaluateAll(items => items.map(n => n.getBoundingClientRect().x))
+  const first = await frames()
+  expect(first).toHaveLength(2)
+  await expect(stream.locator('.ipod-outline path')).toHaveCount(4)
+  // An unresolved external SVG layer leaves the plate's layout box intact.
+  const layers = stream.locator('.phoebe-outline use')
+  await expect(layers.first()).toBeAttached()
+  await expect.poll(() => layers.evaluateAll(nodes =>
+    nodes.every(node => (node as SVGUseElement).getBBox().width > 0)
+  )).toBe(true)
+  await expect.poll(async()=> (await frames()).every((v,i)=>v !== first[i])).toBe(true)
+  const copy = text.join(' ').replace(/\s+/g,' ')
+  expect(copy).toContain('Click Wheel')
+  expect(copy).toContain('Sharp Memory LCD')
+  expect(copy).not.toMatch(/Tab5|Rachel|Stopwatch|Arcade/)
+
+  const wraps = () => stream.evaluate(el => {
+    const boxes = Array.from(el.querySelectorAll('div'), line => line.getBoundingClientRect())
+    return [...el.querySelectorAll(':scope > svg')].every((plate,i) => {
+      const {top,bottom,left,right} = plate.getBoundingClientRect()
+      const beside = boxes.filter(box => box.top < bottom && box.bottom > top)
+      return left > 0 && beside.length > 2 && beside.every(box => i ? box.right < left : box.left > right)
+    })
+  })
+  expect(await wraps()).toBe(true)
+
+  const bending = () => rows.evaluateAll(lines => lines.filter(line =>
+    Math.abs(new DOMMatrix(getComputedStyle(line).transform).m12) > .002
+  ).map(line => line.getBoundingClientRect().top))
+  await page.mouse.move(181,450)
+  await expect.poll(async()=> (await bending()).length).toBeGreaterThan(3)
+  expect((await bending()).every(y => Math.abs(y-450) < 130)).toBe(true)
+  for (const plate of await plates.all()) {
+    const box = (await plate.boundingBox())!
+    await page.mouse.move(box.x + box.width*.75,box.y + box.height/2)
+    await expect.poll(async()=> (await plate.boundingBox())!.x).toBeLessThan(box.x-2)
+    expect(await wraps()).toBe(true)
+  }
+  await page.mouse.move(600,450)
+  await expect.poll(bending).toEqual([])
+  expect(await rows.allTextContents()).toEqual(text)
+
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(rows.first()).toHaveCSS('will-change','auto')
+  await expect(plates.first()).toHaveCSS('transform','none')
+  const before = await edge(), still = await frames()
+  await page.mouse.move(180,310)
+  await page.mouse.move(180,540,{steps:6})
+  expect(await edge()).toEqual(before)
+  expect(await frames()).toEqual(still)
+  await page.setViewportSize({width:390,height:844})
+  await expect(stream).toBeHidden()
+  await page.setViewportSize({width:1440,height:900})
+  await expect(stream).toBeVisible()
+  await expect(rows).toHaveText(text)
+})
+
 test('the overprint travels on device pixels throughout a turn',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')

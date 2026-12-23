@@ -145,6 +145,7 @@ for (const id of ['stb','jpegdec','pngdec','animatedgif']) {
 }
 cpSync(tab + '/LICENSE', 'public/notices/tab5.txt')
 cpSync('LICENSE', 'public/notices/showcase.txt')
+cpSync('node_modules/@chenglou/pretext/LICENSE', 'public/notices/pretext.txt')
 const gsap = JSON.parse(readFileSync('node_modules/gsap/package.json','utf8'))
 const notice = readFileSync('node_modules/gsap/gsap-core.js','utf8').match(/\/\*![\s\S]*?\*\//)?.[0]
 if (!notice?.includes('GreenSock') || !notice.includes(gsap.version)) throw Error('Missing GSAP notice')

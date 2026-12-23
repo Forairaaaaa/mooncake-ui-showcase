@@ -31,7 +31,7 @@ export class PanelSpring extends Spring {
   }
 }
 
-function wander(interval: number, random: () => number) {
+export function wander(interval: number, random: () => number = Math.random) {
   const sample = () => random() * 2 - 1
   let a = sample(), b = sample(), c = sample(), d = sample()
   let t = random()

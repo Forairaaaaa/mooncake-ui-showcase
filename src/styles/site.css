@@ -166,8 +166,7 @@ section {
 .composition {
   width: min(100%, 208.333dvh);
   aspect-ratio: 25/12;
-  /* Reserve the left margin for a future text column. The subtitle, copy
-     and wide frame all share the last column of this spread. */
+  /* The subtitle, copy and wide frame share the last column of this spread. */
   --square: 15.625cqw;
   --gutter: 2.75cqw;
   --column: 28cqw;
@@ -200,6 +199,47 @@ h1 span + span {
   right: calc(var(--edge) + var(--column) / 2);
   translate: 50% 0;
   font-size: .606em;
+}
+/* The running copy bleeds to the trim even on a wider or taller screen. */
+.cover-stream {
+  position: absolute;
+  top: calc(50% - 50dvh);
+  left: calc(50% - 50vw);
+  width: 21vw;
+  height: 100dvh;
+  contain: strict;
+  overflow: clip;
+  color: #444;
+  font: clamp(7px, .83vw, 1.9dvh)/1.3 var(--reading);
+  transform: translate(var(--paper-x), var(--paper-y));
+  transition: opacity 460ms ease-out;
+}
+.paged .cover-stream:has(> span) { opacity: 0 }
+.cover-stream i { font-weight: 700; color: #191819 }
+.cover-stream > span { display: block; width: 68%; margin-bottom: 1.5em }
+.cover-stream:has(> span) > svg { display: none }
+.cover-stream > svg {
+  position: absolute;
+  pointer-events: none;
+  /* Leave a physical pixel for the outer stroke when the drawing tilts. */
+  padding: 1px;
+  overflow: visible;
+  transform-origin: center;
+}
+.ipod-outline { color: #575757 }
+.ipod-outline :is(rect,circle) { fill: none; stroke: currentColor; stroke-width: .38 }
+.ipod-outline rect:first-child { stroke-width: .57 }
+.ipod-outline path { fill: currentColor }
+.phoebe-outline { color: white }
+.cover-stream > div {
+  position: absolute;
+  width: max-content;
+  white-space: pre;
+  pointer-events: none;
+  transform-origin: 4em center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover-stream > :is(div,svg) { will-change: transform }
 }
 .cover-games {
   --ink: #414141;
@@ -300,7 +340,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.github,.count,h1,.cover-copy,.display,article) { visibility: hidden }
+.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;
@@ -334,6 +374,7 @@ main + .turn-target { z-index: 1 }
   .count { bottom: var(--foot); font-size: .8125rem }
 }
 @media (aspect-ratio < 6/5) and (height >= 480px) {
+  .cover-stream { display: none }
   .composition {
     /* Keep at least 52px clear at either end for the fixed masthead and folio. */
     width: min(88vw, 59dvh, (100dvh - 104px) / 1.5, 44rem);

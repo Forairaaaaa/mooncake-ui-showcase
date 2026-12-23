@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { demos } from '../catalog.ts'
+import { PlayerFace, WheelMark } from './PlayerFace.tsx'
 import { Panel } from './Panel.tsx'
 import { Phoebe } from './Phoebe.tsx'
 import { Rachel } from './Rachel.tsx'
@@ -16,38 +17,21 @@ export function Handheld({ kind, base, src }: Props) {
         <div class="shadow" aria-hidden="true"></div>
         <div class="housing">
           {kind === 'phoebe' ? <Phoebe/> : kind === 'rachel' ? <Rachel/> : player ? <>
-            {/* A1238, in mm. Wheel and key placements measured on Apple's silver 160 GB front view. */}
-            <svg class="player-face" viewBox="0 0 61.8 103.5" aria-hidden="true">
-              <rect x=".05" y=".05" width="61.7" height="103.4" rx="6.35" fill="#dadbdd" stroke="#bcbec1" stroke-width=".1"/>
-              <rect x="4.65" y="4.55" width="52.5" height="39.8" rx="1.1" fill="#303034"/>
-              <rect x="5.32" y="5.22" width="51.16" height="38.46" rx=".43" fill="#202023"/>
-              {/* Keep both clearances concentric, even at fractional CSS sizes. */}
-              <g transform="translate(30.9 73.15)">
-                <circle r="19.23" fill="#bfc1c4"/>
-                <circle r="19.1" fill="#f8fafb"/>
-                <circle r="7.12" fill="#c2c4c7"/>
-                <circle class="select-cap" r="7" fill="#e0e1e3"/>
-              </g>
-            </svg>
+            <PlayerFace/>
             <canvas width="640" height="480" tabIndex={0} data-drag=""
               aria-label="Cover Flow. Arrow keys to browse, Enter to flip and Escape to go back."></canvas>
             <div class="wheel" data-drag="" inert role="group" aria-label="Click Wheel">
               <button class="menu-key" aria-label="Menu">
-                <svg viewBox="0 0 46 12" aria-hidden="true">
-                  <path d="M0 12 .8 0h2.6l2.9 8.7L9.2 0h2.6l.8 12h-2l-.5-9.1-3 8.9H5.5l-3-8.9L2 12Z
-                           M15.5 0h7.1v1.8h-5v3.1h4.6v1.8h-4.6v3.5h5.2V12h-7.3Z
-                           M25.4 12V0h2.3l5 8.8V0h2v12h-2.2l-5.1-8.9V12Z
-                           M37.2 0h2.1v7.1c0 2.1.8 3.1 2.3 3.1s2.3-1 2.3-3.1V0H46v7c0 3.3-1.5 5-4.4 5s-4.4-1.7-4.4-5Z"/>
-                </svg>
+                <WheelMark name="menu"/>
               </button>
               <button class="prev-key" aria-label="Previous">
-                <svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 0h2.5v12H0zM12 0v12L2 6zm10 0v12L12 6z"/></svg>
+                <WheelMark name="prev"/>
               </button>
               <button class="next-key" aria-label="Next">
-                <svg viewBox="0 0 22 12" aria-hidden="true"><path d="M19.5 0H22v12h-2.5zM0 0v12l10-6zm10 0v12l10-6z"/></svg>
+                <WheelMark name="next"/>
               </button>
               <button class="play-key" aria-label="Play or pause indicator">
-                <svg viewBox="0 0 28 12" aria-hidden="true"><path d="M0 0v12l12-6zm18 0h3v12h-3zm7 0h3v12h-3z"/></svg>
+                <WheelMark name="play"/>
               </button>
               <button class="center-key" aria-label="Select"></button>
             </div>
