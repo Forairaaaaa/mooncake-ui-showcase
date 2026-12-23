@@ -212,15 +212,19 @@ h1 span + span {
   gap: var(--gutter);
   align-items: end;
 }
+.cover-games > [data-slot] { position: relative; aspect-ratio: 1 }
+.cover-games > [data-slot=Flight] { aspect-ratio: 4.6 }
 .empty-frame {
-  position: relative;
+  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  aspect-ratio: 1;
-  border: 1px solid currentColor;
-  opacity: var(--overprint-opacity);
+  height: 100%;
+  opacity: .6;
 }
-.empty-frame .cross-frame { opacity: 1 }
-.empty-frame:last-child { aspect-ratio: 4.6 }
+button.empty-frame { min-height: 0; touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent }
+button.empty-frame:disabled { cursor: default; color: inherit }
+.empty-frame .cross-frame { border: 1px solid currentColor; opacity: 1 }
 @property --rise {
   syntax: '<percentage>';
   inherits: false;
@@ -315,7 +319,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   scroll-padding-block: 4rem;
 }
 .paged section::-webkit-scrollbar { display: none }
-.paged section[hidden], html:not(.paged) :is(.deck,.stack-controls,.count,.device-anchor) { display: none }
+.paged section[hidden], html:not(.paged) :is(.deck,.cover-controls,.count,.device-anchor) { display: none }
 /* Keep the restored reading offset while the incoming layers move. */
 .enhanced main[inert] section, .enhanced section[inert] {
   overflow-y: hidden;
@@ -357,7 +361,7 @@ main + .turn-target { z-index: 1 }
     grid-template-columns: repeat(2, var(--square));
     row-gap: max(15cqw, 68px);
   }
-  .empty-frame:last-child { grid-column: 1 / -1; aspect-ratio: 5.5 }
+  .cover-games > [data-slot=Flight] { grid-column: 1 / -1 }
   .system-type h1 { font-size: 13.8cqw }
   .system-type h1 span + span { top: 30cqw; font-size: .91em; line-height: 1.4 }
 }

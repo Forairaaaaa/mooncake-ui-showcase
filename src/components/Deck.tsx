@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { games } from '../games.ts'
+import { arcadeGames as games } from '../games.ts'
 
 const keycaps = [
   ['KeyW', 18, 0],

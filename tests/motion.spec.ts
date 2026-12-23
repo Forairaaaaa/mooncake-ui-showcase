@@ -10,7 +10,7 @@ test('the title leads the fixed frames once, then only the game replays',async (
   })
   await page.goto('./')
   const frames = page.locator('.cover-games')
-  const game = page.locator('.stack-game')
+  const game = page.locator('.cover-game')
   const starts = () => page.evaluate(() => (window as unknown as {starts:string[]}).starts)
   await expect(game).toHaveAttribute('data-starting','waiting')
   await expect(frames).toHaveCSS('opacity','0')
@@ -43,7 +43,7 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   const frames = page.locator('.cover-games')
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','auto')
   await page.emulateMedia({reducedMotion:'no-preference'})
   // Read the first style update, before a late preference event can mask a replay.
   expect(await frames.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
@@ -53,7 +53,7 @@ test('enabling motion after a static load keeps the cover in place',async ({page
 
 test('the overprint travels on device pixels throughout a turn',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
   const frames = await page.locator('.cover-copy').evaluate(async copy=>{
     const values:number[][] = []
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:310,bubbles:true,cancelable:true}))
@@ -71,7 +71,7 @@ test('the overprint travels on device pixels throughout a turn',async ({page})=>
 test('a light step holds its preview and the next step continues from there',async ({page})=>{
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
     const section = document.querySelector<HTMLElement>('#ipod')!
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}))
@@ -100,7 +100,7 @@ test('a light step holds its preview and the next step continues from there',asy
 test('a long wheel tail is consumed while the destination is usable',async ({page})=>{
   await page.setViewportSize({width:1920,height:1080})
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
   const data = await page.evaluate(async ()=>{
     const previous = history.length
     const steps = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
@@ -147,9 +147,9 @@ test('motion preference can finish one card throw and clear idle effects',async 
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
-  await page.locator('.stack-board').click()
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','manual')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
+  await page.locator('.cover-board').click()
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','manual')
   await page.keyboard.press('a')
   await page.keyboard.press('PageDown')
   await expect(page.locator('html')).toHaveAttribute('data-busy','')
@@ -160,7 +160,7 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await page.waitForTimeout(640)
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','manual')
   await expect(page.locator('.device[data-ready]')).toHaveCount(0)
   await expect(page.locator('h1 span').first()).toHaveCSS('opacity','1')
   await expect(page.locator('html')).not.toHaveAttribute('data-busy','')
@@ -176,7 +176,7 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
 
 test('the incoming title, note and panel move together without animating their contents',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
     const page = document.querySelector<HTMLElement>('#ipod')!
@@ -433,10 +433,10 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })
 
-test('the cover keys float and tilt with the live card while both empty frames stay still',async ({page})=>{
+test('both cover squares tilt inside stable hit areas and only the active game floats',async ({page})=>{
   await page.goto('./')
-  const game = page.locator('.stack-game')
-  const board = game.locator('.stack-board')
+  const game = page.locator('.cover-game')
+  const board = game.locator('.cover-board')
   const face = board.locator('.faces')
   const field = board.locator('.board')
   const empty = page.locator('.cover-games .empty-frame')
@@ -447,29 +447,48 @@ test('the cover keys float and tilt with the live card while both empty frames s
   const bounds = (await board.boundingBox())!
   const frames = () => empty.evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()))
   const fixed = await frames()
-  const tilt = () => face.evaluate(el=>{
+  const tilt = (surface = face) => surface.evaluate(el=>{
     const m = new DOMMatrix(getComputedStyle(el).transform)
     return [Math.sign(m.m13), Math.sign(m.m23)]
   })
   await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2)
-  await expect.poll(tilt).toEqual([1,1])
+  await expect.poll(()=>tilt()).toEqual([1,1])
   await page.keyboard.press('a')
   await expect(game).toHaveAttribute('data-state','manual')
-  const keys = field.locator('.stack-controls')
+  const keys = field.locator('.cover-controls')
   await expect(keys).toBeVisible()
   await expect(field.locator('.playfield')).toBeVisible()
   const guide = await keys.boundingBox()
   await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8)
-  await expect.poll(tilt).toEqual([-1,-1])
+  await expect.poll(()=>tilt()).toEqual([-1,-1])
   await expect.poll(()=>keys.boundingBox()).not.toEqual(guide)
-  await empty.first().hover()
+  const square = empty.first()
+  const cross = square.locator('svg')
+  await expect(cross).toHaveCSS('transform','none')
+  const corner = (fraction:number) => square.hover({position:{x:bounds.width*fraction,y:bounds.height*fraction}})
+  await corner(.2)
+  await expect.poll(()=>tilt(cross)).toEqual([1,1])
+  await corner(.8)
+  await expect.poll(()=>tilt(cross)).toEqual([-1,-1])
+  await expect(empty.last().locator('svg')).toHaveCSS('transform','none')
   await expect(face).toHaveCSS('transform','none')
   await expect(field).not.toHaveCSS('translate','none')
   expect(await frames()).toEqual(fixed)
   expect(await board.boundingBox()).toEqual(bounds)
   const drifting = await keys.boundingBox()
   await expect.poll(()=>keys.boundingBox()).not.toEqual(drifting)
+  const wide = empty.last()
+  await wide.hover({position:{x:10,y:8}})
+  await expect.poll(()=>tilt(wide.locator('svg'))).toEqual([1,1])
+  await expect(cross).toHaveCSS('transform','none')
+  await corner(.2)
+  await expect(cross).not.toHaveCSS('transform','none')
+  await square.click()
+  await expect(cross).toHaveCSS('transform','none')
+  await corner(.8)
+  await expect(cross).not.toHaveCSS('transform','none')
   await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(cross).toHaveCSS('transform','none')
   await expect(field).toHaveCSS('translate','none')
   await expect(field).toHaveCSS('rotate','none')
   await expect(field).toHaveCSS('will-change','auto')

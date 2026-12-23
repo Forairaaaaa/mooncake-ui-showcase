@@ -8,6 +8,7 @@ type BoardModule = {
   _Step(h: Handle, automatic: number, axis: number): void
   _Paint(h: Handle, pop: number, dim: number, intro: number, burst: number): number
   _Length(h: Handle): number
+  _Width(h: Handle): number
   _Ended(h: Handle): number
   _Score(h: Handle): number
 }
@@ -28,14 +29,13 @@ let engine: BoardModule | undefined
 
 export async function createGame(src: string, canvas: HTMLCanvasElement) {
   const api = engine ??= await loadModule(src)
-  const image = new ImageData(360,360)
+  let image = new ImageData(canvas.width,canvas.height)
   const context = canvas.getContext('2d')
   if (!context) throw Error('Missing canvas context')
   // Draw charcoal ink and red accents over the card's own paper.
   const handle = api._Create(1, 1)
   if (!handle) throw Error('Game initialization failed')
-  const bytes = image.data.byteLength
-  if (api._Length(handle) !== bytes) {
+  if (api._Length(handle) !== image.data.byteLength) {
     api._Destroy(handle)
     throw Error('Invalid game surface')
   }
@@ -43,6 +43,7 @@ export async function createGame(src: string, canvas: HTMLCanvasElement) {
     draw(pop: number, dim: boolean, intro: number, burst: number) {
       const address = api._Paint(handle, pop, Number(dim), intro, burst)
       if (!address) return
+      const bytes = image.data.byteLength
       if (address < 0 || address + bytes > api.HEAPU8.byteLength) throw Error('Invalid frame')
       image.data.set(api.HEAPU8.subarray(address, address + bytes))
       context.putImageData(image,0,0)
@@ -50,6 +51,13 @@ export async function createGame(src: string, canvas: HTMLCanvasElement) {
     restart(board: number) {
       const seed = Math.floor(Math.random() * 0x100000000)
       api._Restart(handle, board, seed)
+      const width = api._Width(handle)
+      if (width !== image.width) {
+        const height = api._Length(handle) / (4 * width)
+        image = new ImageData(width,height)
+        canvas.width = width
+        canvas.height = height
+      }
     },
     step: (automatic: boolean, axis = 0) => api._Step(handle, Number(automatic), axis),
     ended: () => !!api._Ended(handle),

@@ -6,6 +6,7 @@
 #include <new>
 
 #include "bricks.h"
+#include "flight.h"
 #include "renderer.h"
 #include "stack.h"
 #include "trail.h"
@@ -27,6 +28,51 @@ void operator delete(void* ptr, std::size_t) noexcept { std::free(ptr); }
 void operator delete[](void* ptr, std::size_t) noexcept { std::free(ptr); }
 
 namespace showcase {
+
+void TestFlight() {
+  Flight game;
+  game.Start(45);
+  const auto opening = game.player;
+  const auto shot = game.red[0].pos;
+  const auto incoming = game.black[0].pos;
+  const int initial = allocations;
+  assert(game.Step(false, (1 << int(Direction::kUp)) | (1 << int(Direction::kRight))));
+  assert(game.player.x > opening.x && game.player.y < opening.y);
+  assert(game.red[0].pos.x > shot.x && game.black[0].pos.x < incoming.x);
+  const auto held = game.player;
+  assert(game.Step() && game.player == held);
+  for (int i = 0; i < 100; ++i) {
+    game.Press(Direction::kUp);
+    game.Press(Direction::kLeft);
+  }
+  assert(game.player.x >= 25 && game.player.y >= 25);
+  for (int i = 0; i < 100; ++i) {
+    game.Press(Direction::kRight);
+    game.Press(Direction::kDown);
+  }
+  assert(game.player.x + 25 <= Flight::kWidth && game.player.y + 25 <= Flight::kHeight);
+
+  game.Start(45);
+  game.black[0].pos = {game.player.x + 27, game.player.y};
+  for (int i = 0; i < 3; ++i) assert(game.Step() && game.state == State::kPlaying);
+  assert(game.Step() && game.state == State::kLost && !game.Step());
+  // A shot clears the space above the nose, then catches the wing.
+  game.Start(45);
+  game.black[0].pos = {game.player.x + 20, game.player.y - 10};
+  assert(game.Step() && game.state == State::kPlaying);
+  for (int i = 0; i < 4; ++i) game.Step();
+  assert(game.state == State::kLost);
+  game.Start(45);
+  game.enemies[0].pos.x = game.player.x + 35;
+  for (int i = 0; i < 3; ++i) assert(game.Step() && game.state == State::kPlaying);
+  assert(game.Step() && game.state == State::kLost);
+  game.Start(45);
+  assert(game.player == opening && game.score == 0 && game.state == State::kPlaying);
+  assert(game.red[0].pos == shot && game.black[0].pos == incoming);
+  for (int i = 0; i < 120; ++i) assert(game.Step(true));
+  assert(game.score > 0 && game.hit.x >= 0 && game.player != opening);
+  assert(allocations == initial);
+}
 
 void TestRenderer() {
   auto renderer = std::make_unique<Renderer>();
@@ -449,4 +495,5 @@ int main() {
   showcase::TestPickupMargin();
   showcase::TestStack();
   showcase::TestBricks();
+  showcase::TestFlight();
 }

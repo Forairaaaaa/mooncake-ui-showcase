@@ -14,7 +14,7 @@ type InputSource = number | Element
 
 export function gamePlayer(root: HTMLElement, src: string) {
   const cards = root.querySelector<HTMLElement>('.cards')!
-  const stack = cards.classList.contains('stack-board')
+  const cover = root.closest('.cover-games')
   const boards = cards.querySelectorAll<HTMLElement>('.board')
   const playfield = cards.querySelector<HTMLElement>('.playfield')!
   const canvas = playfield.querySelector('canvas')!
@@ -23,35 +23,38 @@ export function gamePlayer(root: HTMLElement, src: string) {
   const cue = hint.querySelector<HTMLElement>('.takeover')
   const keyMap = hint.querySelector<SVGSVGElement>('.key-map')!
   const caps = keys.map(code=>keyMap.querySelector<SVGGElement>(`[data-code="${code}"]`)!)
-  const pad = root.querySelector<HTMLElement>('.stack-controls')
+  const pad = root.querySelector<HTMLElement>('.cover-controls')
   const directions = keys.slice(0,4).map(code=>pad?.querySelector<HTMLButtonElement>(`[aria-keyshortcuts="${code}"]`))
   const announce = root.querySelector<HTMLElement>('[role=status]')!
   const retry = root.querySelector<HTMLButtonElement>('.retry')!
   // Several sources can hold the same direction and release independently.
   const held = new Map<InputSource, {key:number, age:number}>()
   let game: Awaited<ReturnType<typeof createGame>> | undefined
-  let generation = 0, face = Number(root.dataset.face), elapsed = 0
+  let face = Number(root.dataset.face)
+  let generation = 0, elapsed = 0
   const blocks = () => games[face].name === 'Stack'
   const bricks = () => games[face].name === 'Bricks'
+  const flight = () => games[face].name === 'Flight'
+  const continuous = () => bricks() || flight()
   let active = false, loading = false
   let manualUntil = 0, pulse = 0, flash = 0, intro = -1
   let previousScore = 0, burst = 0
   let hintFade: Animation | undefined
   const visible = () => active && !document.hidden
-  const motion = stack ? null : cardMotion(root, cards, swap, tap, holdSide)
+  const motion = cover ? null : cardMotion(root, cards, swap, tap, holdSide)
   const enabled = () => visible() && !root.closest('[inert]') && (!motion || motion.canPlay())
 
   // Let the game load during typesetting, but show its opening moves only
   // once the cover frames start to appear.
-  const entrance = cards.closest('.cover-games')?.getAnimations().find(a =>
+  const entrance = cover?.getAnimations().find(a =>
     a instanceof CSSAnimation && a.animationName === 'frames-enter')
   const waiting = () => entrance?.effect?.getComputedTiming().progress === 0
-  if (entrance) {
+  if (cover && entrance) {
     const reveal = () => {
       if (entrance.playState === 'running' || entrance.playState === 'paused') entrance.finish()
     }
-    root.addEventListener('focusin', reveal, {once:true})
-    root.addEventListener('pointerdown', reveal, {once:true})
+    cover.addEventListener('focusin', reveal, {once:true})
+    cover.addEventListener('pointerdown', reveal, {once:true})
   }
 
   function showKeys() {
@@ -59,7 +62,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
     for (const button of directions) button?.removeAttribute('data-down')
     for (const {key} of held.values()) {
       directions[key%4]?.setAttribute('data-down','')
-      if (stack || hintFade?.playState === 'running') caps[key].setAttribute('data-down','')
+      if (cover || hintFade?.playState === 'running') caps[key].setAttribute('data-down','')
     }
   }
   function releaseKeys() {
@@ -83,7 +86,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
   }
   function takeover() {
     if (!manualUntil) {
-      if (!bricks()) elapsed = 0
+      if (!continuous()) elapsed = 0
       root.dataset.state = 'manual'
       announce.textContent = cue ? games[face].name + '. ' + cue.textContent : games[face].name
       if (!reduced.matches) {
@@ -118,7 +121,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
     releaseKeys()
     elapsed = flash = pulse = burst = previousScore = 0
     game.restart(games[face].id)
-    if (!stack) keyMap.setAttribute('viewBox', bricks() ? '0 48 52 40' : '0 0 52 88')
+    if (!cover) keyMap.setAttribute('viewBox', bricks() ? '0 48 52 40' : '0 0 52 88')
     // On a committed return the deck mounts before navigation releases input.
     // A cancelled turn resumes the current round without calling newRound.
     if (reduced.matches) endIntro()
@@ -172,7 +175,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
       burst += delta
       if (burst >= burstDuration) burst = 0
     }
-    if (!bricks() && !manualUntil && !game.ended()) {
+    if (!continuous() && !manualUntil && !game.ended()) {
       elapsed += delta
       if (elapsed >= autoBeat) {
         elapsed %= autoBeat
@@ -185,12 +188,13 @@ export function gamePlayer(root: HTMLElement, src: string) {
       pulse += delta
       if (pulse > 510) pulse = 0
     }
-    // Bricks travels a pixel every 10 ms in both modes. Simulate the
-    // intervening contacts, then paint once per display frame.
-    const step = bricks() ? 10 : 20
+    // Simulate continuous movement at 10 ms intervals and paint once per frame.
+    const step = continuous() ? 10 : 20
     // In Bricks the most recently held side wins, including A + ArrowRight.
     let axis = 0
     if (bricks()) for (const {key} of held.values()) axis = key%4 === 1 ? 1 : -1
+    // Flight accepts diagonal movement and simultaneous WASD and arrow inputs.
+    if (flight()) for (const {key} of held.values()) axis |= 1 << (key % 4)
     elapsed = Math.min(100, elapsed + delta)
     while (elapsed >= step) {
       elapsed -= step
@@ -256,7 +260,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
   }
   function swap() {
     automatic()
-    face = (face + 1) % games.length
+    face = (face + 1) % boards.length
     root.dataset.face = String(face)
     boards.forEach((board, i) => {
       board.dataset.depth = String((i - face + boards.length) % boards.length)
@@ -270,7 +274,43 @@ export function gamePlayer(root: HTMLElement, src: string) {
     cards.focus({preventScroll:true})
     motion?.switchGame()
   }
-  if (stack) {
+  // Slots stay in reading order while the single live board changes shape.
+  function selectSlot(slot: HTMLElement) {
+    const previous = root.parentElement!
+    if (slot !== previous) {
+      const button = slot.querySelector<HTMLButtonElement>('.empty-frame')!
+      previous.append(button)
+      button.setAttribute('aria-label','Switch to ' + previous.dataset.slot)
+      slot.append(root)
+    }
+    face = games.findIndex(game => game.name === slot.dataset.slot)
+    const {name, hint} = games[face]
+    root.dataset.face = String(face)
+    cards.setAttribute('aria-label',name)
+    pad!.setAttribute('aria-label',name+' controls')
+    root.querySelector('#cover-help span')!.textContent = hint
+    const mode = blocks() ? 'stack' : 'move'
+    for (const button of pad!.querySelectorAll<HTMLButtonElement>('button[data-stack]')) {
+      button.title = button.dataset[mode]!
+      button.setAttribute('aria-label',button.title)
+      const icon = button.querySelector('path')!
+      icon.setAttribute('d',icon.dataset[mode]!)
+    }
+  }
+  if (cover) {
+    selectSlot(root.parentElement!)
+    for (const button of cover.querySelectorAll<HTMLButtonElement>('button.empty-frame')) {
+      button.setAttribute('aria-label','Switch to ' + button.parentElement!.dataset.slot)
+      button.disabled = false
+      button.onclick = () => {
+        if (!enabled()) return
+        automatic()
+        selectSlot(button.parentElement!)
+        newRound()
+        cards.focus({preventScroll:true})
+        announce.textContent = games[face].name + '. ' + games[face].hint
+      }
+    }
     cards.onclick = e => {
       if (e.target !== cards) return
       if (!e.detail) return press()
@@ -297,7 +337,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
     button.onclick = e => { if (e.detail === 0) press(direction) }
   }
   directions.forEach((button,i) => { if (button) bindButton(button,i) })
-  if (stack) caps.forEach(bindButton)
+  if (cover) caps.forEach(bindButton)
 
   function failed() {
     root.dataset.state = 'failed'
@@ -343,10 +383,10 @@ export function gamePlayer(root: HTMLElement, src: string) {
     const onCard = el instanceof HTMLElement && cards.contains(el)
     if (!onCard && el !== document.body && el !== root.closest('section')) return
     if (e.key === 'Escape') { if (onCard) el.blur(); return }
-    if (el === cards && (e.code === 'Enter' || (stack && e.code === 'Space'))) {
+    if (el === cards && (e.code === 'Enter' || (cover && e.code === 'Space'))) {
       e.preventDefault()
       if (!e.repeat) {
-        if (stack) press()
+        if (cover) press()
         else switchGame()
       }
       return
@@ -386,7 +426,7 @@ export function gamePlayer(root: HTMLElement, src: string) {
       gsap.ticker.remove(frame)
       if (show) {
         if (game) {
-          if (!resume) {
+          if (cover || !resume) {
             automatic()
             newRound()
           }
@@ -396,6 +436,11 @@ export function gamePlayer(root: HTMLElement, src: string) {
         ++generation
         loading = false
         resetInput()
+        // Only a completed departure resets the cover. A cancelled turn keeps the round.
+        if (cover) {
+          announce.textContent = ''
+          if (!blocks()) selectSlot(cover.querySelector<HTMLElement>('[data-slot=Stack]')!)
+        }
       }
     },
   }

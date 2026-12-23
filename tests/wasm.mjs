@@ -5,7 +5,30 @@ import monicaFactory from '../build/devices/monica.js'
 import phoebeFactory from '../build/devices/phoebe.js'
 import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
-assert.equal(api._Create(3,0), 0)
+assert.equal(api._Create(4,0), 0)
+// The same cover handle alternates between the two surface sizes.
+const flight = api._Create(3,1)
+for (const [kind,w,h] of [[3,736,160],[1,360,360],[3,736,160],[0,360,360]]) {
+  api._Restart(flight,kind,37)
+  assert.equal(api._Width(flight),w)
+  assert.equal(api._Length(flight),w*h*4)
+  const ptr = api._Paint(flight,0,0,-1,0)
+  assert.ok(ptr)
+  const pixel = (x,y) => [...api.HEAPU8.slice(ptr+4*(w*y+x),ptr+4*(w*y+x+1))]
+  assert.equal(pixel(0,0)[3],0)
+  if (kind !== 3) continue
+  const silhouette = (x,y) => [-2,-1,0,1,2].map(row =>
+    [-2,-1,0,1,2,3].map(col => pixel(x+10*col,y+10*row)[3] ? '#' : '.').join(''))
+  assert.deepEqual(silhouette(104,80),['......','..#...','..##..','..#...','......'])
+  assert.deepEqual(silhouette(402,71),['......','..#...','.##...','..#...','......'])
+  assert.deepEqual(pixel(164,80),[245,110,110,255])
+  assert.deepEqual(pixel(444,44),[65,65,65,255])
+  for(let i=0;i<25;i++) api._Step(flight,0,1)
+  assert.ok(api._Paint(flight,0,0,-1,0))
+  assert.deepEqual(pixel(104,30),[65,65,65,255])
+  assert.equal(api._Score(flight),10)
+}
+api._Destroy(flight)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
 // Two quick right turns in Trail should read the queued heading,
 // even before Trail has advanced a cell.

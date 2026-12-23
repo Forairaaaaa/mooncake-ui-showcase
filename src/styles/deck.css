@@ -12,7 +12,7 @@
   container-type: inline-size;
 }
 .cards:active { cursor: grabbing }
-:is(.cards, .switch, .stack-controls button) {
+:is(.cards, .switch, .cover-controls button) {
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
@@ -59,7 +59,7 @@
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
 /* The score shares the preview's centerline at 315 on the 360px board. */
-[data-face="1"] .score, [data-face]:not([data-state=auto],[data-state=manual]) .score { display: none }
+[data-face="1"] .score, [data-face="3"] .score, [data-face]:not([data-state=auto],[data-state=manual]) .score { display: none }
 .score {
   position: absolute;
   left: 75%;
@@ -167,64 +167,74 @@
 }
 
 /* The playfield and key hint share the same moving card as in Arcade. */
-.stack-game { position: relative; text-align: center }
-.stack-board, .stack-board:active { cursor: pointer; border-radius: 0 }
-.stack-board .board { transform: none; outline: none }
-.stack-board .board::after { inset: 1px }
-.stack-board .playfield {
+.cover-game { position: relative; text-align: center; height: 100% }
+.cover-game .cards { height: 100%; aspect-ratio: auto; cursor: pointer; border-radius: 0 }
+.cover-game .board { transform: none; outline: none }
+.cover-game .board::after { inset: 1px }
+.cover-game .playfield {
   inset: 0;
   border: 1px solid currentColor;
 }
-.stack-game:not([data-state=manual]) .stack-controls { display: none }
-.stack-controls {
+.cover-games:not([data-started]) :is(canvas, .score, .retry, .cover-controls),
+.cover-game:not([data-state=manual]) .cover-controls { display: none }
+.cover-controls {
+  --unit: 1cqw;
+  --keys: clamp(74px, var(--unit) * 100 * 116 / 360, 124px);
   position: absolute;
   top: 100%;
-  inset-inline: 0;
-  margin-inline: auto;
-  width: max-content;
+  right: min(7.5 * var(--unit), (100% - var(--keys)) / 6);
+  width: var(--keys);
+}
+/* Match the adjacent square's keys on the wider flight surface. */
+[data-slot=Flight] .cover-controls { --unit: calc(1cqw * 15.625 / 28) }
+@media (aspect-ratio < 6/5) and (height >= 480px) {
+  [data-slot=Flight] .cover-controls { --unit: .475cqw }
 }
 /* The key map spans 116 units on the playfield's 360-unit scale. */
-.stack-controls .key-hint {
+.cover-controls .key-hint {
   position: relative;
   inset: auto;
-  width: clamp(74px, 100cqw * 116 / 360, 124px);
+  width: 100%;
   visibility: hidden;
-  margin-top: clamp(5px, 3cqw, 12px);
+  margin-top: clamp(5px, 3 * var(--unit), 12px);
 }
-.stack-controls .hint-rays {
+.cover-controls .hint-rays {
   top: calc(100% * 26 / 34);
-  width: clamp(27px, 14cqw, 36px);
+  width: clamp(27px, 14 * var(--unit), 36px);
 }
-.stack-controls .hint-rays + .hint-rays {
+.cover-controls .hint-rays + .hint-rays {
   --start: 64ms;
   left: 100%;
   right: auto;
   scale: -1 1;
 }
-.stack-controls [data-code] { cursor: pointer; pointer-events: auto }
-.stack-controls [data-code]:not([data-down]):hover rect { fill-opacity: .35 }
-.stack-controls button {
+.cover-controls [data-code] { cursor: pointer; pointer-events: auto }
+.cover-controls [data-code]:not([data-down]):hover rect { fill-opacity: .35 }
+.cover-controls button {
   display: none;
   place-items: center;
   touch-action: none;
   pointer-events: auto;
 }
-.stack-controls button svg { width: clamp(14px, 6cqw, 18px) }
-.stack-controls button:is(:hover, :focus-visible, [data-down]) { color: #c34040 }
-.stack-controls button[data-down] svg { scale: .85 }
+.cover-controls button svg { width: clamp(14px, 6 * var(--unit), 18px) }
+.cover-controls button:is(:hover, :focus-visible, [data-down]) { color: #c34040 }
+.cover-controls button[data-down] svg { scale: .85 }
 @media (prefers-reduced-motion:reduce) {
-  .stack-controls .key-hint { visibility: visible; opacity: 1 }
+  .cover-controls .key-hint { visibility: visible; opacity: 1 }
 }
 @media (pointer:coarse) {
-  .stack-controls {
+  .cover-controls {
+    /* Keep four 24–44px touch targets even on a short landscape screen. */
+    --keys: clamp(96px, 79 * var(--unit), 176px);
+    right: min(3 * var(--unit), (100% - var(--keys)) / 2);
     display: flex;
   }
-  .stack-controls .key-map { display: none }
-  .stack-controls button {
+  .cover-controls .key-map { display: none }
+  .cover-controls button {
     display: grid;
-    min-width: clamp(32px, 25cqw, 44px);
+    min-width: 25%;
   }
-  .stack-controls .key-hint {
+  .cover-controls .key-hint {
     position: absolute;
     /* The first and last icons are centred one eighth of the way in. */
     inset: 0 calc(12.5% - 5px);
@@ -232,5 +242,9 @@
     margin-top: 0;
     pointer-events: none;
   }
-  .stack-controls .hint-rays { top: 50%; width: 25px }
+  .cover-controls .hint-rays { top: 50%; width: clamp(15px, 12 * var(--unit), 25px) }
+}
+/* Keep the lowest keys clear of the folio on a short portrait spread. */
+@media (aspect-ratio < 6/5) and (480px <= height <= 800px) {
+  [data-slot=Flight] .cover-controls { right: 48px }
 }

@@ -51,7 +51,7 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
     if (e.touches.length !== 1 || target.closest('summary,.reading-thumb,[data-drag],' + excluded) ||
         document.querySelector('[data-moving]')) return
     const note = !main.inert && startsInNote(target)
-    if (!note && !target.closest('.device') && target.closest('button,a')) return
+    if (!note && !target.closest('.device') && target.closest('button:not(.empty-frame),a')) return
     touch = note ? 'note' : 'pending'
     lastY = e.touches[0].clientY
     startX = e.touches[0].clientX

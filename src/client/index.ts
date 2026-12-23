@@ -15,7 +15,7 @@ alignInk()
 window.addEventListener('resize',alignInk)
 const scenes = readScenes(main)
 const players = scenes.map(scene => {
-  const root = scene.root.querySelector<HTMLElement>('.deck, .stack-game')
+  const root = scene.root.querySelector<HTMLElement>('.deck, .cover-game')
   return root && gamePlayer(root, main.dataset.games!)
 })
 activateFigures()

@@ -122,6 +122,8 @@ struct Palette {
 constexpr Palette kMono{Color::FromHex(0, 0), Color::FromHex(0x414141),
                         Color::FromHex(0xcccccc), kStackRed, Color::FromHex(0xdddddd)};
 
+constexpr Palette Colors(const Flight&) { return kMono; }
+
 constexpr Palette Colors(const Trail&) {
   return {Color::FromHex(0xe8e2fc), Color::FromHex(0x816cbe), Color::FromHex(0xcfc5ed), kDotRed};
 }
@@ -260,25 +262,72 @@ void Draw(Canvas& canvas, const Bricks& game, const Palette& palette,
   Entrance(intro_ms, 260, ball).Draw(canvas, id, ball, palette.accent, true);
 }
 
+void Draw(Canvas& canvas, const Flight& game, const Palette& palette,
+          float pop, bool dim, int intro_ms, float burst) {
+  // The same inset cells and group entrance as the bricks, on a finer grid.
+  constexpr int pitch = Flight::kPitch;
+  const auto plane = [&](uint32_t id, Cell center, const auto& shape,
+                         int delay, Color ink, float scale) {
+    const Entrance entrance(intro_ms, delay, {int16_t(center.x), int16_t(center.y), 0, 0});
+    for (const Cell offset : shape) {
+      const auto [x,y] = Flight::Center(center, offset);
+      const auto cell = Tile(x - pitch / 2 + 1, y - pitch / 2 + 1,
+                             center.x, center.y, pitch - 2, scale);
+      entrance.Draw(canvas, id++, cell, ink);
+    }
+  };
+  plane(2, game.player, Flight::kPlayer, 0, dim ? palette.dim : palette.ink, pop * .55f);
+  uint32_t id = 32;
+  int delay = 95;
+  for (const auto& fighter : game.enemies) {
+    plane(id, fighter.pos, Flight::kEnemy, delay, palette.ink, 0);
+    delay += 48;
+    id += 16;
+  }
+  const auto shots = [&](const auto& stream, Color color) {
+    for (const auto& shot : stream) {
+      if (shot.active) {
+        constexpr auto half = Flight::kShotHalf;
+        const Rect dash{int16_t(shot.pos.x - half.x), int16_t(shot.pos.y - half.y),
+                        2 * half.x, 2 * half.y};
+        Entrance(intro_ms, 175, dash).Draw(canvas, id, dash, color);
+      }
+      ++id;
+    }
+  };
+  shots(game.red, palette.accent);
+  shots(game.black, palette.ink);
+  if (burst > 0 && game.hit.x >= 0) {
+    // Leave the line of fire clear between the two fans.
+    for (int sign : {-1, 1}) {
+      const Cell direction{0, sign};
+      Flick(canvas, id++, game.hit, direction, {5, 0, 14, 1, 0}, palette.ink, burst);
+      Flick(canvas, id++, game.hit, direction, {4, 6, 9, 9, .06f}, palette.ink, burst);
+      Flick(canvas, id++, game.hit, direction, {3, -6, 8, -11, .12f}, palette.ink, burst);
+    }
+  }
 }
 
-Renderer::Renderer(bool mono)
-    : mono_(mono), compositor_(*this, rasterizer_,
-                  {.primary_surface = mcui::render::Surface::FromArgb8888(surface_.data(), kSide, kSide, kSide),
+}
+
+Renderer::Renderer(bool mono, bool wide)
+    : mono_(mono), width_(wide ? Flight::kWidth : kSide), height_(wide ? Flight::kHeight : kSide),
+      compositor_(*this, rasterizer_,
+                  {.primary_surface = mcui::render::Surface::FromArgb8888(surface_.data(), width_, height_, width_),
                    .prev_cmd_storage = history_.List().MutableData(),
                    .prev_cmd_capacity = history_.List().Capacity(),
                    .clear_color = Color::FromHex(0, 0)}) {}
 
 // Match the CSS card behind the canvas without a round trip through RGB565.
 mcui::render::DisplayCaps Renderer::Caps() const {
-  return {kSide, kSide, 1, 1, mcui::render::PixelFormat::kArgb8888};
+  return {width_, height_, 1, 1, mcui::render::PixelFormat::kArgb8888};
 }
 
 void Renderer::Present(const Rect& area, const mcui::render::Surface& src) {
   // ImageData expects straight alpha, including at antialiased edges.
   for (int y = 0; y < area.height; ++y) {
     const auto* row = src.RowArgb8888(y);
-    auto* out = rgba_.data() + ((area.y + y) * kSide + area.x) * 4;
+    auto* out = rgba_.data() + ((area.y + y) * width_ + area.x) * 4;
     for (int x = 0; x < area.width; ++x) {
       const auto pixel = Color::FromPremulArgb8888(row[x]);
       *out++ = pixel.r;
@@ -293,7 +342,7 @@ bool Renderer::Paint(const Board& board,
                      float pop, bool dim, int intro_ms, float burst) {
   auto& list = current_.List();
   list.Clear();
-  Canvas canvas(list, {0, 0, kSide, kSide});
+  Canvas canvas(list, {0, 0, width_, height_});
   std::visit([&](const auto& game) {
     const auto palette = mono_ ? kMono : Colors(game);
     if (palette.paper.a) canvas.Clear(1, palette.paper);

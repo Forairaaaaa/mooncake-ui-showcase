@@ -14,34 +14,56 @@ function paintShadow(shade: HTMLElement, pose: ReturnType<ReturnType<typeof crea
   shade.style.opacity = String(pose.opacity)
 }
 
-function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
-  const cards = deck.querySelector<HTMLElement>('.cards')!
-  const faces = cards.querySelector<HTMLElement>('.faces')!
-  const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
-  // Keep the moving cards off the static cover's paint layer.
-  for (const {card} of boards) card.style.willChange = 'transform'
+// Tilt the ink inside a stationary hit area, so crossing an edge cannot
+// alternate between pointerleave and pointerenter.
+function pointerTilt(target: HTMLElement, surface: HTMLElement | SVGSVGElement) {
   const pitch = new Spring(0), yaw = new Spring(0)
   let x = 0, y = 0, hovering = false
 
   function move(e: PointerEvent) {
     if (e.pointerType !== 'mouse' || e.buttons) return
     // Keep the hit area independent of perspective and the front card's angle.
-    const r = cards.getBoundingClientRect()
+    const r = target.getBoundingClientRect()
     hovering = true
     x = ((e.clientX - r.left) / r.width - .5) * 16
     y = (.5 - (e.clientY - r.top) / r.height) * 16
   }
   function leave() { hovering = false }
-  cards.addEventListener('pointermove',move)
-  cards.addEventListener('pointerleave',leave)
-  cards.addEventListener('pointerdown',leave)
+  target.addEventListener('pointermove',move)
+  target.addEventListener('pointerleave',leave)
+  target.addEventListener('pointerdown',leave)
   return {
     tick(dt: number) {
-      const moving = deck.hasAttribute('data-moving')
+      if (!hovering && !pitch.value && !yaw.value) return false
       const rate = hovering ? 27 : 11
       const rx = pitch.advance(dt,hovering ? y : 0,rate)
       const ry = yaw.advance(dt,hovering ? x : 0,rate)
-      faces.style.transform = rx || ry ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : ''
+      surface.style.transform = rx || ry ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : ''
+      return hovering
+    },
+    stop() {
+      target.removeEventListener('pointermove',move)
+      target.removeEventListener('pointerleave',leave)
+      target.removeEventListener('pointerdown',leave)
+      surface.style.transform = ''
+    },
+  }
+}
+
+function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
+  const cards = deck.querySelector<HTMLElement>('.cards')!
+  const faces = cards.querySelector<HTMLElement>('.faces')!
+  const boards = [...cards.querySelectorAll<HTMLElement>('.board')].map(card => ({card, motion:createMotion()}))
+  // Keep the moving cards off the static cover's paint layer.
+  for (const {card} of boards) card.style.willChange = 'transform'
+  const tilt = pointerTilt(cards,faces)
+  const switches = deck.closest('.cover-games')?.querySelectorAll<HTMLButtonElement>('button.empty-frame')
+  const emptyTilts = Array.from(switches ?? [], button => pointerTilt(button,button.querySelector('svg')!))
+  return {
+    tick(dt: number) {
+      const hovering = tilt.tick(dt)
+      for (const empty of emptyTilts) empty.tick(dt)
+      const moving = deck.hasAttribute('data-moving')
       for (const {card,motion} of boards) {
         const pose = motion(dt,hovering || moving)
         card.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
@@ -53,10 +75,8 @@ function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
       }
     },
     stop() {
-      cards.removeEventListener('pointermove',move)
-      cards.removeEventListener('pointerleave',leave)
-      cards.removeEventListener('pointerdown',leave)
-      faces.style.transform = ''
+      tilt.stop()
+      for (const empty of emptyTilts) empty.stop()
       if (placeholder) placeholder.style.translate = placeholder.style.rotate = ''
       for (const {card} of boards) card.style.translate = card.style.rotate = card.style.willChange = ''
     },
@@ -153,8 +173,8 @@ function floatDevice(panel: HTMLElement, device: HTMLElement, placeholder: HTMLE
 
 export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
-  const stack = panel.querySelector<HTMLElement>('.stack-game')
-  const deck = stack ?? root.querySelector<HTMLElement>('.deck')
+  const cover = panel.querySelector<HTMLElement>('.cover-game')
+  const deck = cover ?? root.querySelector<HTMLElement>('.deck')
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')
   if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
@@ -169,7 +189,7 @@ export function idle({root, panel}: Scene) {
   }
   function sync() {
     if (reduced.matches || root.hidden) return stop()
-    if (stack && !stack.matches('[data-state=auto], [data-state=manual]')) return stop()
+    if (cover && !cover.matches('[data-state=auto], [data-state=manual]')) return stop()
     gsap.ticker.remove(tick)
     // Keep the visible shells floating independently of the simulators.
     if (document.hidden) {
@@ -179,9 +199,13 @@ export function idle({root, panel}: Scene) {
     effect ??= deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
     gsap.ticker.add(tick)
   }
-  const observer = new MutationObserver(sync)
+  const observer = new MutationObserver(records=>{
+    // Switching changes the active slot. Drop the previous tilt.
+    if (records.some(record=>record.attributeName === 'data-face')) stop()
+    sync()
+  })
   observer.observe(root,{attributes:true,attributeFilter:['hidden']})
-  if (stack) observer.observe(stack,{attributes:true,attributeFilter:['data-state']})
+  if (cover) observer.observe(cover,{attributes:true,attributeFilter:['data-state','data-face']})
   reduced.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   sync()

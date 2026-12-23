@@ -128,7 +128,7 @@ test('the face loads only on its own page and can recover from a missing WASM mo
   let attempts = 0
   await page.route(wasm, route=>{ attempts++; return route.abort() })
   await page.goto('./')
-  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')
   await page.keyboard.press('PageDown')
   await page.waitForSelector('#ipod .device[data-ready]')
   expect(attempts).toBe(0)

@@ -73,6 +73,67 @@ async function expectPalette(deck:Locator) {
   expect(colors).toEqual({paper:[0,0,0,0],ink:true,accent:true})
 }
 
+test('the cover opens and returns to Stack after either other game',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const frames = page.locator('.cover-games')
+  const board = frames.locator('.cover-board')
+  for (const name of ['Trail','Flight']) {
+    await expect(frames.locator('[data-slot=Stack] .cards')).toHaveAttribute('data-game','Stack')
+    await frames.getByRole('button',{name:'Switch to '+name}).click()
+    await expect(board).toHaveAttribute('data-game',name)
+    await expect(board.locator('.score')).toBeHidden()
+    await expectPalette(board)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('PageDown')
+    await expect(page.locator('#ipod')).toBeFocused()
+    await page.keyboard.press('PageUp')
+    await expect(page.locator('#cover')).toBeFocused()
+    await expect(frames.locator('[data-slot=Stack] .cards')).toHaveAttribute('data-game','Stack')
+    await expect(frames.locator('canvas')).toHaveCount(1)
+    await expect(frames.locator('canvas')).toHaveAttribute('width','360')
+    await expect(frames.locator('.empty-frame')).toHaveCount(2)
+    await expect(board.locator('.score')).toBeVisible()
+    await expect(frames.locator('.cover-game')).toHaveAttribute('data-state','auto')
+  }
+})
+
+test('Flight uses the wide cover frame, fires both colours and accepts held directions',async ({page})=>{
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.clock.pauseAt(new Date(+start+1000))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  const frames = page.locator('.cover-games')
+  const slots = () => frames.locator('[data-slot]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()))
+  const canvas = frames.locator('canvas')
+  await expect(frames.locator('.cover-board')).toHaveAttribute('data-game','Stack')
+  const initial = await slots()
+  await frames.getByRole('button',{name:'Switch to Flight'}).click()
+  const board = frames.locator('[data-slot=Flight] .cover-board')
+  await expect(board).toHaveAttribute('data-game','Flight')
+  await expect(canvas).toHaveAttribute('width','736')
+  await expect(canvas).toHaveAttribute('height','160')
+  await expectGrain(board)
+  expect(await slots()).toEqual(initial)
+  const pixel = (x:number,y:number) => canvas.evaluate((c:HTMLCanvasElement,[x,y])=>
+    [...c.getContext('2d')!.getImageData(x,y,1,1).data],[x,y])
+  const ink = [65,65,65,255], red = [245,110,110,255]
+  expect(await pixel(104,80)).toEqual(ink)
+  expect(await pixel(164,80)).toEqual(red)
+  expect([await pixel(444,44),await pixel(444,116)]).toContainEqual(ink)
+  await page.keyboard.down('w')
+  await page.clock.runFor(320)
+  await page.keyboard.up('w')
+  expect(await pixel(104,28)).toEqual(ink)
+  expect(await pixel(104,80)).toEqual([0,0,0,0])
+  await expect(board).toHaveAttribute('data-score','10')
+  await frames.getByRole('button',{name:'Switch to Trail'}).click()
+  await expect(canvas).toHaveAttribute('width','360')
+  await expect(frames.locator('[data-slot=Trail] .cards')).toHaveAttribute('data-game','Trail')
+  expect(await slots()).toEqual(initial)
+})
+
 test('the cover plays Stack automatically until its frame is activated', async ({page}) => {
   const requests:string[] = []
   page.on('request', r => {
@@ -81,15 +142,15 @@ test('the cover plays Stack automatically until its frame is activated', async (
   await page.goto('./')
   await page.waitForSelector('.enhanced')
   const cover = page.locator('#cover')
-  const game = cover.locator('.stack-game')
-  const board = game.locator('.stack-board')
+  const game = cover.locator('.cover-game')
+  const board = game.locator('.cover-board')
   await expect(cover.locator('.deck, .switch')).toHaveCount(0)
   await expect(cover.locator('.cover-games > *')).toHaveCount(3)
   await expect(game).toHaveAttribute('data-state','auto')
   await expect(board).toHaveAttribute('data-game','Stack')
   await expect(cover.locator('.cover-games .board')).toHaveCount(1)
   await expect(game.locator('canvas')).toBeVisible()
-  await expect(game.locator('.stack-controls')).toBeHidden()
+  await expect(game.locator('.cover-controls')).toBeHidden()
   await expect(game).not.toHaveAttribute('data-starting',/.*/)
   await expectPalette(game)
   await expectGrain(game)
@@ -97,12 +158,11 @@ test('the cover plays Stack automatically until its frame is activated', async (
   await board.hover()
   await expect(board.locator('.score')).toHaveText('000')
   await expect(board).not.toContainText(/Play|Loading/)
-  for (const frame of await cover.locator('.empty-frame').all()) await frame.click()
   await expect(game).toHaveAttribute('data-state','auto')
   expect(requests.every(url=>url.includes('/demos/games-'))).toBe(true)
   await board.click()
   await expect(game).toHaveAttribute('data-state','manual')
-  await expect(game.locator('.stack-controls button')).toHaveCount(4)
+  await expect(game.locator('.cover-controls button')).toHaveCount(4)
   expect(await board.boundingBox()).toEqual(before)
   await page.keyboard.press('Escape')
   await expect(board).not.toBeFocused()
@@ -110,18 +170,45 @@ test('the cover plays Stack automatically until its frame is activated', async (
   expect(requests.filter(url => url.includes('games.wasm'))).toHaveLength(1)
 })
 
-test('the cover centres the keys between two bursts without a caption or focus outline',async ({page})=>{
+test('choosing the empty square moves one game and clears its previous input',async ({page})=>{
+  await page.goto('./')
+  const frames = page.locator('.cover-games')
+  const game = frames.locator('.cover-game')
+  const board = game.locator('.cards')
+  await expect(board).toHaveAttribute('data-game','Stack')
+  const canvas = await board.locator('canvas').elementHandle()
+  await page.keyboard.down('a')
+  await expect(game).toHaveAttribute('data-state','manual')
+  await frames.getByRole('button',{name:'Switch to Trail'}).click()
+  await expect(frames.locator(':scope > :first-child .cards')).toHaveAttribute('data-game','Trail')
+  await expect(game).toHaveAttribute('data-state','auto')
+  await expect(game.locator('[data-down]')).toHaveCount(0)
+  await expect(game.locator('.cover-controls')).toBeHidden()
+  await expect(game.locator('.score')).toBeHidden()
+  await expect(board).toBeFocused()
+  await page.keyboard.up('a')
+  await page.keyboard.press('ArrowLeft')
+  await expect(game).toHaveAttribute('data-state','manual')
+  await frames.getByRole('button',{name:'Switch to Stack'}).press('Enter')
+  await expect(frames.locator(':scope > :nth-child(2) .cards')).toHaveAttribute('data-game','Stack')
+  await expect(game.locator('.score')).toBeVisible()
+  await expect(board).toBeFocused()
+  await expect(frames.locator('canvas')).toHaveCount(1)
+  expect(await canvas!.evaluate(el=>el.isConnected)).toBe(true)
+})
+
+test('the cover insets the keys on the right between two bursts without a caption or focus outline',async ({page})=>{
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./')
-  const board = page.locator('.stack-board')
-  const hint = page.locator('.stack-controls .key-hint')
+  const board = page.locator('.cover-board')
+  const hint = page.locator('.cover-controls .key-hint')
   const map = hint.locator('.key-map')
   const key = (code:string) => map.locator(`[data-code="${code}"]`)
   await expect(board).toHaveAttribute('data-game','Stack')
   await expect(hint).toBeHidden()
   await board.click()
   await expect(hint.locator('.takeover')).toHaveCount(0)
-  await expect(page.locator('.stack-game')).not.toContainText('Over to You!')
+  await expect(page.locator('.cover-game')).not.toContainText('Over to You!')
   await expect(hint).toBeVisible()
   await expect(map).toHaveCSS('transform','none')
   await expectHintMarks(hint,['[data-code=KeyA]','[data-code=ArrowRight]'])
@@ -129,12 +216,12 @@ test('the cover centres the keys between two bursts without a caption or focus o
   await expect(hint.locator('.hint-rays path').last()).toHaveCSS('opacity','0')
   const aligned = await map.evaluate(el=>{
     // Compare positions in the card's local coordinates while it floats.
-    const controls = el.closest<HTMLElement>('.stack-controls')!
+    const controls = el.closest<HTMLElement>('.cover-controls')!
     const card = el.closest<HTMLElement>('.board')!
     const position = (code:string) => el.querySelector<SVGGElement>(`[data-code="${code}"]`)!.getCTM()!
     const w = position('KeyW'), up = position('ArrowUp')
-    const middle = controls.offsetLeft + controls.offsetWidth/2
-    return controls.offsetParent === card && Math.abs(middle - card.offsetWidth/2) <= 1 &&
+    const gap = card.offsetWidth - controls.offsetLeft - controls.offsetWidth
+    return controls.offsetParent === card && Math.abs(gap - card.offsetWidth*.075) <= 1 &&
       controls.offsetTop === card.offsetHeight && controls.offsetWidth < card.offsetWidth * .35 &&
       w.e < up.e && Math.abs(w.f-up.f) < .5
   })
@@ -169,7 +256,7 @@ test('failure is recoverable without device downloads',async ({page}) => {
   expect(urls.some(s=>s.includes('/tab5-') || s.endsWith('.webp'))).toBe(false)
   await page.unroute('**/games.wasm*')
   await retry.click()
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','auto')
 })
 
 test('a slow cover load shows no prompt and returns to autoplay after leaving',async ({page})=>{
@@ -179,10 +266,10 @@ test('a slow cover load shows no prompt and returns to autoplay after leaving',a
   await page.route('**/games.wasm*',async route=>{ await gate; await route.continue().catch(()=>{}) })
   const request = page.waitForRequest('**/games.wasm*')
   await page.goto('./')
-  const game = page.locator('.stack-game')
+  const game = page.locator('.cover-game')
   await request
   await expect(game).toHaveAttribute('data-state','loading')
-  await game.locator('.stack-board').hover()
+  await game.locator('.cover-board').hover()
   await expect(game).not.toContainText(/Play|Loading/)
   await expect(game.locator('.score')).toBeHidden()
   await page.keyboard.press('PageDown')
@@ -197,8 +284,8 @@ test('the cover returns to autoplay after inactivity or leaving the chapter',asy
   await page.clock.install()
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  const game = page.locator('.stack-game')
-  const board = game.locator('.stack-board')
+  const game = page.locator('.cover-game')
+  const board = game.locator('.cover-board')
   await expect(game).toHaveAttribute('data-state','auto')
   await page.keyboard.press('ArrowLeft')
   await expect(game).toHaveAttribute('data-state','manual')
@@ -208,14 +295,14 @@ test('the cover returns to autoplay after inactivity or leaving the chapter',asy
   await expect(game).toHaveAttribute('data-state','manual')
   await page.clock.fastForward(11000)
   await expect(game).toHaveAttribute('data-state','auto')
-  await expect(game.locator('.stack-controls')).toBeHidden()
+  await expect(game.locator('.cover-controls')).toBeHidden()
   await board.click()
   await expect(game).toHaveAttribute('data-state','manual')
   await page.keyboard.press('PageDown')
   await expect(page.locator('#ipod')).toBeFocused()
   await page.keyboard.press('PageUp')
   await expect(game).toHaveAttribute('data-state','auto')
-  await expect(game.locator('.stack-controls')).toBeHidden()
+  await expect(game.locator('.cover-controls')).toBeHidden()
   await expectPalette(game)
 })
 
@@ -638,7 +725,7 @@ test('Stack drops once per Down, S or bottom tap, even when a key is held',async
   await page.clock.install({time:start})
   await page.clock.pauseAt(new Date(+start+1000))
   await page.goto(baseURL!)
-  const cards = page.locator('.stack-board')
+  const cards = page.locator('.cover-board')
   await expect(cards).toHaveAttribute('data-game','Stack')
   await cards.tap()
   const occupied = () => stackRows(cards)
@@ -676,7 +763,7 @@ test('Stack lines up for four beats, drops into the notch and clears on five',as
   // Skip the title delay, then observe the normal motion between beats.
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  const cards = page.locator('.stack-board')
+  const cards = page.locator('.cover-board')
   await expect(cards).toHaveAttribute('data-game','Stack')
   await page.emulateMedia({reducedMotion:'no-preference'})
   const first = await stackRows(cards)
@@ -696,7 +783,7 @@ test('Stack lines up for four beats, drops into the notch and clears on five',as
   await expect(cards).toHaveAttribute('data-score','10')
   expect((await stackRows(cards)).filter(y=>y<3)).toHaveLength(4)
   await cards.click()
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','manual')
   await expect(cards).toHaveAttribute('data-score','10')
 })
 
@@ -776,8 +863,8 @@ test('the cover touch controls follow held keys and move the piece only once per
   await page.clock.pauseAt(new Date(+start+1000))
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto(baseURL!)
-  const deck = page.locator('.stack-game')
-  const cards = deck.locator('.stack-board')
+  const deck = page.locator('.cover-game')
+  const cards = deck.locator('.cover-board')
   await expect(cards).toHaveAttribute('data-game','Stack')
   await cards.click()
   const pad = deck.getByRole('group',{name:'Stack controls'})
@@ -786,7 +873,9 @@ test('the cover touch controls follow held keys and move the piece only once per
   const right = (await pad.getByRole('button',{name:'Move right',exact:true}).boundingBox())!
   const wide = (await page.locator('.cover-games > :last-child').boundingBox())!
   const startX = (await left.boundingBox())!.x
-  expect((startX + right.x + right.width)/2).toBeCloseTo(board.x + board.width/2,0)
+  const inset = board.x + board.width - right.x - right.width
+  expect(Math.abs(inset - board.width*.03)).toBeLessThan(1)
+  expect(startX - board.x).toBeGreaterThan(inset)
   expect(right.y + right.height).toBeLessThan(wide.y)
   await expect(pad.locator('.takeover')).toHaveCount(0)
   await expectHintMarks(pad,['[aria-keyshortcuts=ArrowLeft] svg','[aria-keyshortcuts=ArrowRight] svg'])
@@ -803,6 +892,45 @@ test('the cover touch controls follow held keys and move the piece only once per
   expect(await pixels()).not.toBe(before)
   await page.keyboard.press('ArrowRight')
   expect(await pixels()).toBe(before)
+  await page.close()
+})
+
+test('Trail touch arrows turn the snake on the cover',async ({browser,baseURL})=>{
+  const page = await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'})
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.clock.pauseAt(new Date(+start+1000))
+  await page.goto(baseURL!)
+  await page.getByRole('button',{name:'Switch to Trail'}).tap()
+  const snake = page.locator('.cover-board')
+  await expect(snake).toHaveAttribute('data-game','Trail')
+  const cells = () => snake.locator('canvas').evaluate((c:HTMLCanvasElement)=>{
+    const pixels = c.getContext('2d')!.getImageData(0,0,360,360).data
+    const body = []
+    for (let y=0;y<20;y++) for (let x=0;x<20;x++) {
+      if (pixels[4*((18*y+9)*360+18*x+9)] === 65) body.push({x,y})
+    }
+    return body
+  })
+  await snake.tap()
+  const pad = page.getByRole('group',{name:'Trail controls'})
+  await expect(pad.locator('button')).toHaveCount(4)
+  await expect(pad.getByRole('button',{name:'Move up'})).toBeVisible()
+  const before = await cells()
+  expect(before).toHaveLength(4)
+  const horizontal = before[0].y === before[1].y
+  await pad.getByRole('button',{name:horizontal ? 'Move down' : 'Move right'}).tap()
+  await page.clock.runFor(210)
+  const axis = horizontal ? 'y' : 'x'
+  expect((await cells()).some(cell=>cell[axis] === before[0][axis]+1)).toBe(true)
+  await page.getByRole('button',{name:'Switch to Stack'}).tap()
+  await expect(snake).toHaveAttribute('data-game','Stack')
+  await snake.tap()
+  await expect(page.getByRole('button',{name:'Drop'})).toBeVisible()
+  await page.getByRole('button',{name:'Switch to Trail'}).tap()
+  await expect(snake).toHaveAttribute('data-game','Trail')
+  await snake.tap()
+  await expect(pad.getByRole('button',{name:'Move down'})).toBeVisible()
   await page.close()
 })
 
@@ -906,8 +1034,8 @@ test('Arcade opens on Bricks and keeps its own deck when jumping to the cover',a
     await expect(games).not.toHaveAttribute('data-moving',/.+/)
   }
   await page.locator('.brand').click()
-  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
-  await expect(page.locator('.stack-board')).toHaveAttribute('data-game','Stack')
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','auto')
+  await expect(page.locator('.cover-board')).toHaveAttribute('data-game','Stack')
   await expect(page.locator('#arcade')).toBeHidden()
   await page.goBack()
   await expect(cards).toHaveAttribute('data-game','Trail')
