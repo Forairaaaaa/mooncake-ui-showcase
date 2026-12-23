@@ -126,12 +126,17 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   pointer-events: none;
 }
 .display span {
+  position: relative;
   display: inline-block;
   pointer-events: auto;
   max-width: 100%;
   vertical-align: top;
   text-wrap: balance;
 }
+.display .ink-dust { bottom: -.15em }
+/* Let the exposed end of the title respond through the empty watch column. */
+[data-demo=stopwatch] .device-anchor { pointer-events: none }
+[data-demo=stopwatch] .device { pointer-events: auto }
 /* Pin the grain beside the case. Leave room for the descender of the p. */
 .paged [data-demo=stopwatch] .display span {
   margin-block: -.06em -.18em;

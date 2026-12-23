@@ -122,6 +122,136 @@ test('cover copy drifts and bends locally without changing line breaks',async ({
   await expect(rows).toHaveText(text)
 })
 
+test('the cover ink streaks first, dissolves locally, then reforms on leave',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  const start = Date.now()
+  await page.clock.install({time:new Date(start)})
+  await page.goto('./')
+  const title = page.locator('h1 span').first()
+  await expect(page.locator('.cover-game')).toHaveAttribute('data-state','auto')
+  await expect(title).toHaveCSS('clip-path','none')
+  await page.clock.pauseAt(new Date(start+60000))
+  const dust = page.locator('.ink-dust canvas')
+  const flecks = () => dust.evaluate((canvas:HTMLCanvasElement)=>{
+    const {width,height} = canvas
+    const pixels = canvas.getContext('2d')!.getImageData(0,0,width,height).data
+    let count = 0
+    for (let i=3;i<pixels.length;i+=4) if (pixels[i] > 127) count++
+    return count
+  })
+  const offset = () => title.evaluate(el => new DOMMatrix(getComputedStyle(el,'::before').transform).m41)
+  const box = (await title.boundingBox())!
+  await page.mouse.move(box.x + .3*box.width,box.y + box.height/2)
+  await page.clock.runFor(48)
+  expect(await offset()).toBeGreaterThan(1)
+  expect(await flecks()).toBe(0)
+  await page.clock.runFor(740)
+  expect(await offset()).toBeCloseTo(0,1)
+  expect(await flecks()).toBeGreaterThan(1000)
+  expect(await title.boundingBox()).toEqual(box)
+  const pattern = () => dust.evaluate((c:HTMLCanvasElement)=>c.toDataURL())
+  const first = await pattern()
+  await page.clock.runFor(420)
+  expect(await pattern() !== first).toBe(true)
+
+  // Include the gap in the games grid above Flight and the title behind the copy.
+  for (const selector of ['.overprint:first-child','.cover-copy p','h1 span:last-child','.overprint:last-child']) {
+    const line = page.locator(selector)
+    const b = (await line.boundingBox())!
+    await page.mouse.move(b.x + b.width/2,b.y + b.height/2)
+    await page.clock.runFor(120)
+    expect(await line.evaluate(el=>el.matches('[data-ink]') || !!el.querySelector('[data-ink]'))).toBe(true)
+  }
+  await page.mouse.move(640,150)
+  await page.clock.runFor(1400)
+  await expect(dust).toHaveCount(0)
+  await expect(page.locator('[data-ink]')).toHaveCount(0)
+  await title.dispatchEvent('pointermove',{pointerType:'touch'})
+  await expect(dust).toHaveCount(0)
+  await page.mouse.move(box.x+80,box.y+80)
+  await expect(dust).toHaveCount(1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.clock.runFor(80)
+  await page.mouse.move(box.x+110,box.y+80)
+  await expect(dust).toHaveCount(0)
+  await expect(page.locator('[data-ink]')).toHaveCount(0)
+})
+
+test('the cover grain reaches the full stream and all three playable slots',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./')
+  const dust = page.locator('.ink-dust canvas')
+  const game = page.locator('.cover-game')
+  await expect(game).toHaveAttribute('data-state','auto')
+  const follows = async (x:number,y:number) => {
+    await page.mouse.move(x,y)
+    await expect.poll(async()=>{
+      const box = await dust.boundingBox()
+      return box && Math.hypot(box.x + box.width/2 - x,box.y + box.height/2 - y)
+    }).toBeLessThan(4)
+  }
+  await follows(76,54)
+  await expect(dust).toHaveCSS('pointer-events','none')
+  await follows(124,848)
+  await follows(115,416)
+  const coverage = () => dust.evaluate((c:HTMLCanvasElement)=>{
+    const {data} = c.getContext('2d')!.getImageData(0,0,c.width,c.height)
+    let alpha = 0
+    for (let i=3;i<data.length;i+=4) alpha += data[i]
+    return alpha / (255*c.width*c.height)
+  })
+  for (const slot of ['Trail','Flight','Stack']) {
+    const frame = page.locator(`.cover-games [data-slot="${slot}"]`)
+    const {x,y,width,height} = (await frame.boundingBox())!
+    await follows(x+width/2,y+height/2)
+    await expect.poll(coverage).toBeLessThan(.065)
+    await page.mouse.click(x+width/2,y+height/2)
+    await expect(frame.locator('.cover-game')).toHaveAttribute('data-state','auto')
+  }
+  await game.click()
+  await expect(game).toHaveAttribute('data-state','manual')
+  await expect.poll(coverage).toBeLessThan(.015)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(dust).toHaveCount(0)
+  await page.mouse.move(94,100)
+  await expect(dust).toHaveCount(0)
+})
+
+test('chapter titles dissolve into their own paper without shifting the text',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  for (const slug of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
+    await page.goto('./#'+slug)
+    const chapter = page.locator('.enhanced:not(.typesetting) #' + slug)
+    const title = chapter.locator('.display > span')
+    await expect(title).toBeVisible()
+    const box = (await title.boundingBox())!
+    // The end of Stopwatch sits over the empty portion of the device column.
+    const x = box.x+box.width*(slug==='stopwatch' ? .78 : .45)
+    const y = box.y+box.height*.48
+    await page.mouse.move(x,y)
+    const grain = title.locator('.ink-dust canvas')
+    const paper = await chapter.evaluate(el=>getComputedStyle(el).backgroundColor)
+    await expect.poll(()=>grain.evaluate((c:HTMLCanvasElement)=>{
+      const {data} = c.getContext('2d')!.getImageData(0,0,c.width,c.height)
+      for (let i=0;i<data.length;i+=4) {
+        if (data[i+3]===255) return `rgb(${data[i]}, ${data[i+1]}, ${data[i+2]})`
+      }
+    })).toBe(paper)
+    expect(await title.boundingBox()).toEqual(box)
+    if (slug==='stopwatch') {
+      await page.mouse.wheel(0,90)
+      await expect.poll(()=>chapter.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+      await expect(grain).toHaveCount(0)
+      await page.mouse.move(x-20,y-50)
+      await expect(grain).toHaveCount(1)
+    }
+    await page.mouse.move(50,60)
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#arcade .display > span').hover()
+  await expect(page.locator('.ink-dust')).toHaveCount(0)
+})
+
 test('the overprint travels on device pixels throughout a turn',async ({page})=>{
   await page.goto('./')
   await page.waitForSelector('.enhanced #cover .cover-game[data-state=auto]')

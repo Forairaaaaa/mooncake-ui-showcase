@@ -177,12 +177,12 @@ section {
   --paper-x: 0px;
   --paper-y: 0px;
 }
-.composition, [data-demo=arcade] .deck {
+.composition, .display, [data-demo=arcade] .deck {
   --ink-grain: url('./ink-grain.png?inline');
   --grain-size: 256px;
 }
 @media (resolution >= 1.5dppx) {
-  .composition, [data-demo=arcade] .deck { --grain-size: 128px }
+  .composition, .display, [data-demo=arcade] .deck { --grain-size: 128px }
 }
 .composition > :is(h1,.cover-games) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {
@@ -251,8 +251,10 @@ h1 span + span {
   grid-template-columns: var(--square) var(--square) var(--column);
   gap: var(--gutter);
   align-items: end;
+  /* The lower overprint sits in the empty space above Flight. */
+  pointer-events: none;
 }
-.cover-games > [data-slot] { position: relative; aspect-ratio: 1 }
+.cover-games > [data-slot] { position: relative; aspect-ratio: 1; pointer-events: auto }
 .cover-games > [data-slot=Flight] { aspect-ratio: 4.6 }
 .empty-frame {
   display: block;
@@ -272,6 +274,8 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 }
 .cover-copy {
   position: absolute;
+  /* The gap between the bands exposes the second line of the title. */
+  pointer-events: none;
   right: var(--edge);
   width: var(--column);
   top: calc(19.65cqw - var(--bleed));
@@ -288,6 +292,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
   --bleed: max(.25em, 3px);
   padding-block: var(--bleed);
 }
+.cover-copy > * { pointer-events: auto }
 .cover-copy p {
   position: relative;
   display: inline-block;
@@ -307,7 +312,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
   /* Let the mask extend past the line box for descenders. */
   mask-clip: no-clip;
 }
-.overprint span { position: absolute; left: 50%; translate: -50% 0 }
+.overprint span { position: absolute; left: 50%; translate: -50% 0; pointer-events: none }
 .overprint:first-child span:nth-child(1) { top: 0; font-size: .93em }
 .overprint:first-child span:nth-child(2) { bottom: 0; left: 57%; font-size: .85em }
 .overprint:first-child span:nth-child(3) { top: 13%; left: 32%; font-size: .83em }
@@ -317,6 +322,52 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 .overprint:last-child span:nth-child(3) { top: 48%; left: 52%; font-size: .8em }
 .overprint:last-child span:nth-child(4) { bottom: 3%; left: 41%; font-size: .85em; letter-spacing: .18em }
 .overprint:last-child span:nth-child(5) { bottom: 0; left: 66%; font-size: .8em }
+
+/* The slur catches just a few fibres before the speckled paper shows through. */
+.ink-dust { position: absolute; inset: 0; overflow: clip; pointer-events: none }
+.ink-dust canvas { display: block }
+[data-ink]::before {
+  content: attr(data-ink) / '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  padding: inherit;
+  --drag: calc(var(--slip) * var(--reach, .4));
+  transform: translateX(var(--drag));
+  opacity: calc(var(--pressure, 0) * .7);
+  text-shadow:
+    calc(-.25 * var(--drag)) 0 color-mix(in srgb, currentColor 60%, transparent),
+    calc(-.5 * var(--drag)) 0 color-mix(in srgb, currentColor 50%, transparent),
+    calc(-.75 * var(--drag)) 0 color-mix(in srgb, currentColor 33%, transparent);
+  mask-image:
+    radial-gradient(ellipse var(--radius, 7em) 130% at calc(var(--ink-x) - var(--drag)) 50%, black 18%, transparent),
+    var(--threads), var(--ink-grain);
+  mask-size: 100% 100%, 100% var(--height, 100%), var(--grain-size);
+  mask-position: 0 0, 0 var(--top, 0px), 0 0;
+  mask-repeat: no-repeat, no-repeat, repeat;
+  mask-composite: intersect, subtract;
+}
+:is(h1,.display) [data-ink]::before {
+  --reach: .9;
+  --radius: .67em;
+  --height: .24em;
+  --top: calc(var(--ink-y) - .12em);
+  --threads: linear-gradient(transparent 9%, black 9% 12%, transparent 12% 39%,
+    black 39% 41%, transparent 41% 49%, black 49% 54%, transparent 54% 69%,
+    #000a 69% 72%, transparent 72%);
+}
+.overprint [data-ink]::before {
+  --threads: linear-gradient(transparent 21%, black 21% 29%, transparent 29% 43%,
+    black 43% 57%, transparent 57% 72%, black 72% 77%, transparent 77%);
+}
+.overprint span:nth-child(2n) { --reach: .23 }
+.overprint span:nth-child(3) { --reach: .52 }
+.cover-copy p[data-ink]::before {
+  --reach: .25;
+  --threads: linear-gradient(transparent 26%, #0003 26% 34%, #0009 34% 39%,
+    #0003 39% 61%, black 61% 69%, transparent 69%);
+  opacity: calc(var(--pressure, 0) * .48);
+}
 
 /* Let the baselines appear first as the two lines settle into place. */
 .paged #cover[data-entry] h1 span { transform: translateY(var(--rise)) }

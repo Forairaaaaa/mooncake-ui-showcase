@@ -2,6 +2,7 @@ import { activateFigures } from './figures'
 import { readScenes } from './scenes'
 import { chapters } from './navigation/chapters'
 import { idle } from './motion/idle'
+import { printInk } from './motion/print-ink'
 import { sceneTransition } from './motion/transition'
 import { gamePlayer } from './runtime/deck'
 import { attachDevice } from './runtime/tab5'
@@ -46,6 +47,7 @@ chapters(main, scenes, {
   },
 })
 scenes.forEach(idle)
+printInk(main)
 
 // Keep text measurement out of the navigation bundle and off portrait covers.
 const stream = main.querySelector<HTMLElement>('.cover-stream')!

@@ -11,6 +11,15 @@
       history.scrollRestoration = 'manual'
       root.classList.add('paged', 'typesetting')
       root.style.backgroundColor = papers[location.hash] || 'white'
+      // WebKit can lay out a partly parsed spread before the script below.
+      const entryId = papers[location.hash] ? location.hash.slice(1) : 'cover'
+      const entryObserver = new MutationObserver(() => {
+        const section = document.getElementById(entryId)
+        if (!section) return
+        section.dataset.entry = ''
+        entryObserver.disconnect()
+      })
+      entryObserver.observe(root, {childList:true, subtree:true})
       // Keep native anchors available if the navigation bundle fails.
       document.addEventListener('DOMContentLoaded', () => {
         if (!root.classList.contains('enhanced')) root.classList.remove('paged')
@@ -30,7 +39,8 @@
       {
         const root = document.documentElement
         const pages = [...document.querySelectorAll('main > section')]
-        const index = Math.max(0, pages.findIndex(page => '#' + page.id === location.hash))
+        entryObserver.disconnect()
+        const index = Math.max(0, pages.findIndex(page => page.id === entryId))
         const page = pages[index]
         page.dataset.entry = ''
         document.querySelectorAll('.chapter-label span').forEach((label, i) => {
