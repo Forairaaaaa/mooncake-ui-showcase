@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="729.4px" height="579.4px" viewBox="-14.7 -14.7 729.4 579.4" fill="none" stroke="#414143" stroke-linecap="round" stroke-linejoin="round">
+<title>Lucy</title>
+<style>#hardware:target ~ [data-part="screen"]{display:none}</style>
+<g id="hardware" data-part="hardware">
+<g data-line="outline" stroke-width="2.716" opacity="0.99">
+<rect x="0" y="0" width="700" height="550" rx="8"/>
+</g>
+<g data-part="window-controls" stroke-width="1.43" opacity=".79"><circle cx="47" cy="43" r="27"/>
+<path d="M581 16h10M673 11l10 10m0-10-10 10"/>
+<rect x="627" y="11" width="10" height="10" rx=".8"/>
+<rect x="90" y="44" width="123" height="32" rx="8"/>
+<rect x="219" y="44" width="77" height="32" rx="8"/>
+<path d="M277 59l4 4 4-4"/>
+<rect x="302" y="44" width="93" height="32" rx="8"/>
+<path d="M376 59l4 4 4-4"/>
+<rect x="626" y="44" width="62" height="32" rx="8"/>
+<rect x="401" y="44" width="213" height="32" rx="8"/>
+<path d="M0 526H700"/>
+</g>
+<g data-part="labels" stroke="none" fill="#414143" font-family="Cascadia Code,Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace"><text x="354" y="20" font-size="12" text-anchor="middle" opacity="0.92" font-style="italic">Lucy Serial-Monitor</text><text x="151.5" y="64.5" font-size="12" text-anchor="middle" opacity="0.92">(ᗜ ‸ ᗜ)</text><text x="249.5" y="64.5" font-size="13" text-anchor="middle" opacity="0.92" font-style="italic">COM1</text><text x="340.5" y="64.5" font-size="13" text-anchor="middle" opacity="0.92" font-style="italic">115200</text><text x="657" y="64.5" font-size="13" text-anchor="middle" opacity="0.92" font-style="italic">SEND</text><text x="36" y="542" font-size="12" text-anchor="middle" opacity="0.92" font-style="italic">CLEAR</text><text x="688" y="542" font-size="12" text-anchor="end" opacity="0.92" font-style="italic">580 - 0</text>
+</g>
+</g>
+<g data-part="screen" data-display="serial" xml:space="preserve" font-family="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" stroke="none" fill="#414143" fill-opacity=".86" style="white-space:pre"><text x="18" y="129" font-size="15" text-anchor="start" opacity="0.92"> ______  __  __  ______  ______ ______ __  ______</text><text x="18" y="155" font-size="15" text-anchor="start" opacity="0.92">/\  ___\/\ \_\ \/\  __ \/\  == /\  == /\ \/\  ___\</text><text x="18" y="181" font-size="15" text-anchor="start" opacity="0.92">\ \ \___\ \  __ \ \  __ \ \  _-\ \  _-\ \ \ \  __\</text><text x="18" y="207" font-size="15" text-anchor="start" opacity="0.92"> \ \_____\ \_\ \_\ \_\ \_\ \_\  \ \_\  \ \_\ \_____\</text><text x="18" y="233" font-size="15" text-anchor="start" opacity="0.92">  \/_____/\/_/\/_/\/_/\/_/\/_/   \/_/   \/_/\/_____/</text><text x="18" y="259" font-size="15" text-anchor="start" opacity="0.92"> ______  ______  ______  ______</text><text x="18" y="285" font-size="15" text-anchor="start" opacity="0.92">/\  ___\/\  __ \/\  == \/\  ___\</text><text x="18" y="311" font-size="15" text-anchor="start" opacity="0.92">\ \ \___\ \ \/\ \ \  __&lt;\ \  __\</text><text x="18" y="337" font-size="15" text-anchor="start" opacity="0.92"> \ \_____\ \_____\ \_\ \_\ \_____\</text><text x="18" y="363" font-size="15" text-anchor="start" opacity="0.92">  \/_____/\/_____/\/_/ /_/\/_____/</text><text x="18" y="415" font-size="15" text-anchor="start" opacity="0.92">[ChappieCore] Hi!</text><text x="18" y="441" font-size="15" text-anchor="start" opacity="0.92">[ChappieCore] version: v1</text><text x="18" y="467" font-size="15" text-anchor="start" opacity="0.92">[ChappieCore] author: Forairaaaaa</text><text x="18" y="493" font-size="15" text-anchor="start" opacity="0.92">[ChappieCore] https://github.com/Forairaaaaa/Chappie-Core</text>
+</g>
+</svg>
