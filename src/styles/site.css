@@ -1,6 +1,7 @@
 * { box-sizing: border-box }
 :root {
   color: #242328;
+  --stack-red: #f56e6e;
   --display: 'Cormorant Garamond', Georgia, serif;
   --reading: 'Lora', Georgia, serif;
   --mast: max(2.75rem, calc(1.8rem + env(safe-area-inset-top)));
@@ -99,7 +100,6 @@ summary::-webkit-details-marker { display: none }
 details[open] svg { transform: rotate(180deg) }
 nav {
   --menu-paper: var(--paper, white);
-  --stack-red: #f56e6e;
   position: absolute;
   inset: 100% auto auto 50%;
   transform: translateX(-50%);
@@ -174,6 +174,7 @@ section {
   /* Lift the right side together, keeping the masthead clear on short screens. */
   --lift: clamp(0px, 50dvh - 16.75cqw - 52px, 4cqw);
   --overprint-opacity: .7;
+  --grain-color: var(--paper);
   container-type: inline-size;
   position: relative;
   --paper-x: 0px;
@@ -209,6 +210,7 @@ h1 span + span {
   right: calc(var(--edge) + var(--column) / 2);
   translate: 50% 0;
   font-size: .606em;
+  color: var(--stack-red);
 }
 /* The running copy bleeds to the trim even on a wider or taller screen. */
 .cover-stream {
@@ -225,7 +227,7 @@ h1 span + span {
   transform: translate(var(--paper-x), calc(var(--paper-y) + var(--rise) * .2));
 }
 .paged .cover-stream:has(> span) { opacity: 0 }
-.cover-stream i { font-weight: 700; color: #191819 }
+.cover-stream i { font-weight: 700; color: var(--stack-red) }
 .cover-stream > span { display: block; width: 68%; margin-bottom: 1.5em }
 .cover-stream:has(> span) > svg { display: none }
 .cover-stream > svg {
@@ -241,7 +243,7 @@ h1 span + span {
 .ipod-outline rect:first-child { stroke-width: .57 }
 .ipod-outline svg path { fill: currentColor }
 .stopwatch-outline > circle,
-.stopwatch-outline :is(.cap-a,.cap-b,.cap-power) { fill: white; stroke: #575757; stroke-width: .22; stroke-linejoin: round }
+.stopwatch-outline :is(.cap-a,.cap-b,.cap-power) { fill: var(--paper); stroke: #575757; stroke-width: .22; stroke-linejoin: round }
 .stopwatch-outline > circle:first-of-type { stroke-width: .34 }
 .screen-sketch {
   fill: none;
@@ -300,7 +302,8 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 [data-slot=Trail] .empty-frame text { transform: translate(8px, 5.5px) rotate(90deg) }
 [data-slot=Stack] .empty-frame text {
   text-anchor: middle;
-  transform: translate(58px, 31px) rotate(-45deg);
+  /* Offset the baseline equally on both axes to centre the ink on the diagonal. */
+  transform: translate(58px, 58px) rotate(-45deg);
 }
 /* Undo the wide frame's stretch to keep the letter proportions intact. */
 [data-slot=Flight] .empty-frame text {
@@ -508,7 +511,6 @@ main + .turn-target { z-index: 1 }
   .cover-games > [data-slot=Flight] { grid-column: 1 / -1 }
   /* The short portrait cover leaves less room next to the copy and folio. */
   @media (height <= 800px) {
-    [data-slot=Stack] .empty-frame text { transform: translate(58px, 41px) rotate(-45deg) }
     [data-slot=Flight] .empty-frame text { transform: translate(100px, 103px) scaleY(4.6) }
   }
   .system-type h1 { font-size: 13.8cqw }

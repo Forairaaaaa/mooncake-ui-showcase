@@ -140,6 +140,7 @@ test('cover excerpts keep the highlighted phrases together and inside the trim',
     expect(copy).toContain('The clock takes its cue')
     expect(copy).not.toMatch(/Tab5|Rachel|Phoebe|Arcade|Press blue|WatchFace/)
     const accents = rows.locator('i')
+    await expect(accents.first()).toHaveCSS('color','rgb(245, 110, 110)')
     const words = await accents.allTextContents()
     expect(words).toEqual(expect.arrayContaining(['three springs','a little crescent','twelve o’clock']))
     expect(words.join(' ')).not.toMatch(/iPod|Phoebe|Stopwatch/i)

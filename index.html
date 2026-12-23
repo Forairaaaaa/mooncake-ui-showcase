@@ -10,7 +10,7 @@
       const root = document.documentElement
       history.scrollRestoration = 'manual'
       root.classList.add('paged', 'typesetting')
-      root.style.backgroundColor = papers[location.hash] || 'white'
+      root.style.backgroundColor = papers[location.hash] || papers['#cover']
       // WebKit can lay out a partly parsed spread before the script below.
       const entryId = papers[location.hash] ? location.hash.slice(1) : 'cover'
       const entryObserver = new MutationObserver(() => {

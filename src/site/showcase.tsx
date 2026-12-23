@@ -51,6 +51,7 @@ export function renderShowcase(base: string) {
   const stories = loadStories()
   const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data)]
   const papers = Object.fromEntries(stories.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
+  papers['#cover'] = '#f6f6f6'
   const demos = {
     monica: 'demos/monica-' + revisions.monica + '/monica.js',
     phoebe: 'demos/phoebe-' + revisions.phoebe + '/phoebe.js',
@@ -66,7 +67,8 @@ export function renderShowcase(base: string) {
     <>
       <Masthead chapters={chapters} />
       <main data-games={demos.arcade}>
-        <section id="cover" data-title="Cover" tabIndex={-1} aria-labelledby="cover-title">
+        <section id="cover" data-title="Cover" tabIndex={-1} aria-labelledby="cover-title"
+          style={{'--paper': papers['#cover']}}>
           <a class="github" href="https://github.com/Forairaaaaa/mooncake-ui-showcase" target="_blank" rel="noopener noreferrer"
             aria-label="GitHub" title="Open the showcase repository in a new tab">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">

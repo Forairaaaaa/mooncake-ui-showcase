@@ -197,7 +197,7 @@ test('the cover frames share a baseline or wrap beneath the two squares', async 
   }
 })
 
-test('the empty game titles turn with their frames and bleed past the edges',async ({page})=>{
+test('Stack stays centred on the diagonal while Trail and Flight keep their edge placements',async ({page})=>{
   await page.setViewportSize({width:1440,height:900})
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
@@ -205,19 +205,24 @@ test('the empty game titles turn with their frames and bleed past the edges',asy
   const title = (name:string) => page.getByRole('button',{name:'Switch to '+name}).locator('text')
   const placement = (name:string) => title(name).evaluate((el:SVGTextElement)=>{
     const frame = el.closest('button')!.getBoundingClientRect()
+    const label = el.getBoundingClientRect()
     const matrix = el.getScreenCTM()!
     const first = el.getStartPositionOfChar(0).matrixTransform(matrix)
     const last = el.getEndPositionOfChar(el.getNumberOfChars()-1).matrixTransform(matrix)
     return {
       angle:Math.round(Math.atan2(last.y-first.y,last.x-first.x)*180/Math.PI),
-      above:el.getBoundingClientRect().top < frame.top,
+      centred:Math.abs(label.left + label.width/2 - frame.left - frame.width/2) < frame.width*.03 &&
+        Math.abs(label.top + label.height/2 - frame.top - frame.height/2) < frame.height*.03,
       pastCorner:last.x > frame.right && last.y > frame.bottom,
     }
   })
   expect(await placement('Trail')).toMatchObject({angle:90})
   expect(await placement('Flight')).toMatchObject({angle:0,pastCorner:true})
   await page.getByRole('button',{name:'Switch to Trail'}).click()
-  expect(await placement('Stack')).toMatchObject({angle:-45,above:true})
+  for (const [width,height] of [[1440,900],[390,844],[360,740]]) {
+    await page.setViewportSize({width,height})
+    expect(await placement('Stack')).toMatchObject({angle:-45,centred:true})
+  }
 })
 
 test('fallback type clears the masthead and the playable frame',async ({page})=>{

@@ -44,8 +44,8 @@ async function expectGrain(deck:Locator) {
       const layer = getComputedStyle(el,'::after')
       const line = getComputedStyle(document.querySelector('.cover-copy p')!,'::after')
       return {
-        same:layer.backgroundImage.startsWith('url(') && line.backgroundImage === layer.backgroundImage,
-        lineScale:parseFloat(line.backgroundSize) / parseFloat(layer.backgroundSize),
+        same:layer.maskImage.startsWith('url(') && line.maskImage === layer.maskImage,
+        lineScale:parseFloat(line.maskSize) / parseFloat(layer.maskSize),
         alpha:parseFloat(layer.opacity), events:layer.pointerEvents, motion:layer.animationName,
       }
     })
@@ -72,6 +72,19 @@ async function expectPalette(deck:Locator) {
   })
   expect(colors).toEqual({paper:[0,0,0,0],ink:true,accent:true})
 }
+
+test('the cover uses the game accent for showcase and one paper colour under the grain',async ({page})=>{
+  await page.goto('./')
+  const paper = 'rgb(246, 246, 246)'
+  const cover = page.locator('#cover')
+  await expect(cover).toHaveCSS('background-color',paper)
+  await expect(cover.locator('h1 span').first()).toHaveCSS('color','rgb(65, 65, 65)')
+  await expect(cover.locator('h1 span').last()).toHaveCSS('color','rgb(245, 110, 110)')
+  await expect(cover.locator('.board')).toHaveCSS('background-color',paper)
+  for (const layer of await cover.locator('.board, .cover-copy p, .cover-stream').all()) {
+    expect(await layer.evaluate(el=>getComputedStyle(el,'::after').backgroundColor)).toBe(paper)
+  }
+})
 
 test('the cover opens and returns to Stack after either other game',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
