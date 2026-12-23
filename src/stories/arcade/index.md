@@ -7,7 +7,7 @@ titleAlign: right
 heading: Stack, Trail and Bricks
 author: Forairaaaaa
 authorUrl: https://github.com/Forairaaaaa
-description: The three games from the cover, with a couple of notes on the graphics.
+description: Stack, Trail and Bricks, with a couple of notes on the graphics.
 lang: en
 theme: rose
 side: left

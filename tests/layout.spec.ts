@@ -6,20 +6,18 @@ for (const [width,height] of [[1920,1080],[1366,768],[360,800],[844,390]]) {
     await page.setViewportSize({width,height})
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.goto('./')
-    await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
+    await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
     await page.evaluate(() => document.fonts.ready)
     const save = (name: string) => page.screenshot({path:testInfo.outputPath(name+'.png')})
     await save('cover')
     if (width === 1920) {
-      const deck = (await page.locator('#cover .cards').boundingBox())!
-      expect(deck.width).toBeCloseTo(245,0)
-      expect(deck.x + deck.width/2).toBeCloseTo(589,0)
-      expect(deck.y + deck.height/2).toBeCloseTo(690,0)
-      await expect(page.locator('#cover .cards canvas')).toHaveAttribute('width','360')
+      const board = (await page.locator('.stack-board').boundingBox())!
+      expect(board.width).toBeCloseTo(300,0)
+      await expect(page.locator('.stack-board canvas')).toHaveAttribute('width','360')
       await expect(page.locator('.count')).toHaveCSS('font-size','14px')
     }
     await expect(page.locator('h1')).toBeInViewport({ratio:.99})
-    await expect(page.locator('#cover .cards')).toBeInViewport({ratio:.99})
+    await expect(page.locator('.stack-board')).toBeInViewport({ratio:.99})
     const cover = page.locator('#cover')
     expect(await cover.evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBeTruthy()
     await page.locator('summary').click()
@@ -142,42 +140,101 @@ test('the cover keeps the README line clear of both overprints',async ({page})=>
   }
 })
 
-test('the full card stack is centred in Arcade and on narrow covers',async ({page})=>{
+test('the cover frames share a baseline or wrap beneath the two squares', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
   await page.waitForSelector('.enhanced')
-  for (const id of ['cover','arcade']) {
-    if (id === 'arcade') {
-      await page.locator('summary').click()
-      await page.locator('nav a[href="#arcade"]').click()
+  await page.evaluate(() => document.fonts.ready)
+  const cover = page.locator('#cover')
+  const board = cover.locator('.stack-board')
+  await expect(board).toHaveAttribute('data-game','Stack')
+  const ink = await board.locator('.playfield').evaluate(el => getComputedStyle(el).borderColor)
+  const tint = await cover.locator('.overprint').first().evaluate(el=>getComputedStyle(el).opacity)
+  await expect(board.locator('.score')).toHaveCSS('text-align','center')
+  for (const frame of await cover.locator('.empty-frame').all()) {
+    await expect(frame).toHaveCSS('border-color',ink)
+    await expect(frame).toHaveCSS('opacity',tint)
+    await expect(frame.locator('.cross-frame')).toHaveCSS('opacity','1')
+    await expect(frame.locator('path')).toHaveCSS('stroke',ink)
+  }
+  await board.click()
+  for (const [width,height] of [
+    [320,480],[320,568],[390,844],[568,320],[844,390],[768,1024],[1024,1366],
+    [900,750],[1280,720],[1440,900],[1920,911],[2560,1080],
+  ]) {
+    await page.setViewportSize({width,height})
+    const [square,game,wide] = await cover.locator('.cover-games > *').evaluateAll(els =>
+      els.map(el => el.getBoundingClientRect().toJSON()))
+    for (const frame of [square,game]) {
+      expect(frame.width).toBeCloseTo(frame.height,0)
+      expect(frame.bottom).toBeCloseTo(game.bottom,0)
+      expect(frame.width).toBeCloseTo(game.width,0)
     }
-    const deck = page.locator('#'+id+' .deck')
-    for (const [width,height] of [[320,568],[390,844],[768,1024],[1440,900],[1920,1080]]) {
-      if (id === 'cover' && width >= 900) continue
-      await page.setViewportSize({width,height})
-      const box = await deck.evaluate(el=>{
-        const front = el.getBoundingClientRect()
-        const col = el.parentElement!.getBoundingClientRect()
-        const edges = Array.from(el.querySelectorAll('.board'),n=>n.getBoundingClientRect())
-        const mid = (Math.min(...edges.map(b=>b.left)) + Math.max(...edges.map(b=>b.right)))/2
-        return {width:front.width, col:col.width, offset:mid - col.left - col.width/2}
-      })
-      const target = id === 'cover' ? Math.max(164,Math.min(.468*width,.288*height,259.2))
-        : Math.min(.522*box.col,.423*height,417.6)
-      expect(box.width).toBeCloseTo(target,0)
-      expect(Math.abs(box.offset)).toBeLessThan(1.1)
-      const switchWidth = await deck.locator('.switch').evaluate((el:HTMLElement)=>el.offsetWidth)
-      expect(switchWidth).toBeGreaterThanOrEqual(44)
-      const guideLeft = await deck.evaluate(el=>{
-        const root = document.documentElement
-        root.style.fontSize = '200%'
-        const left = Math.min(...Array.from(el.querySelectorAll('.key-map,.takeover'),
-          node=>node.getBoundingClientRect().left))
-        root.style.fontSize = ''
-        return left
-      })
-      expect(guideLeft).toBeGreaterThan(0)
+    expect(square.right).toBeLessThan(game.left)
+    expect(wide.width).toBeGreaterThan(wide.height * 4)
+    if (width / height >= 1.2) {
+      expect(square.left).toBeGreaterThan(width * .2)
+      expect(game.right).toBeLessThan(wide.left)
+      expect(wide.bottom).toBeCloseTo(game.bottom,0)
+    } else {
+      expect(wide.left).toBeCloseTo(square.left,0)
+      expect(wide.right).toBeCloseTo(game.right,0)
+      const controls = (await cover.locator('.stack-controls').boundingBox())!
+      expect(wide.top).toBeGreaterThan(controls.y + controls.height)
     }
+    for (const selector of ['.cover-games','.stack-controls','h1 span:first-child','h1 span:last-child']) {
+      await expect(cover.locator(selector)).toBeInViewport({ratio:.99})
+    }
+    expect(await cover.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+  }
+})
+
+test('fallback type clears the masthead and the playable frame',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.route('**/*.woff2',route=>route.abort())
+  await page.goto('./')
+  await page.evaluate(()=>document.documentElement.classList.add('system-type'))
+  for (const [width,height] of [[320,480],[375,330],[390,844],[844,390],[1440,900]]) {
+    await page.setViewportSize({width,height})
+    const area = async (selector:string) => (await page.locator(selector).boundingBox())!
+    const header = await area('header')
+    const title = await area('h1 span:first-child')
+    const subtitle = await area('h1 span:last-child')
+    const stack = await area('.stack-board')
+    expect(title.x).toBeGreaterThan(0)
+    expect(title.y).toBeGreaterThan(header.y + header.height)
+    expect(subtitle.y + subtitle.height < stack.y || subtitle.x > stack.x + stack.width).toBe(true)
+  }
+})
+
+test('the full card stack is centred in Arcade',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#arcade')
+  await page.waitForSelector('.enhanced')
+  const deck = page.locator('#arcade .deck')
+  for (const [width,height] of [[320,568],[390,844],[768,1024],[1440,900],[1920,1080]]) {
+    await page.setViewportSize({width,height})
+    const box = await deck.evaluate(el=>{
+      const front = el.getBoundingClientRect()
+      const col = el.parentElement!.getBoundingClientRect()
+      const edges = Array.from(el.querySelectorAll('.board'),n=>n.getBoundingClientRect())
+      const mid = (Math.min(...edges.map(b=>b.left)) + Math.max(...edges.map(b=>b.right)))/2
+      return {width:front.width, col:col.width, offset:mid - col.left - col.width/2}
+    })
+    const target = Math.min(.522*box.col,.423*height,417.6)
+    expect(box.width).toBeCloseTo(target,0)
+    expect(Math.abs(box.offset)).toBeLessThan(1.1)
+    const switchWidth = await deck.locator('.switch').evaluate((el:HTMLElement)=>el.offsetWidth)
+    expect(switchWidth).toBeGreaterThanOrEqual(44)
+    const guideLeft = await deck.evaluate(el=>{
+      const root = document.documentElement
+      root.style.fontSize = '200%'
+      const left = Math.min(...Array.from(el.querySelectorAll('.key-map,.takeover'),
+        node=>node.getBoundingClientRect().left))
+      root.style.fontSize = ''
+      return left
+    })
+    expect(guideLeft).toBeGreaterThan(0)
   }
 })
 

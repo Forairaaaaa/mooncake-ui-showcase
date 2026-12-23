@@ -141,7 +141,7 @@ nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
 .count[data-hit] svg { opacity: 1 }
 .count[data-hit] path {
   stroke-dasharray: .5;
-  animation: number-marks 260ms ease-out both;
+  animation: hit-marks 260ms ease-out both;
 }
 .count[data-hit] path + path { animation-delay: 34ms }
 @keyframes number-hit {
@@ -149,7 +149,8 @@ nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
   22% { transform: translateY(2px) scale(1.12,.92) }
   55% { transform: translateY(-1px) scale(.98,1.07) }
 }
-@keyframes number-marks {
+/* The page number and the game hints give each outward stroke half a path unit. */
+@keyframes hit-marks {
   from { opacity: 0; stroke-dashoffset: .5 }
   22% { opacity: 1; stroke-dashoffset: .12 }
   72% { opacity: 1 }
@@ -165,6 +166,13 @@ section {
 .composition {
   width: min(100%, 208.333dvh);
   aspect-ratio: 25/12;
+  /* Reserve the left margin for a future text column. The subtitle, copy
+     and wide frame all share the last column of this spread. */
+  --square: 15.625cqw;
+  --gutter: 2.75cqw;
+  --column: 28cqw;
+  --edge: 7.5cqw;
+  --overprint-opacity: .7;
   container-type: inline-size;
   position: relative;
   --paper-x: 0px;
@@ -172,25 +180,47 @@ section {
 }
 .composition, [data-demo=arcade] .deck {
   --ink-grain: url('./ink-grain.png?inline');
-  --grain-size: 256px 128px;
+  --grain-size: 256px;
 }
 @media (resolution >= 1.5dppx) {
-  .composition, [data-demo=arcade] .deck { --grain-size: 128px 64px }
+  .composition, [data-demo=arcade] .deck { --grain-size: 128px }
 }
-.composition > :is(h1,.deck) { transform: translate(var(--paper-x), var(--paper-y)) }
+.composition > :is(h1,.cover-games) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {
   position: absolute;
-  inset: 6.3cqw 8.5% auto;
-  font: 700 15.2cqw / 1.17 var(--display);
+  inset: 0;
+  font: 700 13.25cqw/1 var(--display);
   color: #414141;
   white-space: nowrap;
 }
-h1 span { display: block }
+h1 span { position: absolute; right: var(--edge) }
+h1 span:first-child { top: 7.25cqw }
 h1 span + span {
-  text-align: right;
-  font-size: .645em;
-  margin: 2.25cqw 9.75cqw 0 0;
+  top: 20.85cqw;
+  right: calc(var(--edge) + var(--column) / 2);
+  translate: 50% 0;
+  font-size: .606em;
 }
+.cover-games {
+  --ink: #414141;
+  color: var(--ink);
+  position: absolute;
+  right: var(--edge);
+  bottom: 9.625cqw;
+  display: grid;
+  grid-template-columns: var(--square) var(--square) var(--column);
+  gap: var(--gutter);
+  align-items: end;
+}
+.empty-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  opacity: var(--overprint-opacity);
+}
+.empty-frame .cross-frame { opacity: 1 }
+.empty-frame:last-child { aspect-ratio: 4.6 }
 @property --rise {
   syntax: '<percentage>';
   inherits: false;
@@ -198,34 +228,45 @@ h1 span + span {
 }
 .cover-copy {
   position: absolute;
-  left: 51.8%;
-  width: 40%;
-  top: 25.75cqw;
-  translate: 0 -50%;
+  right: var(--edge);
+  width: var(--column);
+  top: calc(19.65cqw - var(--bleed));
   /* A subpixel step blends neighbouring grains into each other. Keep the
      same reveal and paper motion as the heading, quantised only here. */
   transform: translate(var(--paper-x), calc(var(--paper-y) + var(--rise)));
   transform: translate(round(nearest, var(--paper-x), var(--pixel, 1px)),
     round(nearest, calc(var(--paper-y) + var(--rise)), var(--pixel, 1px)));
-  font-size: 1.08cqw;
+  font-size: .82cqw;
   line-height: 1;
   color: #191819;
   text-align: center;
   white-space: nowrap;
-  /* Let the grain extend beyond the tight line boxes, including the g in rendering. */
   --bleed: max(.25em, 3px);
   padding-block: var(--bleed);
+}
+.cover-copy p {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  margin: .15em 0 5.7em 12%;
+  font-size: 1.15em;
+  line-height: 1.5;
+}
+/* The two narrow bands of overprinted fragments frame the word “showcase”. */
+.overprint {
+  position: relative;
+  height: 2em;
+  opacity: var(--overprint-opacity);
   mask-image: linear-gradient(black, black), var(--ink-grain);
   mask-size: 100% 100%, var(--grain-size);
   mask-composite: subtract;
+  /* Let the mask extend past the line box for descenders. */
+  mask-clip: no-clip;
 }
-.cover-copy p { margin: 0; font-size: clamp(1em, 12px, 1.7cqw); line-height: 1.5 }
-/* Confine the overlaps to the two bands flanking the readable line. */
-.overprint { position: relative; height: 2em; opacity: .66 }
 .overprint span { position: absolute; left: 50%; translate: -50% 0 }
 .overprint:first-child span:nth-child(1) { top: 0; font-size: .93em }
 .overprint:first-child span:nth-child(2) { bottom: 0; left: 57%; font-size: .85em }
-.overprint:first-child span:nth-child(3) { top: 13%; left: 26%; font-size: .83em }
+.overprint:first-child span:nth-child(3) { top: 13%; left: 32%; font-size: .83em }
 .overprint:first-child span:nth-child(4) { top: 34%; left: 47%; font-size: 1.12em; letter-spacing: .07em }
 .overprint:last-child span:nth-child(1) { top: 0; left: 53%; font-size: 1.12em }
 .overprint:last-child span:nth-child(2) { top: 18%; left: 38%; font-size: .85em }
@@ -239,17 +280,17 @@ h1 span + span {
   animation: title-enter 1080ms cubic-bezier(.34, .46, .28, 1) backwards;
 }
 .paged #cover[data-entry] :is(h1 span + span, .cover-copy) { animation-delay: 130ms }
-.paged #cover[data-entry] .faces {
-  animation: deck-enter 460ms cubic-bezier(.24, .43, .2, 1) 850ms backwards;
+.paged #cover[data-entry] .cover-games {
+  animation: frames-enter 460ms ease-out 600ms backwards;
 }
-.typesetting #cover[data-entry] :is(h1 span, .cover-copy, .faces) { animation-play-state: paused }
+.typesetting #cover[data-entry] :is(h1 span, .cover-copy, .cover-games) { animation-play-state: paused }
 @keyframes title-enter {
   from { --rise: -20%; clip-path: inset(100% -.1em 0) }
   to { --rise: 0%; clip-path: inset(0 -.1em 0) }
 }
-@keyframes deck-enter {
-  from { opacity: 0; translate: 0 9%; scale: .84 }
-  to { opacity: 1; translate: 0 0; scale: 1 }
+@keyframes frames-enter {
+  from { opacity: 0 }
+  to { opacity: 1 }
 }
 
 /* The initial layout and the interactive layout share the same geometry. */
@@ -260,7 +301,8 @@ h1 span + span {
   --display: Georgia, serif;
   --reading: Georgia, serif;
 }
-.system-type h1 { font-size: 12cqw; line-height: 1.48 }
+.system-type h1 { font-size: 9.5cqw; line-height: 1.4 }
+.system-type h1 span + span { font-size: .56em; top: 22.25cqw; line-height: 1.17 }
 .system-type .count { font-family: Georgia, serif }
 html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 .paged section {
@@ -273,7 +315,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   scroll-padding-block: 4rem;
 }
 .paged section::-webkit-scrollbar { display: none }
-.paged section[hidden], html:not(.paged) :is(.deck,.count,.device-anchor) { display: none }
+.paged section[hidden], html:not(.paged) :is(.deck,.stack-controls,.count,.device-anchor) { display: none }
 /* Keep the restored reading offset while the incoming layers move. */
 .enhanced main[inert] section, .enhanced section[inert] {
   overflow-y: hidden;
@@ -285,34 +327,39 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 main + .turn-target { z-index: 1 }
 @media (width < 900px) and (aspect-ratio < 6/5) {
   :root { --corner-x: calc(3vw + 24px) }
-  :where(#cover) { display: block }
-  .composition {
-    --copy-size: min(4.15cqw, 1.125rem);
-    --first-line: min(20cqw, 8.8rem);
-    aspect-ratio: auto;
-    display: grid;
-    grid-template-columns: 100%;
-    justify-items: center;
-    align-content: center;
-    width: 100%;
-    padding: max(12dvh, 80px) 6% 88px;
-    min-height: 100dvh;
-    gap: clamp(35px, 8dvh, 96px);
-  }
-  h1, .cover-copy { position: static; grid-area: 1 / 1; width: 100% }
-  h1 { font-size: min(17cqw, 7.5rem) }
-  h1 span:first-child { line-height: var(--first-line) }
-  h1 span + span { margin: calc(5.5 * var(--copy-size)) 0 0; font-size: .8em }
-  .cover-copy {
-    align-self: start;
-    margin-block: calc(var(--first-line) - var(--bleed)) calc(-1 * var(--bleed));
-    translate: none;
-    font-size: var(--copy-size);
-  }
-  .overprint { overflow-x: clip }
-  .overprint span { scale: .75 }
-  .system-type h1 { font-size: min(13cqw, 6rem) }
   .count { bottom: var(--foot); font-size: .8125rem }
+}
+@media (aspect-ratio < 6/5) and (height >= 480px) {
+  .composition {
+    /* Keep at least 52px clear at either end for the fixed masthead and folio. */
+    width: min(88vw, 59dvh, (100dvh - 104px) / 1.5, 44rem);
+    aspect-ratio: 1 / 1.5;
+    --edge: 0px;
+    --column: 100cqw;
+    --gutter: 5cqw;
+    --square: 47.5cqw;
+  }
+  h1 { font-size: 19cqw }
+  h1 span:first-child { top: 0 }
+  h1 span + span {
+    top: 30cqw;
+    right: 0;
+    translate: none;
+    font-size: .91em;
+  }
+  .cover-copy {
+    top: calc(18cqw - var(--bleed));
+    font-size: 3.15cqw;
+  }
+  .cover-copy p { margin: .15em 0 4.5em }
+  .cover-games {
+    bottom: 0;
+    grid-template-columns: repeat(2, var(--square));
+    row-gap: max(15cqw, 68px);
+  }
+  .empty-frame:last-child { grid-column: 1 / -1; aspect-ratio: 5.5 }
+  .system-type h1 { font-size: 13.8cqw }
+  .system-type h1 span + span { top: 30cqw; font-size: .91em; line-height: 1.4 }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }

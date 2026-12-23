@@ -153,7 +153,8 @@ function floatDevice(panel: HTMLElement, device: HTMLElement, placeholder: HTMLE
 
 export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
-  const deck = root.querySelector<HTMLElement>('.deck')
+  const stack = panel.querySelector<HTMLElement>('.stack-game')
+  const deck = stack ?? root.querySelector<HTMLElement>('.deck')
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')
   if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
@@ -168,6 +169,7 @@ export function idle({root, panel}: Scene) {
   }
   function sync() {
     if (reduced.matches || root.hidden) return stop()
+    if (stack && !stack.matches('[data-state=auto], [data-state=manual]')) return stop()
     gsap.ticker.remove(tick)
     // Keep the visible shells floating independently of the simulators.
     if (document.hidden) {
@@ -179,6 +181,7 @@ export function idle({root, panel}: Scene) {
   }
   const observer = new MutationObserver(sync)
   observer.observe(root,{attributes:true,attributeFilter:['hidden']})
+  if (stack) observer.observe(stack,{attributes:true,attributeFilter:['data-state']})
   reduced.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   sync()

@@ -1,10 +1,5 @@
-.composition, [data-demo=arcade] .device-anchor { --fan-step: 10.55% }
 .deck {
   --ink: #414141;
-  position: absolute;
-  top: calc(50% + 1.46cqw);
-  left: 24.3%;
-  width: 12.75%;
   font-size: clamp(.75rem, .82cqw, 1rem);
   text-align: center;
 }
@@ -17,8 +12,10 @@
   container-type: inline-size;
 }
 .cards:active { cursor: grabbing }
-.cards, .switch { -webkit-tap-highlight-color: transparent }
-.cards:focus, .switch:focus { outline: none }
+:is(.cards, .switch, .stack-controls button) {
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
 .faces, .board {
   position: absolute;
   inset: 0;
@@ -33,129 +30,15 @@
   outline: 1px solid #aaa;
   outline-offset: -1px;
 }
-[data-layer=panel]:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
+.device-anchor:not([data-started]) :is(.playfield, .key-hint) { visibility: hidden }
 .playfield {
   position: absolute;
   inset: 3.125%;
   container-type: inline-size;
 }
 .playfield canvas { display: block; width: 100%; height: 100% }
-/* The recessed edge travels with the controls. Keep the two backs straight. */
-.composition .board[data-depth="0"] {
-  background: none;
-  outline: none;
-}
-.card-shell {
-  position: absolute;
-  z-index: -1;
-  left: .5px;
-  bottom: .5px;
-  width: calc(100% - 1px);
-  overflow: visible;
-  fill: white;
-  stroke: #aaa;
-}
-/* Leave the bottom quarter of the cover card for the controls. The game
-   keeps its square pixels and the score stays with the preview column. */
-.composition .playfield {
-  inset: 1.25% 13.25% auto;
-  aspect-ratio: 1;
-}
-.gamepad {
-  /* AGB-001 front view. The two groups share a centreline. Each round
-     key is half a cross wide, with the pair rising 3.1 units over 8.8. */
-  --inset: 14.25cqw;
-  --key-size: 6.4cqw;
-  --arm: 4.45cqw;
-  position: absolute;
-  inset: 75% 0 0;
-  color: color-mix(in srgb, var(--ink) 56%, white);
-}
-.gamepad::before {
-  content: '';
-  position: absolute;
-  inset: 0 8% auto;
-  height: max(1px, .56cqw);
-  background: #ddd;
-}
-.gamepad button {
-  position: absolute;
-  min-width: 0;
-  min-height: 0;
-  touch-action: none;
-  pointer-events: auto;
-  outline: none;
-}
-.gamepad button:disabled { cursor: default }
-.gamepad button::before, .dpad::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  background: currentColor;
-  transition: scale .12s ease-out, background-color .12s ease-out;
-}
-/* Four triangular targets share one silhouette. The invisible corners
-   extend the hit area beyond the printed arms. */
-.dpad {
-  position: absolute;
-  top: 50%;
-  left: var(--inset);
-  translate: -50% -50%;
-  width: clamp(25cqw, 48px, 29cqw);
-  aspect-ratio: 1;
-}
-.dpad button {
-  inset: 0 0 auto;
-  width: 100%;
-  height: 50%;
-  transform-origin: center bottom;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-.dpad button::before {
-  bottom: 0;
-  translate: -50% 0;
-  width: var(--arm);
-  height: var(--key-size);
-  border-radius: .65cqw .65cqw 0 0;
-  transform-origin: center bottom;
-}
-.dpad::after {
-  top: 50%;
-  translate: -50% -50%;
-  width: var(--arm);
-  aspect-ratio: 1;
-  pointer-events: none;
-}
-/* Let the two hit areas meet halfway between the printed buttons. */
-.gamepad > button {
-  top: 0;
-  width: min(var(--inset), max(24px, 12cqw));
-  height: 100%;
-}
-.action-b { right: var(--inset) }
-.action-a { left: calc(100% - var(--inset)) }
-.gamepad > button::before {
-  translate: -50% -50%;
-  width: var(--key-size);
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
-.gamepad .action-b::before { left: calc(100% - 4.4cqw); top: calc(50% + 1.55cqw) }
-.gamepad .action-a::before { left: 4.4cqw; top: calc(50% - 1.55cqw) }
-@media (hover:hover) {
-  .gamepad button:enabled:hover::before { scale: 1.1 }
-}
-.gamepad button:focus-visible::before { outline: 2px solid #6551b2; outline-offset: 1px }
-.gamepad button:enabled:is(:active, [data-down])::before {
-  scale: .83;
-  background: var(--ink);
-  transition-duration: 45ms;
-}
-@media (prefers-reduced-motion:reduce) {
-  .gamepad button::before { transition: none }
-}
-/* A lighter pass of the overprint grain travels with each card. */
-.board::after {
+/* Use the same grain tile, slightly coarser on the cover line. */
+.board::after, .cover-copy p::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -164,19 +47,19 @@
   background: var(--ink-grain) 0 0 / var(--grain-size);
   opacity: .25;
 }
-/* Stop the grain just above the open edge. */
-.composition .board[data-depth="0"]::after { bottom: 5.55% }
 @media (resolution >= 1.5dppx) {
   .board::after { opacity: .32 }
+}
+.cover-copy p::after {
+  background-size: calc(var(--grain-size) * 1.3);
+  image-rendering: pixelated;
+  opacity: .42;
 }
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
-[data-moving=drag] .card-shell {
-  filter: drop-shadow(0 2.5cqw 2.5cqw rgb(0 0 0 / 6%));
-}
 /* The score shares the preview's centerline at 315 on the 360px board. */
-[data-face="1"] .score, .deck:not([data-state=auto],[data-state=manual]) .score { display: none }
+[data-face="1"] .score, [data-face]:not([data-state=auto],[data-state=manual]) .score { display: none }
 .score {
   position: absolute;
   left: 75%;
@@ -187,10 +70,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-[data-started] [data-starting] .score, .deck[data-started][data-starting] .score {
+[data-started] [data-starting] .score {
   animation: score-in .4s .4s both;
 }
-.deck[data-started][data-starting=waiting] .score { animation-play-state: paused }
+[data-started] [data-starting=waiting] .score { animation-play-state: paused }
 @keyframes score-in {
   from { opacity: 0; scale: .6 }
   52% { opacity: 1; scale: 1.12 }
@@ -215,13 +98,22 @@
   font: italic 700 max(5.556cqw, clamp(11px, .6875rem, 7cqw))/1.1 var(--reading);
 }
 .hint-rays {
+  --start: 48ms;
   position: absolute;
-  right: 117%;
-  top: 50%;
+  right: 100%;
+  width: clamp(24px, 10.5cqw, 38px);
   translate: 0 -50%;
-  width: 29%;
-  opacity: 0;
+  pointer-events: none;
 }
+.hint-rays path { opacity: 0; stroke-dasharray: .5 }
+[data-state=manual] .hint-rays path {
+  animation: hit-marks 340ms ease-out var(--start) backwards;
+}
+[data-state=manual] .hint-rays path:nth-child(2) { animation-delay: calc(var(--start) + 34ms) }
+[data-state=manual] .hint-rays path:nth-child(3) { animation-delay: calc(var(--start) + 64ms) }
+/* Anchor the fan at A, including when Bricks pulls the two keys together. */
+.deck .hint-rays { top: calc(100% * 26 / 88) }
+[data-face="2"] .hint-rays { top: 20%; right: calc(100% * 43 / 52) }
 @media (width < 700px), (width < 960px) and (height < 540px) {
   .takeover {
     right: 60%;
@@ -229,10 +121,6 @@
     width: 3.75em;
     text-wrap: balance;
   }
-  .hint-rays { right: 110%; width: 22% }
-}
-@media (width < 380px) {
-  .hint-rays { right: 104%; width: 17% }
 }
 .key-map { display: block; width: 100%; overflow: visible }
 .key-map text { font: 700 11px var(--reading) }
@@ -264,19 +152,8 @@
   outline-color: currentColor;
   text-decoration: underline;
 }
-@media (width < 960px) and (aspect-ratio >= 6/5) {
-  .deck { width: 16%; left: 20% }
-}
-@media (width < 900px) and (aspect-ratio < 6/5) {
-  .deck {
-    position: relative;
-    inset: auto;
-    width: min(46.8vw, 28.8dvh, 16.2rem);
-    min-width: 164px;
-    translate: calc(-1 * var(--fan-step)) 0;
-  }
-}
 [data-demo=arcade] .device-anchor {
+  --fan-step: 10.55%;
   --panel-width: min(52.2%, 42.3dvh, 26.1rem);
 }
 [data-demo=arcade] .panel-placeholder { margin-inline: calc(-1 * var(--fan-step)) }
@@ -287,4 +164,73 @@
   min-width: 0;
   /* Centre all three cards in the column, including the exposed edges. */
   translate: calc(-1 * var(--fan-step)) 0;
+}
+
+/* The playfield and key hint share the same moving card as in Arcade. */
+.stack-game { position: relative; text-align: center }
+.stack-board, .stack-board:active { cursor: pointer; border-radius: 0 }
+.stack-board .board { transform: none; outline: none }
+.stack-board .board::after { inset: 1px }
+.stack-board .playfield {
+  inset: 0;
+  border: 1px solid currentColor;
+}
+.stack-game:not([data-state=manual]) .stack-controls { display: none }
+.stack-controls {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+}
+/* The key map spans 116 units on the playfield's 360-unit scale. */
+.stack-controls .key-hint {
+  position: relative;
+  inset: auto;
+  width: clamp(74px, 100cqw * 116 / 360, 124px);
+  visibility: hidden;
+  margin-top: clamp(5px, 3cqw, 12px);
+}
+.stack-controls .hint-rays {
+  top: calc(100% * 26 / 34);
+  width: clamp(27px, 14cqw, 36px);
+}
+.stack-controls .hint-rays + .hint-rays {
+  --start: 64ms;
+  left: 100%;
+  right: auto;
+  scale: -1 1;
+}
+.stack-controls [data-code] { cursor: pointer; pointer-events: auto }
+.stack-controls [data-code]:not([data-down]):hover rect { fill-opacity: .35 }
+.stack-controls button {
+  display: none;
+  place-items: center;
+  touch-action: none;
+  pointer-events: auto;
+}
+.stack-controls button svg { width: clamp(14px, 6cqw, 18px) }
+.stack-controls button:is(:hover, :focus-visible, [data-down]) { color: #c34040 }
+.stack-controls button[data-down] svg { scale: .85 }
+@media (prefers-reduced-motion:reduce) {
+  .stack-controls .key-hint { visibility: visible; opacity: 1 }
+}
+@media (pointer:coarse) {
+  .stack-controls {
+    display: flex;
+  }
+  .stack-controls .key-map { display: none }
+  .stack-controls button {
+    display: grid;
+    min-width: clamp(32px, 25cqw, 44px);
+  }
+  .stack-controls .key-hint {
+    position: absolute;
+    /* The first and last icons are centred one eighth of the way in. */
+    inset: 0 calc(12.5% - 5px);
+    width: auto;
+    margin-top: 0;
+    pointer-events: none;
+  }
+  .stack-controls .hint-rays { top: 50%; width: 25px }
 }

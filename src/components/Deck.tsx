@@ -8,76 +8,70 @@ const keycaps = [
   ['ArrowLeft', 0, 72, -90], ['ArrowDown', 18, 72, 180], ['ArrowRight', 36, 72, 90],
 ] as const
 
-function Gamepad() {
+export function Playfield() {
   return (
-    <div class="gamepad" role="group" aria-label="Game controls" inert>
-      <svg class="card-shell" aria-hidden="true" viewBox="0 0 360 360">
-        <path vector-effect="non-scaling-stroke"
-          d="M20 0H340A20 20 0 0 1 360 20V340A20 20 0 0 1 340 360H260
-             Q254 360 251 355L246 346Q243 341 237 341H123
-             Q117 341 114 346L109 355Q106 360 100 360H20
-             A20 20 0 0 1 0 340V20A20 20 0 0 1 20 0Z"/>
+    <span class="playfield" aria-hidden="true">
+      <canvas width="360" height="360"></canvas>
+      <strong class="score">000</strong>
+    </span>
+  )
+}
+
+function HintRays({right = false}: {right?: boolean}) {
+  // Lead with the long stroke. The two shorter ones answer in a different
+  // order on the other side of the cover.
+  const strokes = right
+    ? ['M22 16H7', 'M24 23l-11 5', 'M23 10l-9 -6']
+    : ['M22 16H6', 'M24 9l-11 -6', 'M24 22l-9 6']
+  return (
+    <svg class="hint-rays" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      {strokes.map(d => <path pathLength=".5" d={d}/>)}
+    </svg>
+  )
+}
+
+export function KeyHint({cover = false}: {cover?: boolean}) {
+  return (
+    <div class="key-hint" aria-hidden="true">
+      {!cover && <span class="takeover">Over to You!</span>}
+      <HintRays/>
+      {cover && <HintRays right/>}
+      <svg class="key-map" viewBox={cover ? '0 0 116 34' : '0 0 52 88'} fill="currentColor">
+        {keycaps.map(([code,x,y,angle]) => (
+          <g transform={cover && angle !== undefined
+            ? `translate(${x+64} ${y-54})` : `translate(${x} ${y})`}>
+            <g data-code={code}>
+              <rect width="16" height="16" rx="3" fill-opacity=".17" />
+              {angle === undefined ? (
+                <text x="8" y="12" text-anchor="middle">{code.slice(-1)}</text>
+              ) : (
+                <path transform={`rotate(${angle} 8 8)`} d="M8 12.4V4.8 M4.8 8 8 4.8 11.2 8"
+                  fill="none" stroke="currentColor" stroke-width="1.5"
+                  stroke-linejoin="round" stroke-linecap="round" />
+              )}
+            </g>
+          </g>
+        ))}
       </svg>
-      <div class="dpad">
-        {['Up','Right','Down','Left'].map((direction,i) =>
-          <button type="button" aria-label={direction} aria-keyshortcuts={'Arrow'+direction}
-            style={{rotate: i * 90 + 'deg'}}/>)}
-      </div>
-      <button type="button" class="action-b" aria-label="B"/>
-      <button type="button" class="action-a" aria-label="A"/>
     </div>
   )
 }
 
-function Playfield({cover}: {cover: boolean}) {
-  return (
-    <>
-      <div class="playfield" aria-hidden="true">
-        <canvas width="360" height="360"></canvas>
-        <strong class="score">000</strong>
-      </div>
-      {cover && <Gamepad/>}
-      <div class="key-hint" aria-hidden="true">
-        <span class="takeover">Over to You!</span>
-        <svg class="hint-rays" viewBox="0 0 18 56" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-          <path d="M5 4l10 6 M2 29l11-1 M7 52l9-7" />
-        </svg>
-        <svg class="key-map" viewBox="0 0 52 88" fill="currentColor">
-          {keycaps.map(([code,x,y,angle]) => (
-            <g transform={`translate(${x} ${y})`}>
-              <g data-code={code}>
-                <rect width="16" height="16" rx="3" fill-opacity=".17" />
-                {angle === undefined ? (
-                  <text x="8" y="12" text-anchor="middle">{code.slice(-1)}</text>
-                ) : (
-                  <path transform={`rotate(${angle} 8 8)`} d="M8 12.4V4.8 M4.8 8 8 4.8 11.2 8"
-                    fill="none" stroke="currentColor" stroke-width="1.5"
-                    stroke-linejoin="round" stroke-linecap="round" />
-                )}
-              </g>
-            </g>
-          ))}
-        </svg>
-      </div>
-    </>
-  )
-}
-
 interface Props {
-  first?: typeof games[number]['name']
-  chapter?: string
+  first: typeof games[number]['name']
+  chapter: string
 }
 
-export function Deck({first = 'Stack', chapter}: Props) {
-  const hint = chapter ? chapter + '-hint' : 'hint'
+export function Deck({first, chapter}: Props) {
+  const hint = chapter + '-hint'
   const front = games.findIndex(game => game.name === first)
   return (
-    <div class="deck" data-layer={chapter ? undefined : 'panel'}
+    <div class="deck"
       data-face={front} data-state="loading">
       <div class="cards" role="group" aria-label={first} aria-describedby={hint} tabIndex={0}>
         <div class="faces">
           {games.map((game,i) => <div class="board" data-depth={(i - front + games.length) % games.length}>
-            {game.name === first && <Playfield cover={!chapter}/>}
+            {game.name === first && <><Playfield/><KeyHint/></>}
           </div>)}
         </div>
       </div>

@@ -1,39 +1,31 @@
 import { test, expect } from '@playwright/test'
 
-test('the opening title leads the deck once, then only the game replays',async ({page})=>{
+test('the title leads the fixed frames once, then only the game replays',async ({page})=>{
   await page.addInitScript(()=>{
     const starts: string[] = []
     Object.assign(window,{starts})
     document.addEventListener('animationstart',e=>{
-      if (e.animationName === 'title-enter' || e.animationName === 'deck-enter') starts.push(e.animationName)
+      if (e.animationName === 'title-enter' || e.animationName === 'frames-enter') starts.push(e.animationName)
     })
   })
   await page.goto('./')
-  const deck = page.locator('#cover .deck')
+  const frames = page.locator('.cover-games')
+  const game = page.locator('.stack-game')
   const starts = () => page.evaluate(() => (window as unknown as {starts:string[]}).starts)
-  await expect(deck).toHaveAttribute('data-starting','waiting')
-  await expect(deck.locator('.faces')).toHaveCSS('opacity','0')
-  await expect(deck.locator('.score')).toHaveCSS('animation-play-state','paused')
-  const pop = await deck.locator('.faces').evaluate(async faces=>{
-    const frames = []
-    const [entrance] = faces.getAnimations()
-    while (entrance?.playState === 'running') {
-      const style = getComputedStyle(faces)
-      frames.push({scale: Number(style.scale), y: parseFloat(style.translate.split(' ')[1] ?? '0')})
-      await new Promise(requestAnimationFrame)
-    }
-    return frames
-  })
-  expect(new Set(pop.map(f=>f.scale)).size).toBeGreaterThan(5)
-  expect(pop.every((f,i)=>f.scale <= 1 && f.y >= 0 &&
-    (!i || (f.scale >= pop[i-1].scale && f.y <= pop[i-1].y)))).toBe(true)
-  await expect(deck).not.toHaveAttribute('data-starting',/.*/)
-  const sequence = ['title-enter','title-enter','title-enter','deck-enter']
+  await expect(game).toHaveAttribute('data-starting','waiting')
+  await expect(frames).toHaveCSS('opacity','0')
+  await expect(game.locator('.score')).toHaveCSS('animation-play-state','paused')
+  await expect(frames).toHaveCSS('opacity','1')
+  await expect(game).not.toHaveAttribute('data-starting',/.*/)
+  await expect(game).toHaveAttribute('data-state','auto')
+  await expect(page.locator('h1 span').last()).toHaveCSS('clip-path','none')
+  const sequence = ['title-enter','title-enter','title-enter','frames-enter']
   expect(await starts()).toEqual(sequence)
   const title = page.locator('h1 span').last()
   const copy = page.locator('.cover-copy')
   await expect(copy).toHaveCSS('animation-name','title-enter')
-  await expect(copy).toHaveCSS('mask-image',/data:image\/png;base64,/)
+  await expect(copy).toHaveCSS('mask-image','none')
+  await expect(copy.locator('.overprint').first()).toHaveCSS('mask-image',/data:image\/png;base64,/)
   expect(await copy.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0)
   expect(await copy.evaluate(el=>getComputedStyle(el).animation))
     .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
@@ -41,26 +33,27 @@ test('the opening title leads the deck once, then only the game replays',async (
   await expect(page).toHaveURL(/#ipod$/)
   await page.keyboard.press('PageUp')
   await expect(page).toHaveURL(/#cover$/)
-  await expect(deck).toHaveAttribute('data-starting','')
-  await expect(deck.locator('.faces')).toHaveCSS('opacity','1')
+  await expect(game).toHaveAttribute('data-state','auto')
+  await expect(game).toHaveAttribute('data-starting','')
+  await expect(frames).toHaveCSS('opacity','1')
   expect(await starts()).toEqual(sequence)
 })
 
 test('enabling motion after a static load keeps the cover in place',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  const faces = page.locator('#cover .faces')
-  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','auto')
+  const frames = page.locator('.cover-games')
+  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
   await page.emulateMedia({reducedMotion:'no-preference'})
   // Read the first style update, before a late preference event can mask a replay.
-  expect(await faces.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
+  expect(await frames.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
   await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
   await expect(page.locator('.cover-copy')).toHaveCSS('animation-name','none')
 })
 
 test('the overprint travels on device pixels throughout a turn',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
   const frames = await page.locator('.cover-copy').evaluate(async copy=>{
     const values:number[][] = []
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:310,bubbles:true,cancelable:true}))
@@ -78,7 +71,7 @@ test('the overprint travels on device pixels throughout a turn',async ({page})=>
 test('a light step holds its preview and the next step continues from there',async ({page})=>{
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
   const clips = await page.evaluate(async ()=>{
     const section = document.querySelector<HTMLElement>('#ipod')!
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}))
@@ -107,7 +100,7 @@ test('a light step holds its preview and the next step continues from there',asy
 test('a long wheel tail is consumed while the destination is usable',async ({page})=>{
   await page.setViewportSize({width:1920,height:1080})
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
   const data = await page.evaluate(async ()=>{
     const previous = history.length
     const steps = [200,190,180,170,160,110,80,65,47,38,30,23,18,15,13,10,9,8,7,6,5,4,4,3,3,3,2,2,2,1,1,1,1]
@@ -135,26 +128,28 @@ test('a long wheel tail is consumed while the destination is usable',async ({pag
 })
 
 test('motion preference can finish one card throw and clear idle effects',async ({page})=>{
-  await page.goto('./')
-  const deck = page.locator('#cover .deck')
+  await page.goto('./#arcade')
+  const deck = page.locator('#arcade .deck')
   await expect(deck).toHaveAttribute('data-state','auto')
-  await page.locator('#cover .switch').click()
+  await page.locator('#arcade .switch').click()
   await expect(deck).toHaveAttribute('data-moving','switch')
   await page.emulateMedia({reducedMotion:'reduce'})
-  await expect(deck).toHaveAttribute('data-face','1')
+  await expect(deck).toHaveAttribute('data-face','0')
   await expect(deck).not.toHaveAttribute('data-moving',/.+/)
   await page.keyboard.press('ArrowUp')
   await expect(deck).toHaveAttribute('data-state','manual')
   await page.waitForTimeout(450)
-  await expect(deck).toHaveAttribute('data-face','1')
-  await expect(page.locator('#cover .board').first()).toHaveCSS('translate','none')
-  await expect(page.locator('#cover .board').first()).toHaveCSS('will-change','auto')
-  await expect(page.locator('.count')).toHaveText('1/8')
+  await expect(deck).toHaveAttribute('data-face','0')
+  await expect(page.locator('#arcade .board').first()).toHaveCSS('translate','none')
+  await expect(page.locator('#arcade .board').first()).toHaveCSS('will-change','auto')
+  await expect(page.locator('.count')).toHaveText('8/8')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
+  await page.locator('.stack-board').click()
+  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','manual')
   await page.keyboard.press('a')
   await page.keyboard.press('PageDown')
   await expect(page.locator('html')).toHaveAttribute('data-busy','')
@@ -165,7 +160,7 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await page.waitForTimeout(640)
-  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','manual')
   await expect(page.locator('.device[data-ready]')).toHaveCount(0)
   await expect(page.locator('h1 span').first()).toHaveCSS('opacity','1')
   await expect(page.locator('html')).not.toHaveAttribute('data-busy','')
@@ -181,11 +176,11 @@ test('interrupted turns leave no stale animation or offstage simulation',async (
 
 test('the incoming title, note and panel move together without animating their contents',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  await page.waitForSelector('.enhanced #cover .stack-game[data-state=auto]')
   const isolated = await page.evaluate(async ()=>{
     document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:110,bubbles:true,cancelable:true}))
     const page = document.querySelector<HTMLElement>('#ipod')!
-    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.deck,.display span,article > *')]
+    const elements = [...document.querySelectorAll<HTMLElement>('h1 span,.cover-games,.deck,.display span,article > *')]
     const layers = [...page.querySelectorAll<HTMLElement>('[data-layer]')]
     for (let i = 0; i < 6; i++) {
       await new Promise(requestAnimationFrame)
@@ -438,27 +433,69 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })
 
-test('the deck tilts toward the pointer and settles on leave or reduced motion',async ({page})=>{
+test('the cover keys float and tilt with the live card while both empty frames stay still',async ({page})=>{
   await page.goto('./')
-  await page.waitForSelector('#cover .deck[data-state=auto]')
+  const game = page.locator('.stack-game')
+  const board = game.locator('.stack-board')
+  const face = board.locator('.faces')
+  const field = board.locator('.board')
+  const empty = page.locator('.cover-games .empty-frame')
+  await expect(game).toHaveAttribute('data-state','auto')
+  await expect(field).not.toHaveCSS('translate','none')
+  await expect(field).not.toHaveCSS('rotate','none')
+  await page.evaluate(()=>document.fonts.ready)
+  const bounds = (await board.boundingBox())!
+  const frames = () => empty.evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()))
+  const fixed = await frames()
+  const tilt = () => face.evaluate(el=>{
+    const m = new DOMMatrix(getComputedStyle(el).transform)
+    return [Math.sign(m.m13), Math.sign(m.m23)]
+  })
+  await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2)
+  await expect.poll(tilt).toEqual([1,1])
+  await page.keyboard.press('a')
+  await expect(game).toHaveAttribute('data-state','manual')
+  const keys = field.locator('.stack-controls')
+  await expect(keys).toBeVisible()
+  await expect(field.locator('.playfield')).toBeVisible()
+  const guide = await keys.boundingBox()
+  await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8)
+  await expect.poll(tilt).toEqual([-1,-1])
+  await expect.poll(()=>keys.boundingBox()).not.toEqual(guide)
+  await empty.first().hover()
+  await expect(face).toHaveCSS('transform','none')
+  await expect(field).not.toHaveCSS('translate','none')
+  expect(await frames()).toEqual(fixed)
+  expect(await board.boundingBox()).toEqual(bounds)
+  const drifting = await keys.boundingBox()
+  await expect.poll(()=>keys.boundingBox()).not.toEqual(drifting)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(field).toHaveCSS('translate','none')
+  await expect(field).toHaveCSS('rotate','none')
+  await expect(field).toHaveCSS('will-change','auto')
+})
+
+test('the deck tilts toward the pointer and settles on leave or reduced motion',async ({page})=>{
+  await page.goto('./#arcade')
+  await page.waitForSelector('#arcade .deck[data-state=auto]')
   await expect(page.locator('.controls,.directions')).toHaveCount(0)
-  const cards = page.locator('#cover .cards')
+  const cards = page.locator('#arcade .cards')
   const b = (await cards.boundingBox())!
-  const pose = () => page.locator('#cover .faces').evaluate(el => {
+  const pose = () => page.locator('#arcade .faces').evaluate(el => {
     const t = new DOMMatrix(getComputedStyle(el).transform)
     return [Math.sign(t.m13), Math.sign(t.m23)]
   })
   await page.mouse.move(b.x+b.width*.2,b.y+b.height*.2)
   await expect.poll(pose).toEqual([1,1])
   await page.keyboard.press('ArrowLeft')
-  await expect(page.locator('#cover .deck')).toHaveAttribute('data-state','manual')
+  await expect(page.locator('#arcade .deck')).toHaveAttribute('data-state','manual')
   await expect(cards).toHaveCSS('outline-style','none')
   expect(await pose()).toEqual([1,1])
   await page.mouse.move(b.x+b.width*.8,b.y+b.height*.8)
   await expect.poll(pose).toEqual([-1,-1])
   await page.mouse.move(10,10)
-  await expect(page.locator('#cover .faces')).toHaveCSS('transform','none')
+  await expect(page.locator('#arcade .faces')).toHaveCSS('transform','none')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.mouse.move(b.x+b.width*.2,b.y+b.height*.2)
-  await expect(page.locator('#cover .faces')).toHaveCSS('transform','none')
+  await expect(page.locator('#arcade .faces')).toHaveCSS('transform','none')
 })

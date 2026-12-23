@@ -366,8 +366,8 @@ test('a new circle starts near the number and keeps its point on resize and reve
 test('clicks on either side of the visible circle choose that page in both directions', async ({page}) => {
   await page.setViewportSize({width:1280,height:750})
   await page.goto('./')
-  const deck = page.locator('#cover .deck')
-  await expect(deck).toHaveAttribute('data-state','auto')
+  const game = page.locator('.stack-game')
+  await expect(game).toHaveAttribute('data-state','auto')
   const main = page.locator('main')
   const edge = page.locator('#ipod')
   const entries = await page.evaluate(()=>history.length)
@@ -382,7 +382,7 @@ test('clicks on either side of the visible circle choose that page in both direc
     await expect(page.locator('section:not([hidden])')).toHaveAttribute('id',inside ? 'ipod' : 'cover')
   }
   await pick(325,false)
-  await expect(deck).toHaveAttribute('data-state','auto')
+  await expect(game).toHaveAttribute('data-state','auto')
   await expect(page.locator('.count')).toHaveText('1/8')
   expect(await page.evaluate(()=>history.length)).toBe(entries)
   await pick(325,true)
@@ -447,8 +447,10 @@ test('a moving circle crossing the pointer before mouseup keeps the pressed page
 
 test('a held transition keeps the wheel over the incoming note and reverses without losing the round', async ({page}) => {
   await page.goto('./')
-  const deck = page.locator('#cover .deck')
-  await expect(deck).toHaveAttribute('data-state','auto')
+  const game = page.locator('.stack-game')
+  await expect(game).toHaveAttribute('data-state','auto')
+  await game.locator('.stack-board').click()
+  await expect(game).toHaveAttribute('data-state','manual')
   await page.keyboard.press('d')
   const entries = await page.evaluate(() => history.length)
   await page.mouse.move(35,420)
@@ -469,7 +471,7 @@ test('a held transition keeps the wheel over the incoming note and reverses with
   await expect(page.locator('#ipod')).toBeHidden()
   await expect(main).toHaveAttribute('data-navigation','settled')
   await expect(main).toHaveJSProperty('inert',false)
-  await expect(deck).toHaveAttribute('data-state','manual')
+  await expect(game).toHaveAttribute('data-state','manual')
   await expect(page.locator('#ipod .device-anchor')).not.toHaveAttribute('data-started','')
   expect(await page.evaluate(() => history.length)).toBe(entries)
 })
@@ -621,7 +623,7 @@ test('short notches accumulate across pauses and menu links jump directly',async
 test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('./')
-  await page.locator('#cover .cards').hover()
+  await page.locator('.stack-board').hover()
   await page.mouse.wheel(0,640)
   await expect(page).toHaveURL(/#ipod$/)
   await page.locator('#ipod canvas').hover()
@@ -653,7 +655,7 @@ test('wheels on the embedded LCD and watch go to the chapter',async ({page})=>{
   }
 })
 
-test('vertical touch can reverse and complete a chapter without moving the deck',async ({page})=>{
+test('vertical touch can reverse and complete a chapter without taking over Stack',async ({page})=>{
   await page.setViewportSize({width:390,height:844})
   await page.goto('./')
   await page.waitForSelector('.enhanced')
@@ -673,10 +675,10 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   }
   await swipe(620,280,true)
   await expect(page.locator('#ipod')).toBeHidden()
-  await swipe(620,510,false,'.cards')
+  await swipe(620,510,false,'.empty-frame')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','preview')
   await page.waitForTimeout(550)
-  await swipe(620,450,false,'.cards')
+  await swipe(620,450,false,'.empty-frame')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
   await expect(page.locator('#ipod')).toHaveCSS('clip-path',/circle/)
   await swipe(620,280,false,'#ipod article p')
@@ -684,7 +686,7 @@ test('vertical touch can reverse and complete a chapter without moving the deck'
   await expect(page.locator('#ipod')).toHaveJSProperty('scrollTop',0)
   await swipe(100,700,false)
   await expect(page).toHaveURL(/#cover$/)
-  await expect(page.locator('#cover .deck')).toHaveAttribute('data-face','0')
+  await expect(page.locator('.stack-game')).toHaveAttribute('data-state','auto')
 })
 
 test('only the article is selectable and only the menu links turn the page on click',async ({page})=>{
@@ -740,7 +742,7 @@ for (const story of [false,true]) {
           for (const section of document.querySelectorAll('main > section')) {
             if (section.clientHeight) samples.pages.add(section.id)
           }
-          const element = document.querySelector(entry ? '.tablet' : '.cards')!
+          const element = document.querySelector(entry ? '.tablet' : '.stack-board')!
           samples.positions.add(Math.round(element.getBoundingClientRect().y))
           if (getComputedStyle(word).visibility === 'visible') {
             const range = document.createRange()

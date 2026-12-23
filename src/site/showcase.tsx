@@ -3,7 +3,7 @@ import { renderToString } from 'preact-render-to-string'
 import revisions from '../../tools/upstreams.json' with {type: 'json'}
 import { themes } from '../catalog.ts'
 import { Chapter } from '../components/Chapter.tsx'
-import { Deck } from '../components/Deck.tsx'
+import { CoverGames } from '../components/CoverGames.tsx'
 import { Masthead } from '../components/Masthead.tsx'
 import { loadStories } from './stories.tsx'
 
@@ -58,7 +58,7 @@ export function renderShowcase(base: string) {
           <div class="composition">
             <h1 id="cover-title" data-layer="title"><span>MooncakeUI</span> <span>showcase</span></h1>
             <CoverCopy />
-            <Deck />
+            <CoverGames />
           </div>
         </section>
         {stories.map(({data, body, copy}) =>

@@ -7,7 +7,7 @@ import watchFactory from '../build/devices/stopwatch.js'
 const api = await factory()
 assert.equal(api._Create(3,0), 0)
 assert.equal(api._Paint(0,0,0,-1,0), 0)
-// Two quick right turns on the cover should read the queued heading,
+// Two quick right turns in Trail should read the queued heading,
 // even before Trail has advanced a cell.
 const trail = api._Create(0,1)
 api._Restart(trail,0,123456789)

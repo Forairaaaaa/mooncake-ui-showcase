@@ -3,7 +3,7 @@ import { readScenes } from './scenes'
 import { chapters } from './navigation/chapters'
 import { idle } from './motion/idle'
 import { sceneTransition } from './motion/transition'
-import { deck } from './runtime/deck'
+import { gamePlayer } from './runtime/deck'
 import { attachDevice } from './runtime/tab5'
 import { attachHandheld } from './runtime/handheld'
 
@@ -14,18 +14,18 @@ function alignInk() {
 alignInk()
 window.addEventListener('resize',alignInk)
 const scenes = readScenes(main)
-const decks = scenes.map(scene => {
-  const root = scene.root.querySelector<HTMLElement>('.deck')
-  return root && deck(root, main.dataset.games!)
+const players = scenes.map(scene => {
+  const root = scene.root.querySelector<HTMLElement>('.deck, .stack-game')
+  return root && gamePlayer(root, main.dataset.games!)
 })
 activateFigures()
 
 chapters(main, scenes, {
   transition: sceneTransition,
-  resetInput: () => decks.forEach(games => games?.resetInput()),
+  resetInput: () => players.forEach(games => games?.resetInput()),
   mount(scene, resume) {
     scene.panel.setAttribute('data-started', '')
-    const games = decks[scene.index]
+    const games = players[scene.index]
     games?.visit(true, resume)
     const device = scene.panel.querySelector<HTMLElement>('.device')
     // Leave the cover free of device downloads. In a story, warm only the
