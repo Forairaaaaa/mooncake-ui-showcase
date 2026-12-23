@@ -263,7 +263,7 @@ test('the cover grain reaches the full stream and all three playable slots',asyn
   await expect(dust).toHaveCount(0)
 })
 
-test('chapter titles dissolve into their own paper without shifting the text',async ({page})=>{
+test('chapter letters move locally through the paper grain without shifting the line',async ({page})=>{
   await page.setViewportSize({width:1440,height:900})
   for (const slug of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     await page.goto('./#'+slug)
@@ -271,6 +271,8 @@ test('chapter titles dissolve into their own paper without shifting the text',as
     const title = chapter.locator('.display > span')
     await expect(title).toBeVisible()
     const box = (await title.boundingBox())!
+    const text = (await title.textContent())!
+    const letters = title.locator('[data-letter]')
     // The end of Stopwatch sits over the empty portion of the device column.
     const x = box.x+box.width*(slug==='stopwatch' ? .78 : .45)
     const y = box.y+box.height*.48
@@ -283,19 +285,33 @@ test('chapter titles dissolve into their own paper without shifting the text',as
         if (data[i+3]===255) return `rgb(${data[i]}, ${data[i+1]}, ${data[i+2]})`
       }
     })).toBe(paper)
+    expect(await letters.evaluateAll(nodes=>nodes.map(el=>el.getAttribute('data-letter')).join(''))).toBe(text)
+    const lifts = () => letters.evaluateAll(nodes=>nodes.map(el=>
+      -new DOMMatrix(getComputedStyle(el).transform).m42))
+    await expect.poll(async()=>Math.max(...await lifts())).toBeGreaterThan(3)
+    expect(Math.min(...await lifts())).toBeLessThan(1)
+    await expect(title).toHaveText(text)
     expect(await title.boundingBox()).toEqual(box)
     if (slug==='stopwatch') {
       await page.mouse.wheel(0,90)
       await expect.poll(()=>chapter.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
       await expect(grain).toHaveCount(0)
+      await expect(letters).toHaveCount(0)
       await page.mouse.move(x-20,y-50)
       await expect(grain).toHaveCount(1)
     }
     await page.mouse.move(50,60)
+    if (slug === 'arcade') {
+      await expect(letters).toHaveCount(0)
+      expect(await title.boundingBox()).toEqual(box)
+      await title.dispatchEvent('pointermove',{pointerType:'touch',clientX:x,clientY:y})
+      await expect(letters).toHaveCount(0)
+    }
   }
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.locator('#arcade .display > span').hover()
   await expect(page.locator('.ink-dust')).toHaveCount(0)
+  await expect(page.locator('.display [data-letter]')).toHaveCount(0)
 })
 
 test('the overprint travels on device pixels throughout a turn',async ({page})=>{
@@ -441,7 +457,7 @@ test('the incoming title, note and panel move together without animating their c
   expect(isolated).toBe(true)
 })
 
-test('the Stopwatch grain stays beside the case as the title scrolls past', async ({page})=>{
+test('the Stopwatch title and grain stay beside the case while reading', async ({page})=>{
   await page.setViewportSize({width:1024,height:870})
   await page.goto('./#stopwatch')
   const watch = page.locator('#stopwatch .device')
@@ -468,9 +484,11 @@ test('the Stopwatch grain stays beside the case as the title scrolls past', asyn
   expect(result).toBe(true)
   await page.locator('#stopwatch').evaluate(el=>el.scrollTop=50)
   await expect(page.locator('#stopwatch')).toHaveJSProperty('scrollTop',50)
-  expect((await word.boundingBox())!.y).toBeCloseTo(top-50,1)
+  expect((await word.boundingBox())!.y).toBeCloseTo(top,1)
   await expect.poll(maskY).toBeCloseTo(atRest,1)
   await page.emulateMedia({reducedMotion:'reduce'})
+  // Wait for WebKit to apply the preference before starting a new turn.
+  await expect(watch.locator('.housing')).toHaveCSS('transform','none')
   await page.locator('#stopwatch').evaluate(el=>el.scrollTop=90)
   await expect.poll(maskY).toBeCloseTo(atRest,1)
   await page.keyboard.press('PageDown')

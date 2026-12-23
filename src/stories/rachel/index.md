@@ -5,8 +5,6 @@ draft: false
 title: Rachel
 titleAlign: right
 heading: Mini Game Console
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: A tiny ESP32 handheld with a carousel you can draw with a ruler.
 lang: en
 theme: honey

@@ -66,7 +66,8 @@ A completed transition SHALL expose the destination immediately. The interval be
 - **WHEN** a note extends beyond the viewport
 - **THEN** the article scrolls natively by wheel, touch or keyboard
 - **AND** a thin draggable scrollbar beside the note indicates reading progress and fades away after scrolling stops
-- **AND** the display title scrolls with the article at full opacity, including with reduced motion
+- **AND** the display title stays fixed behind the article, including with reduced motion
+- **AND** the title fades as the article overlaps it, disappears when the article reaches its top and reappears as the reader scrolls back
 
 #### Scenario: Fresh input after the tail
 

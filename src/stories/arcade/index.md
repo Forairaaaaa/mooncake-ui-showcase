@@ -5,8 +5,6 @@ draft: false
 title: Arcade
 titleAlign: right
 heading: Stack, Trail and Bricks
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: Stack, Trail and Bricks, with a couple of notes on the graphics.
 lang: en
 theme: rose

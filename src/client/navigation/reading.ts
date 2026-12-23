@@ -3,22 +3,19 @@ import { articleCopy } from '../article-copy'
 
 const hover = matchMedia('(hover:hover)')
 
-// The title and note share the chapter's native scroll position.
-export function reading({root, body, title}: Scene) {
+export function reading({root, body, title, panel}: Scene) {
   const scrollbar = body && readingBar(root, body)
   const resetCopy = body && articleCopy(root, body)
-  // The ink dissolves where the title meets the watch. Keep the mask
-  // opposite the stationary case as the word passes underneath it.
-  const ink = root.dataset.demo === 'stopwatch' ? title.querySelector('span') : null
+  const fade = body && titleFade(root, title, body, panel)
   root.addEventListener('scroll', () => {
     if (root.hidden) return
     scrollbar?.scroll()
-    ink?.style.setProperty('--read-y',root.scrollTop+'px')
+    fade?.(root.scrollTop)
   })
 
   function reset() {
     root.scrollTop = 0
-    ink?.style.removeProperty('--read-y')
+    fade?.(0)
     scrollbar?.hide()
     resetCopy?.()
   }
@@ -33,6 +30,28 @@ export function reading({root, body, title}: Scene) {
   }
 
   return {reset, canRead}
+}
+
+// The article starts just inside the title line on desktop, but below the
+// device on narrow screens. Measure both layouts without reading boxes on scroll.
+function titleFade(root: HTMLElement, title: HTMLElement, body: HTMLElement, panel: HTMLElement) {
+  let end = 0, distance = 0, previous = 1
+  function paint(offset: number) {
+    const opacity = distance ? Math.max(0, Math.min(1, (end - offset) / distance)) : 1
+    if (opacity === previous) return
+    previous = opacity
+    title.style.opacity = opacity === 1 ? '' : String(opacity)
+    title.toggleAttribute('data-covered', opacity === 0)
+  }
+  const resize = new ResizeObserver(() => {
+    if (root.hidden) return
+    const box = title.getBoundingClientRect()
+    end = body.getBoundingClientRect().top + root.scrollTop - box.top
+    distance = Math.min(end, box.height)
+    paint(root.scrollTop)
+  })
+  for (const element of [root, title, panel, body]) resize.observe(element)
+  return paint
 }
 
 // Mirror the native scroll position without reserving a gutter in the note.

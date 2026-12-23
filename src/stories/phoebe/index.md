@@ -4,8 +4,6 @@ order: 5
 draft: false
 title: Phoebe
 heading: A drop of ink
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: A cursor inspired by Splatoon 3 and two pixels that don’t quite fit on Phoebe’s screen.
 lang: en
 theme: leaf

@@ -4,8 +4,6 @@ order: 1
 draft: false
 title: iPod
 heading: iPod classic Cover Flow
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: How an album slides into place, turns towards you and leans back into the stack.
 lang: en
 theme: silver

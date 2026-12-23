@@ -3,7 +3,7 @@ import { story, publish, checkFigure } from '../src/catalog'
 
 const sample = {
   slug: 'case-one', order: 1, draft: false, title: 'Case', heading: 'Paper',
-  author: 'A contributor', description: 'Moving panels', lang: 'en', theme: 'ice', side: 'left', demo: 'tab5',
+  description: 'Moving panels', lang: 'en', theme: 'ice', side: 'left', demo: 'tab5',
 }
 
 test('story model protects the published order and image descriptions', () => {
@@ -14,8 +14,6 @@ test('story model protects the published order and image descriptions', () => {
   expect(() => publish([one,{...two,data:{...two.data,order:1}}])).toThrow(/Duplicate order/)
   expect(() => story.parse({...sample,demo:'unknown'})).toThrow()
   expect(() => story.parse({...sample,slug:'cover'})).toThrow()
-  expect(() => story.parse({...sample,author:'   '})).toThrow()
-  expect(() => story.parse({...sample,authorUrl:'javascript:void(0)'})).toThrow()
   expect(() => checkFigure('image.png','','Caption')).toThrow(/image.png/)
 })
 
@@ -28,7 +26,7 @@ test('no script reading order', async ({browser,baseURL}) => {
   await expect(page.locator('#tab5 article h2')).toBeVisible()
   await expect(page.locator('#tab5 .copy-article')).toBeHidden()
   await expect(page.locator('#tab5 .manual-copy')).toBeHidden()
-  await expect(page.locator('article h2 + address [rel=author]')).toHaveCount(7)
+  await expect(page.locator('article address, article [rel=author]')).toHaveCount(0)
   await expect(page.locator('#monica a[href="https://lottiefiles.com/nastyamitko"]')).toHaveText('Nastya Mitko')
   await expect(page.locator('#monica a[href$="CJUS86nLib"]')).toBeVisible()
   await expect(page.locator('#monica article > p').last()).toHaveText('Welcome to the real world!')
@@ -77,7 +75,8 @@ test('each article copies its Markdown, captions and a clean permalink', async (
     await expect(section.locator('.article-end [role=status]')).toHaveText('Article copied')
     expect(await section.evaluate(el => el.scrollTop)).toBe(before)
     const text = copies.at(-1)!
-    expect(text).toContain('# '+await section.locator('h2').textContent()+'\n\nBy Forairaaaaa\n')
+    expect(text.startsWith('# '+await section.locator('h2').textContent()+'\n\n')).toBe(true)
+    expect(text).not.toContain('By Forairaaaaa')
     expect(text).toMatch(/\*\*[^*]+\*\*/)
     for (const heading of await section.locator('article h3').allTextContents()) {
       expect(text).toContain('### '+heading)

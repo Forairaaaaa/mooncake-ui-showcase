@@ -77,14 +77,38 @@ function stipple(radius: number) {
   return {canvas, draw, setPaper, reset: () => context.clearRect(0,0,size,size)}
 }
 
+// Keep the original text in flow. Splitting it into boxes would lose kerning
+// (especially the Ta pair in Tab5) and could change the title alignment.
+function chapterLetters(line: HTMLElement) {
+  const text = line.firstChild!
+  const range = document.createRange()
+  const box = line.getBoundingClientRect()
+  const padding = parseFloat(getComputedStyle(line).paddingTop)
+  const segments = new Intl.Segmenter().segment(text.textContent!)
+  let firstTop = 0
+  const letters = Array.from(segments, ({segment, index}) => {
+    range.setStart(text,index)
+    range.setEnd(text,index + segment.length)
+    const rect = range.getBoundingClientRect()
+    if (!index) firstTop = rect.top
+    const letter = document.createElement('i')
+    letter.dataset.letter = segment
+    letter.style.left = rect.left - box.left + 'px'
+    letter.style.top = padding + rect.top - firstTop + 'px'
+    return letter
+  })
+  line.append(...letters)
+  return letters
+}
+
 // Each line keeps its own springs so it can settle while the pointer brushes
 // the next one. Measure the resting positions only on the first pass.
-function coverType() {
+function brushType() {
   function measure(line: HTMLElement, box: DOMRect) {
-    const title = line.parentElement!.matches('h1')
+    const title = line.parentElement!.matches('h1, .display')
     const reach = title ? box.height * .74 : box.width * .2
     const lift = title ? Math.min(6,box.height * .03) : Math.min(2.5,box.height * .1)
-    const pieces = Array.from(line.querySelectorAll('i'), node => {
+    const pieces = Array.from(line.querySelectorAll<HTMLElement>('i:not(.ink-dust)'), node => {
       const rect = node.getBoundingClientRect()
       return {node, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
     })
@@ -126,7 +150,8 @@ export function printInk(main: HTMLElement) {
   layer.className = 'ink-dust'
   layer.ariaHidden = 'true'
   const game = sheet.querySelector<HTMLElement>('.cover-game')!
-  const type = coverType()
+  const type = brushType()
+  let letters: HTMLElement[] = []
   const x = new Spring(0), y = new Spring(0), slip = new Spring(0), loss = new Spring(0)
   let brush: ReturnType<typeof stipple> | undefined
   let lines: {node:HTMLElement, box:DOMRect}[] = []
@@ -148,6 +173,8 @@ export function printInk(main: HTMLElement) {
   function clear() {
     gsap.ticker.remove(tick)
     type.reset()
+    for (const letter of letters) letter.remove()
+    letters = []
     layer.remove()
     releaseType()
     band = null
@@ -181,6 +208,7 @@ export function printInk(main: HTMLElement) {
     // Stopwatch mask. On the cover it spans the full height of the column.
     if (layer.parentElement !== host) {
       clear()
+      if (host !== cover) letters = chapterLetters(host)
       host.append(layer)
       bounds = layer.getBoundingClientRect()
       const width = host === cover ? sheet.clientWidth : host.closest('.spread')!.clientWidth
@@ -196,11 +224,6 @@ export function printInk(main: HTMLElement) {
       x.value = px
       y.value = py
       x.speed = y.speed = age = 0
-    } else if (host !== cover) {
-      // Re-entering a scrolling title should pick up the fading patch in place.
-      const previous = bounds.top
-      bounds = layer.getBoundingClientRect()
-      y.value += bounds.top - previous
     }
     releaseType()
     band = next
@@ -211,7 +234,7 @@ export function printInk(main: HTMLElement) {
     } else if (next.matches('.cover-stream')) {
       depth = .61
     } else {
-      if (host === cover) type.enter(next,box)
+      type.enter(next,box)
       const nodes = next.matches('.overprint') ? [...next.querySelectorAll('span')] : [next]
       lines = nodes.map(node => ({node,box:node.getBoundingClientRect()}))
       depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))

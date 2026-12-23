@@ -4,8 +4,6 @@ order: 6
 draft: false
 title: Stopwatch
 heading: M5Stack StopWatch UserDemo
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: How the launcher icons glow and the clock and scrollbar follow the edge of a round AMOLED display.
 lang: en
 theme: butter

@@ -4,8 +4,6 @@ order: 3
 draft: false
 title: Monica
 heading: The one with the purple door
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: A little AMOLED watch, a spring wreath and the apartment door that gave Monica her name.
 lang: en
 theme: lilac

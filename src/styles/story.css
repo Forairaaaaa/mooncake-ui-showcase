@@ -125,6 +125,10 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   text-rendering: geometricPrecision;
   pointer-events: none;
 }
+.paged .display {
+  position: sticky;
+  top: var(--title-top);
+}
 .display span {
   position: relative;
   display: inline-block;
@@ -133,6 +137,16 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   vertical-align: top;
   text-wrap: balance;
 }
+.display[data-covered] span { pointer-events: none }
+/* Preserve the word's line box and hit area while its letters move. */
+.display span[data-ink] { color: transparent }
+.display span[data-ink]::before, .display [data-letter] { color: var(--tint) }
+.display [data-letter] {
+  position: absolute;
+  font-style: normal;
+  pointer-events: none;
+}
+.display [data-letter]::before { content: attr(data-letter) / '' }
 .display .ink-dust { bottom: -.15em }
 /* Let the exposed end of the title respond through the empty watch column. */
 [data-demo=stopwatch] .device-anchor { pointer-events: none }
@@ -143,7 +157,7 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   padding-block: .06em .18em;
   mask-image: linear-gradient(black, black), url('./ink-fade.png');
   mask-size: 100% 100%, 1.278em 1.25em;
-  mask-position: center, 100% calc(.06em + var(--read-y, 0px));
+  mask-position: center, 100% .06em;
   mask-repeat: no-repeat;
   mask-composite: subtract;
 }
@@ -156,6 +170,7 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
 article {
   grid-area: note;
   position: relative;
+  z-index: 0;
   min-width: 0;
   padding-bottom: calc(var(--bottom-edge) + 1em);
   font-size: clamp(.875rem, 1.07143cqw, 1.25rem);
@@ -168,14 +183,7 @@ article h2 {
   color: black;
   text-wrap: balance;
 }
-.byline {
-  margin-top: .4em;
-  font-size: max(.8125rem, .84em);
-  font-style: normal;
-  color: color-mix(in srgb, currentColor 78%, var(--paper));
-}
-article .byline a { text-decoration-color: color-mix(in srgb, currentColor 38%, transparent) }
-.byline + p { margin-top: .9em }
+article h2 + p { margin-top: 1lh }
 article h3 {
   margin: 1.8em 0 .6em;
   font-size: max(.75rem, .78em);
@@ -428,6 +436,7 @@ html:not(.paged) article { padding-top: 1rem }
   .display, .display[data-wide], [data-side=right] .display {
     align-self: stretch;
     margin: 0;
+    --title-top: var(--edge);
     --title-size: min(22cqw, 12dvh, 9rem);
   }
   .device-anchor, [data-side=left] .device-anchor:has(.tablet) {

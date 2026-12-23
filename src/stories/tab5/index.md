@@ -4,8 +4,6 @@ order: 2
 draft: false
 title: Tab5
 heading: M5Stack Tab5 UserDemo
-author: Forairaaaaa
-authorUrl: https://github.com/Forairaaaaa
 description: A bend in the calendar, a soft shadow and a few ways to save work on the Tab5.
 lang: en
 theme: ice

@@ -28,12 +28,7 @@ export function Chapter({story, body, copy, base, src}: Props) {
   const {slug, title, demo, side, lang, heading, theme, titleAlign, titleScale} = story
   const [paper, tint] = themes[theme]
   const headingId = slug + '-heading'
-  const article = renderToString(<>
-    <h2 id={headingId}>{heading}</h2>
-    <address class="byline">
-      By {story.authorUrl ? <a href={story.authorUrl} rel="author">{story.author}</a> : story.author}
-    </address>
-  </>) + body +
+  const article = renderToString(<h2 id={headingId}>{heading}</h2>) + body +
     renderToString(<>
       <footer class="article-end">
         <a class="demo-link" href={demos[demo].url}>{demos[demo].link} ↗</a>
@@ -51,7 +46,7 @@ export function Chapter({story, body, copy, base, src}: Props) {
       </footer>
       <label class="manual-copy" hidden>
         Use Copy on the selected text.
-        <textarea readOnly rows={4} value={`# ${heading}\n\nBy ${story.author}\n\n${copy}`}/>
+        <textarea readOnly rows={4} value={`# ${heading}\n\n${copy}`}/>
       </label>
     </>)
 

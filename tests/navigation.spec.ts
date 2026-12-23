@@ -58,9 +58,9 @@ for (const compact of [false, true]) {
       await page.waitForTimeout(210)
       await expect(page).toHaveURL(/#tab5$/)
       await expect(page.locator('section:not([hidden])')).toHaveCount(1)
-      expect((await title.boundingBox())!.y).toBeCloseTo(titleY - await offset(), 0)
+      expect((await title.boundingBox())!.y).toBeCloseTo(titleY, 0)
       expect((await note.boundingBox())!.y).toBeCloseTo(noteY - await offset(), 0)
-      await expect(title).toHaveCSS('opacity','1')
+      await expect(title).toHaveCSS('opacity',dy > 0 ? '0' : '1')
     }
     await page.mouse.wheel(0,650)
     await expect(page).toHaveURL(/#monica$/)
@@ -170,7 +170,7 @@ test('the reading thumb adapts to expanded figures and can drag to the last line
   await expect(thumb).toHaveCSS('opacity','0')
 })
 
-test('each display title and article scroll together at full opacity',async ({page})=>{
+test('each title stays behind the article and fades only as the note crosses it',async ({page})=>{
   for (const slug of ['ipod','tab5','monica','rachel','phoebe','stopwatch','arcade']) {
     await page.goto('./#'+slug)
     await page.waitForSelector('.enhanced')
@@ -181,18 +181,33 @@ test('each display title and article scroll together at full opacity',async ({pa
       const result = await section.evaluate(async el=>{
         const title = el.querySelector('.display')!
         const note = el.querySelector('article')!
-        const top = (node:Element)=>node.getBoundingClientRect().top
         el.scrollTop = 0
-        const y = top(title), bodyY = top(note)
-        el.scrollTop = 145
-        await new Promise(requestAnimationFrame)
-        await new Promise(requestAnimationFrame)
-        return {title:y-top(title),body:bodyY-top(note),offset:el.scrollTop,
-          opacity:getComputedStyle(title).opacity}
+        const {top, height} = title.getBoundingClientRect()
+        const start = note.getBoundingClientRect().top
+        const end = start - top
+        async function sample(offset:number) {
+          el.scrollTop = offset
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+          const box = note.getBoundingClientRect()
+          const word = title.querySelector('span')!.getBoundingClientRect()
+          const x = (Math.max(box.left,word.left)+Math.min(box.right,word.right))/2
+          const hit = document.elementFromPoint(x, top + height*.75)
+          return {shift:title.getBoundingClientRect().top - top,
+            scrollError:start-box.top-el.scrollTop, opacity:Number(getComputedStyle(title).opacity),
+            onTop:note.contains(hit)}
+        }
+        return [
+          await sample(Math.max(0,end-height-5)), await sample(end-height/2),
+          await sample(end+5), await sample(end-height/2), await sample(0),
+        ]
       })
-      expect(result.title).toBeCloseTo(result.offset,0)
-      expect(result.body).toBeCloseTo(result.offset,0)
-      expect(result.opacity).toBe('1')
+      for (const [index,sample] of result.entries()) {
+        expect(sample.shift,slug).toBeCloseTo(0,0)
+        expect(sample.scrollError,slug).toBeCloseTo(0,0)
+        expect(sample.opacity,slug).toBeCloseTo([1,.5,0,.5,1][index],1)
+      }
+      expect(result[1].onTop,slug).toBe(true)
     }
   }
 })
