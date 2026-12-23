@@ -8,24 +8,40 @@ import { Masthead } from '../components/Masthead.tsx'
 import { CoverIllustrations } from '../components/CoverIllustrations.tsx'
 import { loadStories } from './stories.tsx'
 
+function CoverTitle() {
+  const name = 'MooncakeUI', subtitle = 'showcase'
+  const line = (word: string) => <span>{[...word].map(letter => <i>{letter}</i>)}</span>
+  return (
+    <h1 id="cover-title" data-layer="title" aria-label={name + ' ' + subtitle}>
+      {line(name)} {line(subtitle)}
+    </h1>
+  )
+}
+
 // Interleave the two opening sentences and the strapline from the MooncakeUI README.
 function CoverCopy() {
+  const words = (text: string) => text.split(/( )/).map(word => word === ' ' ? word : <i>{word}</i>)
+  const overprint = (...lines: string[]) => (
+    <div class="overprint" aria-hidden="true">
+      {lines.map(line => <span>{words(line)}</span>)}
+    </div>
+  )
   return (
     <div class="cover-copy">
-      <div class="overprint" aria-hidden="true">
-        <span>MooncakeUI is an Agent-native C++20 graphics engine</span>
-        <span>and UI toolkit for embedded devices.</span>
-        <span>Built around a lightweight 2D compositor</span>
-        <span>with opt-in interaction and widget layers,</span>
-      </div>
-      <p>Game-engine creative freedom for embedded UI</p>
-      <div class="overprint" aria-hidden="true">
-        <span>with full control over every pixel, byte, and frame.</span>
-        <span>it leaves how the interface looks, moves, and feels</span>
-        <span>up to your application—while keeping memory layout,</span>
-        <span>rendering paths, and display updates</span>
-        <span>directly tunable for your hardware.</span>
-      </div>
+      {overprint(
+        'MooncakeUI is an Agent-native C++20 graphics engine',
+        'and UI toolkit for embedded devices.',
+        'Built around a lightweight 2D compositor',
+        'with opt-in interaction and widget layers,',
+      )}
+      <p>{words('Game-engine creative freedom for embedded UI')}</p>
+      {overprint(
+        'with full control over every pixel, byte, and frame.',
+        'it leaves how the interface looks, moves, and feels',
+        'up to your application—while keeping memory layout,',
+        'rendering paths, and display updates',
+        'directly tunable for your hardware.',
+      )}
     </div>
   )
 }
@@ -57,7 +73,7 @@ export function renderShowcase(base: string) {
             </svg>
           </a>
           <div class="composition">
-            <h1 id="cover-title" data-layer="title"><span>MooncakeUI</span> <span>showcase</span></h1>
+            <CoverTitle/>
             <div class="cover-stream" aria-hidden="true">
               {stories.filter(({data}) => data.demo === 'ipod' || data.demo === 'phoebe').map(({data}) =>
                 <span data-source={data.slug}><i>{data.title}</i> {data.description}</span>)}

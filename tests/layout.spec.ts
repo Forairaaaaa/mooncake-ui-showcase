@@ -126,7 +126,9 @@ test('the cover keeps the README line clear of both overprints',async ({page})=>
       text.selectNodeContents(el)
       const box = text.getBoundingClientRect()
       const mask = el.parentElement!.getBoundingClientRect()
-      return text.getClientRects().length === 1 && box.left >= 0 && box.right <= innerWidth &&
+      const words = [...el.querySelectorAll('i')]
+      return words.every(word=>word.offsetTop === words[0].offsetTop) &&
+        box.left >= 0 && box.right <= innerWidth &&
         [...document.querySelectorAll('.overprint span')].every(fragment=>{
           const r = fragment.getBoundingClientRect()
           // Descenders may extend below the span's line box.
@@ -150,11 +152,18 @@ test('the cover frames share a baseline or wrap beneath the two squares', async 
   await expect(board).toHaveAttribute('data-game','Stack')
   const ink = await board.locator('.playfield').evaluate(el => getComputedStyle(el).borderColor)
   await expect(board.locator('.score')).toHaveCSS('text-align','center')
+  const canvas = (await board.locator('canvas').boundingBox())!
+  const score = (await board.locator('.score').boundingBox())!
+  // The Stack preview and the score share a column, with the score on row 20.
+  expect(score.x + score.width/2).toBeCloseTo(canvas.x + canvas.width * 315/360,0)
+  expect(score.y + score.height/2).toBeCloseTo(canvas.y + canvas.height * 332/360,0)
   for (const frame of await cover.locator('.empty-frame').all()) {
     await expect(frame.locator('.cross-frame')).toHaveCSS('border-color',ink)
     await expect(frame).toHaveCSS('opacity','0.6')
     await expect(frame.locator('.cross-frame')).toHaveCSS('opacity','1')
     await expect(frame.locator('path')).toHaveCSS('stroke',ink)
+    await expect(frame.locator('text')).toHaveCSS('stroke',ink)
+    await expect(frame.locator('text')).toHaveCSS('fill','none')
   }
   await board.click()
   for (const [width,height] of [
@@ -186,6 +195,29 @@ test('the cover frames share a baseline or wrap beneath the two squares', async 
     }
     expect(await cover.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   }
+})
+
+test('the empty game titles turn with their frames and bleed past the edges',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./')
+  await page.evaluate(()=>document.fonts.ready)
+  const title = (name:string) => page.getByRole('button',{name:'Switch to '+name}).locator('text')
+  const placement = (name:string) => title(name).evaluate((el:SVGTextElement)=>{
+    const frame = el.closest('button')!.getBoundingClientRect()
+    const matrix = el.getScreenCTM()!
+    const first = el.getStartPositionOfChar(0).matrixTransform(matrix)
+    const last = el.getEndPositionOfChar(el.getNumberOfChars()-1).matrixTransform(matrix)
+    return {
+      angle:Math.round(Math.atan2(last.y-first.y,last.x-first.x)*180/Math.PI),
+      above:el.getBoundingClientRect().top < frame.top,
+      pastCorner:last.x > frame.right && last.y > frame.bottom,
+    }
+  })
+  expect(await placement('Trail')).toMatchObject({angle:90})
+  expect(await placement('Flight')).toMatchObject({angle:0,pastCorner:true})
+  await page.getByRole('button',{name:'Switch to Trail'}).click()
+  expect(await placement('Stack')).toMatchObject({angle:-45,above:true})
 })
 
 test('fallback type clears the masthead and the playable frame',async ({page})=>{

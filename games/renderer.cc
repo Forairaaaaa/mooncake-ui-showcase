@@ -205,16 +205,17 @@ void Draw(Canvas& canvas, const Stack& stack, const Palette& palette,
                            kTop + piece.y * kPitch + kTile / 2, kTile, pop);
     falling.Draw(canvas, id++, tile, ink);
   }
-  // Center the occupied bounds, including asymmetric shapes and the long bar.
+  // The score sits on the last row. Centre each preview five rows above it.
+  constexpr int kPreviewY = kTop + (Stack::kHeight - 6) * kPitch + kTile / 2;
   const auto preview = stack.next.Cells();
   const auto [left, right] = std::minmax_element(preview.begin(), preview.end(),
       [](Cell a, Cell b) { return a.x < b.x; });
   const auto [top, bottom] = std::minmax_element(preview.begin(), preview.end(),
       [](Cell a, Cell b) { return a.y < b.y; });
-  const Entrance upcoming(intro_ms, 260, {kCenter, 66, 0, 0});
+  const Entrance upcoming(intro_ms, 260, {kCenter, kPreviewY, 0, 0});
   for (auto [x, y] : preview) {
     const auto px = kCenter - kTile / 2 + kPitch * (2 * x - left->x - right->x) / 2;
-    const auto py = 66 - kTile / 2 + kPitch * (2 * y - top->y - bottom->y) / 2;
+    const auto py = kPreviewY - kTile / 2 + kPitch * (2 * y - top->y - bottom->y) / 2;
     upcoming.Draw(canvas, id++, {int16_t(px), int16_t(py), kTile, kTile}, palette.accent);
   }
   if (burst > 0 && stack.clear_bottom >= 0) {

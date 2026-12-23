@@ -97,7 +97,7 @@ void TestRenderer() {
     board.next.shape = shape;
     assert(renderer->Paint(board));
     int left = 360, top = 360, right = 0, bottom = 0;
-    for (int y = 0; y < 120; ++y) {
+    for (int y = 0; y < 360; ++y) {
       for (int x = 270; x < 360; ++x) {
         if (pixel(x, y)[1] > 150) continue;
         left = std::min(left, x);
@@ -106,7 +106,7 @@ void TestRenderer() {
         bottom = std::max(bottom, y);
       }
     }
-    assert(left + right == 2 * 315 - 1 && top + bottom == 2 * 66 - 1);
+    assert(left + right == 2 * 315 - 1 && top + bottom == 2 * 252 - 1);
   }
   Bricks bricks;
   bricks.Start(17);

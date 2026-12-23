@@ -77,6 +77,48 @@ function stipple(radius: number) {
   return {canvas, draw, setPaper, reset: () => context.clearRect(0,0,size,size)}
 }
 
+// Each line keeps its own springs so it can settle while the pointer brushes
+// the next one. Measure the resting positions only on the first pass.
+function coverType() {
+  function measure(line: HTMLElement, box: DOMRect) {
+    const title = line.parentElement!.matches('h1')
+    const reach = title ? box.height * .74 : box.width * .2
+    const lift = title ? Math.min(6,box.height * .03) : Math.min(2.5,box.height * .1)
+    const pieces = Array.from(line.querySelectorAll('i'), node => {
+      const rect = node.getBoundingClientRect()
+      return {node, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
+    })
+    return {pieces, reach, lift, height:box.height}
+  }
+  const lines = new Map<HTMLElement, ReturnType<typeof measure>>()
+  return {
+    enter(line: HTMLElement, box: DOMRect) {
+      if (!lines.has(line)) lines.set(line,measure(line,box))
+    },
+    tick(dt: number, active: HTMLElement | null, px: number, py: number, dx: number, dy: number) {
+      for (const [line,{pieces,reach,lift,height}] of lines) {
+        let moving = false
+        for (const {node,cx,cy,x,y} of pieces) {
+          // Neighbouring words can overlap. Let the nearer row take more of the pull.
+          const d = (cx - px) / reach, v = (cy - py) / height
+          const force = active === line ? lift * Math.exp(-d*d - 1.6*v*v) : 0
+          const tx = x.advance(dt,force * (.35*d + .45*v + .65*dx),13)
+          const ty = y.advance(dt,force * (d * (1.25*d - .65*dx) - 1 + .48*dy),15)
+          if (tx || ty) moving = true
+          node.style.transform = tx || ty ? `translate(${tx}px,${ty}px)` : ''
+        }
+        if (!moving && line !== active) lines.delete(line)
+      }
+    },
+    reset() {
+      for (const {pieces} of lines.values()) {
+        for (const {node} of pieces) node.style.transform = ''
+      }
+      lines.clear()
+    },
+  }
+}
+
 export function printInk(main: HTMLElement) {
   const cover = main.querySelector<HTMLElement>('#cover')!
   const sheet = cover.querySelector<HTMLElement>('.composition')!
@@ -84,6 +126,7 @@ export function printInk(main: HTMLElement) {
   layer.className = 'ink-dust'
   layer.ariaHidden = 'true'
   const game = sheet.querySelector<HTMLElement>('.cover-game')!
+  const type = coverType()
   const x = new Spring(0), y = new Spring(0), slip = new Spring(0), loss = new Spring(0)
   let brush: ReturnType<typeof stipple> | undefined
   let lines: {node:HTMLElement, box:DOMRect}[] = []
@@ -104,6 +147,7 @@ export function printInk(main: HTMLElement) {
 
   function clear() {
     gsap.ticker.remove(tick)
+    type.reset()
     layer.remove()
     releaseType()
     band = null
@@ -118,6 +162,7 @@ export function printInk(main: HTMLElement) {
     const dx = Math.tanh((px-cx) / (.42*radius)), dy = Math.tanh((py-cy) / (.42*radius))
     // A few displaced slices of the real type lead the eroding edge.
     const drag = slip.advance(dt,band ? dx : 0,16)
+    type.tick(dt,band,px,py,dx,dy)
     const playing = game.dataset.state === 'manual' && game.parentElement === band
     const amount = loss.advance(dt,band && age > .11 ? (playing ? .1 : depth) : 0,band ? 9 : 7.5)
     if (!band && amount < .002 && Math.abs(drag) < .002) return clear()
@@ -166,6 +211,7 @@ export function printInk(main: HTMLElement) {
     } else if (next.matches('.cover-stream')) {
       depth = .61
     } else {
+      if (host === cover) type.enter(next,box)
       const nodes = next.matches('.overprint') ? [...next.querySelectorAll('span')] : [next]
       lines = nodes.map(node => ({node,box:node.getBoundingClientRect()}))
       depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))

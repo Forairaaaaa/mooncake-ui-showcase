@@ -171,6 +171,8 @@ section {
   --gutter: 2.75cqw;
   --column: 28cqw;
   --edge: 7.5cqw;
+  /* Lift the right side together, keeping the masthead clear on short screens. */
+  --lift: clamp(0px, 50dvh - 16.75cqw - 52px, 4cqw);
   --overprint-opacity: .7;
   container-type: inline-size;
   position: relative;
@@ -192,6 +194,14 @@ h1 {
   color: #414141;
   white-space: nowrap;
 }
+h1 span, .cover-copy { margin-top: calc(-1 * var(--lift)) }
+/* Keep the original line boxes as the hit areas as the ink moves inside. */
+:is(h1, .cover-copy) i {
+  display: inline-block;
+  font-style: normal;
+  vertical-align: top;
+  pointer-events: none;
+}
 h1 span { position: absolute; right: var(--edge) }
 h1 span:first-child { top: 7.25cqw }
 h1 span + span {
@@ -211,8 +221,8 @@ h1 span + span {
   overflow: clip;
   color: #444;
   font: clamp(7px, .83vw, 1.9dvh)/1.3 var(--reading);
-  transform: translate(var(--paper-x), var(--paper-y));
-  transition: opacity 460ms ease-out;
+  /* Scale the title's travel to the full-height column. */
+  transform: translate(var(--paper-x), calc(var(--paper-y) + var(--rise) * .2));
 }
 .paged .cover-stream:has(> span) { opacity: 0 }
 .cover-stream i { font-weight: 700; color: #191819 }
@@ -246,7 +256,7 @@ h1 span + span {
   color: var(--ink);
   position: absolute;
   right: var(--edge);
-  bottom: 9.625cqw;
+  bottom: calc(9.625cqw + var(--lift));
   display: grid;
   grid-template-columns: var(--square) var(--square) var(--column);
   gap: var(--gutter);
@@ -258,6 +268,7 @@ h1 span + span {
 .cover-games > [data-slot=Flight] { aspect-ratio: 4.6 }
 .empty-frame {
   display: block;
+  container-type: inline-size;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -267,6 +278,34 @@ h1 span + span {
 button.empty-frame { min-height: 0; touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent }
 button.empty-frame:disabled { cursor: default; color: inherit }
 .empty-frame .cross-frame { border: 1px solid currentColor; opacity: 1 }
+/* Set the names in the same 100-unit drawing as the diagonals so the whole
+   impression tilts together, even where a letter crosses the frame. */
+.empty-frame text {
+  font: 700 42.67px var(--display);
+  /* Keep fallback type close to Cormorant Garamond's x-height. */
+  font-size-adjust: .386;
+  stroke-width: .008em;
+  text-rendering: geometricPrecision;
+  opacity: .75;
+}
+[data-slot=Trail] .empty-frame text { transform: translate(8px, 5.5px) rotate(90deg) }
+[data-slot=Stack] .empty-frame text {
+  text-anchor: middle;
+  transform: translate(58px, 31px) rotate(-45deg);
+}
+/* Undo the wide frame's stretch to keep the letter proportions intact. */
+[data-slot=Flight] .empty-frame text {
+  font-size: 24.6px;
+  text-anchor: end;
+  transform: translate(104.75px, 117px) scaleY(4.6);
+}
+/* Keep the hairlines visible when the square is less than 200px wide. */
+@container (width < 200px) {
+  .empty-frame text { stroke-width: .012em }
+}
+@container (width < 360px) {
+  [data-slot=Flight] .empty-frame text { stroke-width: .012em }
+}
 @property --rise {
   syntax: '<percentage>';
   inherits: false;
@@ -371,14 +410,16 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 
 /* Let the baselines appear first as the two lines settle into place. */
 .paged #cover[data-entry] h1 span { transform: translateY(var(--rise)) }
-.paged #cover[data-entry] :is(h1 span, .cover-copy) {
+/* Wait for the measured rows so a late font or Pretext import cannot skip the reveal. */
+.paged #cover[data-entry] :is(h1 span, .cover-copy, .cover-stream:where([data-enter]:has(> div))) {
   animation: title-enter 1080ms cubic-bezier(.34, .46, .28, 1) backwards;
 }
 .paged #cover[data-entry] :is(h1 span + span, .cover-copy) { animation-delay: 130ms }
+.paged #cover[data-entry] .cover-stream { animation-delay: 200ms }
 .paged #cover[data-entry] .cover-games {
   animation: frames-enter 460ms ease-out 600ms backwards;
 }
-.typesetting #cover[data-entry] :is(h1 span, .cover-copy, .cover-games) { animation-play-state: paused }
+.typesetting #cover[data-entry] :is(h1 span, .cover-copy, .cover-stream, .cover-games) { animation-play-state: paused }
 @keyframes title-enter {
   from { --rise: -20%; clip-path: inset(100% -.1em 0) }
   to { --rise: 0%; clip-path: inset(0 -.1em 0) }
@@ -431,6 +472,7 @@ main + .turn-target { z-index: 1 }
     width: min(88vw, 59dvh, (100dvh - 104px) / 1.5, 44rem);
     aspect-ratio: 1 / 1.5;
     --edge: 0px;
+    --lift: 0px;
     --column: 100cqw;
     --gutter: 5cqw;
     --square: 47.5cqw;
@@ -454,6 +496,11 @@ main + .turn-target { z-index: 1 }
     row-gap: max(15cqw, 68px);
   }
   .cover-games > [data-slot=Flight] { grid-column: 1 / -1 }
+  /* The short portrait cover leaves less room next to the copy and folio. */
+  @media (height <= 800px) {
+    [data-slot=Stack] .empty-frame text { transform: translate(58px, 41px) rotate(-45deg) }
+    [data-slot=Flight] .empty-frame text { transform: translate(100px, 103px) scaleY(4.6) }
+  }
   .system-type h1 { font-size: 13.8cqw }
   .system-type h1 span + span { top: 30cqw; font-size: .91em; line-height: 1.4 }
 }

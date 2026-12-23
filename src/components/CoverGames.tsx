@@ -37,16 +37,24 @@ function CoverBoard() {
   )
 }
 
-function Switch() {
-  return <button class="empty-frame" type="button" aria-label="Switch game" disabled><CrossFrame outline={false}/></button>
+function EmptySlot({name}: {name:'Trail' | 'Flight'}) {
+  return (
+    <div data-slot={name}>
+      <button class="empty-frame" type="button" aria-label={'Switch to ' + name} disabled>
+        <CrossFrame outline={false}>
+          <text fill="none" stroke="currentColor">{name}</text>
+        </CrossFrame>
+      </button>
+    </div>
+  )
 }
 
 export function CoverGames() {
   return (
     <div class="cover-games" data-layer="panel">
-      <div data-slot="Trail"><Switch/></div>
+      <EmptySlot name="Trail"/>
       <div data-slot="Stack"><CoverBoard/></div>
-      <div data-slot="Flight"><Switch/></div>
+      <EmptySlot name="Flight"/>
     </div>
   )
 }

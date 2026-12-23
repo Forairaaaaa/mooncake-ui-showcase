@@ -59,13 +59,13 @@
 .board[data-depth="0"] { z-index: 2 }
 .board[data-depth="1"] { --x: var(--fan-step); --roll: .06deg; z-index: 1 }
 .board[data-depth="2"] { --x: calc(2 * var(--fan-step)); --roll: 3.7deg }
-/* The score shares the preview's centerline at 315 on the 360px board. */
+/* Centre Stack's score on the last row, directly under the next piece. */
 [data-face="1"] .score, [data-face="3"] .score, [data-face]:not([data-state=auto],[data-state=manual]) .score { display: none }
 .score {
   position: absolute;
   left: 75%;
   width: 25%;
-  top: 81.6667%;
+  top: calc(100% * 332 / 360);
   transform: translateY(-50%);
   font: 700 7cqw/1 var(--reading);
   font-variant-numeric: tabular-nums;

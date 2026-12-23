@@ -51,6 +51,14 @@ printInk(main)
 
 // Keep text measurement out of the navigation bundle and off portrait covers.
 const stream = main.querySelector<HTMLElement>('.cover-stream')!
+// Only the initial landscape cover gets a reveal. Toggling display on
+// rotation would otherwise replay the CSS animation on its own.
+if (stream.closest('[data-entry]') && stream.offsetWidth) {
+  stream.dataset.enter = ''
+  const finish = () => { delete stream.dataset.enter }
+  stream.addEventListener('animationend',finish,{once:true})
+  stream.addEventListener('animationcancel',finish,{once:true})
+}
 new IntersectionObserver(([entry], observer) => {
   if (!entry.isIntersecting) return
   observer.disconnect()

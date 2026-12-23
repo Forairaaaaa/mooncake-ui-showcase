@@ -280,7 +280,9 @@ export function gamePlayer(root: HTMLElement, src: string) {
     if (slot !== previous) {
       const button = slot.querySelector<HTMLButtonElement>('.empty-frame')!
       previous.append(button)
-      button.setAttribute('aria-label','Switch to ' + previous.dataset.slot)
+      const label = previous.dataset.slot!
+      button.setAttribute('aria-label','Switch to ' + label)
+      button.querySelector('text')!.textContent = label
       slot.append(root)
     }
     face = games.findIndex(game => game.name === slot.dataset.slot)
@@ -300,7 +302,6 @@ export function gamePlayer(root: HTMLElement, src: string) {
   if (cover) {
     selectSlot(root.parentElement!)
     for (const button of cover.querySelectorAll<HTMLButtonElement>('button.empty-frame')) {
-      button.setAttribute('aria-label','Switch to ' + button.parentElement!.dataset.slot)
       button.disabled = false
       button.onclick = () => {
         if (!enabled()) return

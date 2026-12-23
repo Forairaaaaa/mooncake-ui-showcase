@@ -5,7 +5,10 @@ test('the title leads the fixed frames once, then only the game replays',async (
     const starts: string[] = []
     Object.assign(window,{starts})
     document.addEventListener('animationstart',e=>{
-      if (e.animationName === 'title-enter' || e.animationName === 'frames-enter') starts.push(e.animationName)
+      if (e.animationName === 'title-enter' || e.animationName === 'frames-enter') {
+        const stream = (e.target as Element).matches('.cover-stream')
+        starts.push(stream ? 'stream:' + e.animationName : e.animationName)
+      }
     })
   })
   await page.goto('./')
@@ -19,7 +22,10 @@ test('the title leads the fixed frames once, then only the game replays',async (
   await expect(game).not.toHaveAttribute('data-starting',/.*/)
   await expect(game).toHaveAttribute('data-state','auto')
   await expect(page.locator('h1 span').last()).toHaveCSS('clip-path','none')
-  const sequence = ['title-enter','title-enter','title-enter','frames-enter']
+  const stream = page.locator('.cover-stream')
+  await expect(stream.locator(':scope > div').first()).toBeAttached()
+  await expect(stream).toHaveCSS('clip-path','none')
+  const sequence = ['title-enter','title-enter','title-enter','stream:title-enter','frames-enter']
   expect(await starts()).toEqual(sequence)
   const title = page.locator('h1 span').last()
   const copy = page.locator('.cover-copy')
@@ -29,6 +35,10 @@ test('the title leads the fixed frames once, then only the game replays',async (
   expect(await copy.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0)
   expect(await copy.evaluate(el=>getComputedStyle(el).animation))
     .toBe(await title.evaluate(el=>getComputedStyle(el).animation))
+  await page.setViewportSize({width:390,height:844})
+  await expect(stream).toBeHidden()
+  await page.setViewportSize({width:1280,height:720})
+  await expect(stream).toHaveCSS('animation-name','none')
   await page.keyboard.press('PageDown')
   await expect(page).toHaveURL(/#ipod$/)
   await page.keyboard.press('PageUp')
@@ -49,6 +59,7 @@ test('enabling motion after a static load keeps the cover in place',async ({page
   expect(await frames.evaluate(el=>getComputedStyle(el).opacity)).toBe('1')
   await expect(page.locator('h1 span').first()).toHaveCSS('animation-name','none')
   await expect(page.locator('.cover-copy')).toHaveCSS('animation-name','none')
+  await expect(page.locator('.cover-stream')).toHaveCSS('animation-name','none')
 })
 
 test('cover copy drifts and bends locally without changing line breaks',async ({page})=>{
@@ -57,6 +68,7 @@ test('cover copy drifts and bends locally without changing line breaks',async ({
   const stream = page.locator('.cover-stream')
   const rows = stream.locator(':scope > div')
   await expect(rows.first()).toBeAttached()
+  await expect(stream).toHaveCSS('clip-path','none')
   await expect(stream).toHaveCSS('opacity','1')
   const text = await rows.allTextContents()
   const edge = () => rows.evaluateAll(lines => lines.map(line => line.getBoundingClientRect().right))
@@ -149,6 +161,11 @@ test('the cover ink streaks first, dissolves locally, then reforms on leave',asy
   expect(await offset()).toBeCloseTo(0,1)
   expect(await flecks()).toBeGreaterThan(1000)
   expect(await title.boundingBox()).toEqual(box)
+  const lifts = await title.locator('i').evaluateAll(letters =>
+    letters.map(el => -new DOMMatrix(getComputedStyle(el).transform).m42))
+  expect(Math.max(...lifts)).toBeGreaterThan(3)
+  expect(Math.max(...lifts)).toBeLessThan(7)
+  expect(lifts.at(-1)).toBeCloseTo(0,2)
   const pattern = () => dust.evaluate((c:HTMLCanvasElement)=>c.toDataURL())
   const first = await pattern()
   await page.clock.runFor(420)
@@ -159,13 +176,26 @@ test('the cover ink streaks first, dissolves locally, then reforms on leave',asy
     const line = page.locator(selector)
     const b = (await line.boundingBox())!
     await page.mouse.move(b.x + b.width/2,b.y + b.height/2)
-    await page.clock.runFor(120)
+    await page.clock.runFor(260)
     expect(await line.evaluate(el=>el.matches('[data-ink]') || !!el.querySelector('[data-ink]'))).toBe(true)
+    expect(await line.boundingBox()).toEqual(b)
+    const moved = await line.locator('i').evaluateAll(items=>items.map(el =>
+      -new DOMMatrix(getComputedStyle(el).transform).m42))
+    expect(Math.max(...moved)).toBeGreaterThan(.5)
+    if (selector.startsWith('.overprint')) {
+      const words = await line.locator('span').first().locator('i').allTextContents()
+      expect(words).toEqual((await line.locator('span').first().textContent())!.split(' '))
+      const shifts = moved.slice(0,words.length)
+      expect(Math.max(...shifts)-Math.min(...shifts)).toBeGreaterThan(1)
+      expect(Math.max(...moved)).toBeLessThan(4)
+    }
   }
-  await page.mouse.move(640,150)
+  await page.mouse.move(640,90)
   await page.clock.runFor(1400)
   await expect(dust).toHaveCount(0)
   await expect(page.locator('[data-ink]')).toHaveCount(0)
+  const shifted = page.locator(':is(h1,.cover-copy) i[style*="transform"]')
+  await expect(shifted).toHaveCount(0)
   await title.dispatchEvent('pointermove',{pointerType:'touch'})
   await expect(dust).toHaveCount(0)
   await page.mouse.move(box.x+80,box.y+80)
@@ -174,6 +204,7 @@ test('the cover ink streaks first, dissolves locally, then reforms on leave',asy
   await page.clock.runFor(80)
   await page.mouse.move(box.x+110,box.y+80)
   await expect(dust).toHaveCount(0)
+  await expect(shifted).toHaveCount(0)
   await expect(page.locator('[data-ink]')).toHaveCount(0)
 })
 
@@ -183,6 +214,7 @@ test('the cover grain reaches the full stream and all three playable slots',asyn
   const dust = page.locator('.ink-dust canvas')
   const game = page.locator('.cover-game')
   await expect(game).toHaveAttribute('data-state','auto')
+  await expect(page.locator('.cover-stream')).toHaveCSS('clip-path','none')
   const follows = async (x:number,y:number) => {
     await page.mouse.move(x,y)
     await expect.poll(async()=>{
