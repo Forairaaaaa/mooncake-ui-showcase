@@ -1,12 +1,14 @@
-section[data-side] {
-  --grip-gap: clamp(0px, 1.8vw - 12px, 20px);
-  --grain: url('./paper-fade.png?inline');
-  --shadow-strength: calc(2 / 3);
+section[data-side], #hello {
   --spread-width: min(87.5vw, 160dvh, 127rem);
   --note-share: .4345;
   --margin: max(var(--mast), 3.5rem, 5.5dvh);
   --fade: clamp(1.25rem, 4dvh, 3rem);
   --edge: calc(var(--margin) + var(--fade));
+}
+section[data-side] {
+  --grip-gap: clamp(0px, 1.8vw - 12px, 20px);
+  --grain: url('./paper-fade.png?inline');
+  --shadow-strength: calc(2 / 3);
   --bottom-edge: clamp(24.5dvh, 48.5dvh - min(14vw, 17rem), 28.5dvh);
   --bottom-fade: clamp(1.5rem, 6dvh, 4rem);
   scroll-padding-block: var(--edge) var(--bottom-edge);
@@ -98,7 +100,7 @@ main[inert] .reading-bar, section[inert] .reading-bar { display: none }
   grid-template-areas: "device title" "device note";
 }
 /* Keep links beneath the opaque footer out of hit testing. */
-.paged .spread::after {
+.paged [data-side] .spread::after {
   content: '';
   position: fixed;
   inset: auto 0 0;
@@ -410,7 +412,8 @@ html:not(.paged) article { padding-top: 1rem }
   article h3 { margin-top: 1.2em }
 }
 @media (height < 540px) {
-  section[data-side] { --margin: 3rem; --fade: 1rem; --bottom-edge: var(--edge); --bottom-fade: 1.5rem }
+  section[data-side], #hello { --margin: 3rem; --fade: 1rem }
+  section[data-side] { --bottom-edge: var(--edge); --bottom-fade: 1.5rem }
   .display { --title-size: min(16.8cqw, 27dvh) }
   article { font-size: .9375rem; line-height: 1.38 }
   article h2 { font-size: 1.125rem }

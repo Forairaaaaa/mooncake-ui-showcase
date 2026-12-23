@@ -69,7 +69,7 @@ test('profile icons and letters share the brush and return to rest',async ({page
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./#hello')
   await page.waitForSelector('.enhanced:not(.typesetting) .profile')
-  for (const word of await page.locator('.profile span').all()) {
+  for (const word of await page.locator('#hello .display > span, .profile span').all()) {
     const before = await word.boundingBox()
     await word.hover()
     await expect(word.locator('..').locator('.ink-dust canvas')).toHaveCount(1)
@@ -93,7 +93,7 @@ test('profile icons and letters share the brush and return to rest',async ({page
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.locator('.profile a').first().hover()
   await expect(page.locator('.profile a svg').first()).toHaveCSS('transform','none')
-  await expect(page.locator('.profile [data-letter], .ink-dust')).toHaveCount(0)
+  await expect(page.locator('#hello [data-letter], .ink-dust')).toHaveCount(0)
 })
 
 test('Hello keeps the portrait, name and links clear of each other in both orientations',async ({page})=>{
@@ -102,7 +102,7 @@ test('Hello keeps the portrait, name and links clear of each other in both orien
   await page.waitForSelector('.enhanced:not(.typesetting) .profile')
   for (const [width,height] of [[1920,1080],[1440,900],[820,1024],[390,844],[320,568],[568,320]]) {
     await page.setViewportSize({width,height})
-    const fits = await page.locator('.profile > *').evaluateAll(items=>{
+    const fits = await page.locator('#hello .display > span, .profile > *').evaluateAll(items=>{
       const rects = items.map(el=>el.getBoundingClientRect())
       return rects.every((r,i)=> r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
         rects.slice(i+1).every(s=>r.left>=s.right || r.right<=s.left || r.top>=s.bottom || r.bottom<=s.top))

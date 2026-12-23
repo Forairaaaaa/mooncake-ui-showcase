@@ -1,20 +1,20 @@
+#hello { --tint: var(--stack-red) }
+#hello .spread { position: relative }
+/* Centre the full-page collage even when it extends past the title margins. */
 .profile {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  place-self: unsafe center;
+  pointer-events: none;
   container-type: inline-size;
-  width: min(100%, 200dvh);
+  width: min(100vw, 200dvh);
   aspect-ratio: 2;
-  --tint: var(--stack-red);
   color: var(--tint);
   font: italic 700 1rem/1.15 var(--reading);
   white-space: nowrap;
 }
-.profile > * { position: absolute }
+.profile > * { position: absolute; pointer-events: auto }
 .profile span { position: relative; display: block }
-.profile h2 {
-  top: 4cqw;
-  right: 7cqw;
-  font: 700 17.5cqw/1 var(--display);
-}
 .portrait {
   left: 16cqw;
   top: 8cqw;
@@ -58,7 +58,6 @@
     width: min(88vw, (100dvh - 112px) / 1.5, 42rem);
     aspect-ratio: 1 / 1.5;
   }
-  .profile h2 { top: 0; right: 0; font-size: 39cqw }
   .portrait { left: 13cqw; top: 43cqw; width: 53cqw }
   .profile p { left: 2cqw; top: 102cqw; font-size: 11cqw }
   .profile a { font-size: 6cqw }

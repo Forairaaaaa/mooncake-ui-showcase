@@ -162,7 +162,7 @@ section {
   overflow-wrap: anywhere;
   outline: none !important;
 }
-:where(#cover, #hello) { position: relative; display: grid; place-items: center }
+:where(#cover) { position: relative; display: grid; place-items: center }
 .composition {
   width: min(100%, 208.333dvh);
   aspect-ratio: 25/12;
