@@ -304,7 +304,7 @@ test('the counter hits once for each turn and on a fresh scroll past the last li
   await page.mouse.wheel(0,680)
   await expect(count).toHaveAttribute('data-starts','2')
   await expect(page).toHaveURL(/#hello$/)
-  // Hello has no device entrance, so the turn can end before the number settles.
+  // The counter can still be settling when the page is ready.
   await expect(count).not.toHaveAttribute('data-hit','')
   await page.locator('#hello').evaluate(el => el.scrollTop = el.scrollHeight)
   await page.mouse.wheel(0,95)

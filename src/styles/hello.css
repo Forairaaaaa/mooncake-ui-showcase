@@ -45,6 +45,11 @@
 }
 .profile small svg { position: absolute; width: 1.15em; color: #929295; overflow: visible }
 .portrait-mark { position: relative }
+.portrait .panel-placeholder {
+  position: absolute;
+  inset: 0;
+  color: color-mix(in srgb, #444 65%, var(--paper));
+}
 .profile .portrait-note {
   position: absolute;
   right: calc(100% + .65em);
@@ -102,7 +107,7 @@
 #hello em { color: var(--tint); font-weight: 700 }
 [data-project] p { margin: 0 }
 .drawing { display: block; z-index: 1 }
-.drawing img { display: block; width: 100%; height: auto; pointer-events: none }
+.drawing .illustration { pointer-events: none }
 .spread:not([data-flow]) {
   & > :is(.project-stream,.bio) { max-width: min(84%, 48ch); margin: 1em auto 2em; font-size: 1rem }
   & [data-project] { display: flow-root; margin-bottom: 2em }

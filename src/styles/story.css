@@ -226,7 +226,7 @@ html:not(.paged) .illustration .cross-frame { display: none }
   color: color-mix(in srgb, currentColor 65%, var(--paper));
   transition: opacity .16s ease-out;
 }
-article:not([data-waiting]) .illustration[data-ready] {
+:is(article, [data-scroll-page]):not([data-waiting]) .illustration[data-ready] {
   & img {
     opacity: 1;
     transform: none;

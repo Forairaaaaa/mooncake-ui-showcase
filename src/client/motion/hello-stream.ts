@@ -85,7 +85,7 @@ export async function helloStream(page: HTMLElement) {
     let end = profileEnd
     function plate(image: HTMLImageElement, x:number, y:number, w:number) {
       const h = w * Number(image.getAttribute('height')) / Number(image.getAttribute('width'))
-      image.parentElement!.style.cssText = `left:${x}%;top:${y}cqw;width:${w}%`
+      image.closest<HTMLElement>('.drawing')!.style.cssText = `left:${x}%;top:${y}cqw;width:${w}%`
       obstacles.push({x,y,w,h,drawing:true})
       end = Math.max(end,y+h)
       return y+h

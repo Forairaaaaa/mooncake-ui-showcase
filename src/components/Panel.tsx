@@ -11,12 +11,27 @@ export function CrossFrame({outline = true, children}: {outline?: boolean, child
   )
 }
 
+export function Illustration({src, width, height, alt}: {src:string, width:number, height:number, alt:string}) {
+  return (
+    <span class="illustration" style={{aspectRatio: width + ' / ' + height}}>
+      <CrossFrame/>
+      <img src={src} width={width} height={height} alt={alt} loading="lazy"/>
+    </span>
+  )
+}
+
+export function PanelPlaceholder() {
+  return (
+    <div class="panel-placeholder" hidden aria-hidden="true">
+      <CrossFrame/>
+    </div>
+  )
+}
+
 export function Panel({children}: {children: ComponentChildren}) {
   return (
     <div class="device-anchor" data-layer="panel">
-      <div class="panel-placeholder" hidden aria-hidden="true">
-        <CrossFrame/>
-      </div>
+      <PanelPlaceholder/>
       {children}
     </div>
   )

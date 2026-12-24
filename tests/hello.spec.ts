@@ -318,6 +318,45 @@ test('the illustrated stream preserves the printed copy and wraps around every d
   }
 })
 
+test('Hello turns the portrait and drawings into frames and restores them on reversal',async ({page})=>{
+  await page.goto('./#arcade')
+  await page.waitForSelector('.enhanced')
+  const hello = page.locator('#hello')
+  const portrait = hello.locator('.portrait')
+  const drawings = hello.locator('.drawing')
+  const first = drawings.first()
+  const scrub = async (fraction:number)=>{
+    await page.evaluate(f=>document.body.dispatchEvent(new WheelEvent('wheel',{
+      deltaY:innerHeight*.8*f, bubbles:true, cancelable:true,
+    })),fraction)
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','held')
+  }
+  const frames = async ()=>{
+    await expect(portrait.locator('.panel-placeholder')).toHaveCSS('opacity','1')
+    await expect(portrait.locator('img')).toHaveCSS('opacity','0')
+    await expect(first.locator('.cross-frame')).toHaveCSS('opacity','0.56')
+    await expect(first.locator('img')).toHaveCSS('opacity','0')
+  }
+  const pictures = async ()=>{
+    await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')
+    await expect(portrait.locator('.panel-placeholder')).toBeHidden()
+    await expect(portrait.locator('img')).toHaveCSS('opacity','1')
+    await expect(first.locator('.cross-frame')).toHaveCSS('opacity','0')
+    await expect(first.locator('img')).toHaveCSS('opacity','1')
+  }
+  await scrub(.66)
+  await expect(drawings.locator('.cross-frame')).toHaveCount(13)
+  await expect(first.locator('.illustration')).toHaveAttribute('data-ready','')
+  await frames()
+  await page.keyboard.press('PageDown')
+  await pictures()
+  await scrub(-.55)
+  await frames()
+  await page.keyboard.press('Escape')
+  await pictures()
+  await expect(page).toHaveURL(/#hello$/)
+})
+
 test('artwork floats and tilts while type rests until brushed',async ({page})=>{
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./#hello')
@@ -326,7 +365,7 @@ test('artwork floats and tilts while type rests until brushed',async ({page})=>{
   await expect(row).toBeVisible()
   const text = await row.textContent()
   const initial = await row.boundingBox()
-  const drawing = hello.locator('[data-project="Monica"] .drawing img')
+  const drawing = hello.locator('[data-project="Monica"] .drawing .illustration')
   await expect(drawing).not.toHaveCSS('translate','none')
   const pose = await drawing.boundingBox()
   await expect.poll(()=>drawing.boundingBox()).not.toEqual(pose)
@@ -443,6 +482,8 @@ test('Hello remains readable without JavaScript',async ({browser,baseURL})=>{
   await expect(hello.locator('.bio')).toContainText('gamer')
   await expect(hello.locator('[data-project]')).toHaveCount(13)
   await expect(hello.locator('[data-project] p').last()).toContainText('Ruby')
+  await expect(hello.locator('.drawing .cross-frame').first()).toBeHidden()
+  await expect(hello.locator('.drawing img').first()).toHaveCSS('opacity','1')
   await expect(hello.getByRole('link',{name:'GitHub'})).toBeVisible()
   await page.close()
 })

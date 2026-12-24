@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { imageSize } from 'image-size'
 import type { ComponentChildren } from 'preact'
+import { Illustration, PanelPlaceholder } from './Panel.tsx'
 import { BilibiliIcon, GitHubIcon } from './SocialIcons.tsx'
 
 // Read the same JSON array as the project viewer, without executing its script.
@@ -41,7 +42,7 @@ function Project({name, copy, file, width, height}: typeof projects[number]) {
   return (
     <li data-project={name}>
       <span class="drawing">
-        <img loading="lazy" src={'/' + file} width={width} height={height} alt=""/>
+        <Illustration src={'/' + file} width={width} height={height} alt=""/>
       </span>
       <p><em>{name}</em>{copy.slice(name.length)}</p>
     </li>
@@ -75,6 +76,7 @@ export function Hello({paper}: {paper: string}) {
         <div class="profile">
           <div class="portrait" data-layer="panel">
             <div class="portrait-mark">
+              <PanelPlaceholder/>
               <img src="/src/components/avatar.jpg" width="886" height="886" alt="Hitori Gotoh from Bocchi the Rock!" loading="lazy"/>
               <Note to="portrait">
                 This is my drawing of <a href="https://bocchi.rocks/tv/character/hitori.html"

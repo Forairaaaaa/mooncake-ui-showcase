@@ -1,6 +1,6 @@
 export function activateFigures() {
   // Keep lazy images lazy. A cached image may already have fired load.
-  for (const image of document.querySelectorAll<HTMLImageElement>('figure .illustration img[src]')) {
+  for (const image of document.querySelectorAll<HTMLImageElement>('.illustration img[src]')) {
     async function ready() {
       try { await image.decode() } catch { if (!image.naturalWidth) return }
       image.parentElement!.setAttribute('data-ready', '')
