@@ -4,17 +4,12 @@ import {
 } from '@chenglou/pretext/rich-inline'
 import { gsap } from 'gsap'
 import { Spring, wander } from './float'
+import { paperBrush, type PrintedPiece } from './paper-brush'
 import { reduced } from './preferences'
 
-interface Piece {
-  node: HTMLElement | SVGSVGElement
-  y: number
-  edge: number
-  height: number
+interface Piece extends PrintedPiece {
   clearance?: number
   alongside?: Piece
-  push: Spring
-  turn: Spring
   dx: number
 }
 
@@ -75,12 +70,11 @@ export async function coverStream(strip: HTMLElement) {
   const flow = paperFlow()
   let pieces: Piece[] = []
   let em = 1, pageHeight = 1
-  let cursor: {x:number, y:number, trail:Spring} | undefined
-  function leave() { cursor = undefined }
+  const brush = paperBrush()
+  const leave = brush.leave
   strip.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || reduced.matches) return
-    const y = event.offsetY / em
-    cursor = {x:event.offsetX / em, y, trail:cursor?.trail ?? new Spring(y)}
+    brush.point(event.offsetX / em, event.offsetY / em)
   })
   strip.addEventListener('pointerleave', leave)
   window.addEventListener('blur', leave)
@@ -164,14 +158,12 @@ export async function coverStream(strip: HTMLElement) {
     if (reduced.matches) return sync()
     const dt = Math.min(delta, 40) / 1000
     flow.advance(dt)
-    const pull = cursor ? Math.tanh((cursor.y - cursor.trail.advance(dt, cursor.y, 12)) / 4) : 0
+    brush.advance(dt)
     for (const part of pieces) {
-      const {node,edge,y,height,clearance,alongside,push,turn} = part
+      const {node,edge,y,height,clearance,alongside} = part
       const current = flow.at(y / pageHeight)
-      const d = cursor ? (y - cursor.y) / (4.4 + height*.35) : 0
-      const near = cursor ? Math.max(0, Math.min(1, 1 - (cursor.x - edge) / 5, .42 + cursor.x / edge)) : 0
-      const force = .44 * near * Math.exp(-d*d)
-      let dx = current.x + push.advance(dt, force * (3.4*d*d - 3 - 4.6*pull*d), cursor ? 13 : 9)
+      const bend = brush.bend(part,dt)
+      let dx = current.x + bend.dx
       // Ease into the trim instead of clipping the wheel when a sweep pulls left.
       if (clearance && dx < 0) {
         dx = clearance * Math.tanh(dx / clearance)
@@ -179,7 +171,7 @@ export async function coverStream(strip: HTMLElement) {
       // The type in a narrow gutter shares the plate's travel, but can still flex.
       part.dx = alongside ? .64 * alongside.dx + .36 * dx : dx
       const tilt = height ? -.02 * current.slope : 0
-      const angle = tilt + turn.advance(dt, force * (d*.046 + pull*.032), 12)
+      const angle = tilt + bend.angle
       const x = height ? part.dx : edge + part.dx
       node.style.transform = (height ? '' : 'translateX(-100%) ') +
         `translate(${x}em,${current.y}em) rotate(${angle}rad)`

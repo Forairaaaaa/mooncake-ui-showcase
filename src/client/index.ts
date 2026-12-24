@@ -66,3 +66,12 @@ new IntersectionObserver(([entry], observer) => {
     .then(({coverStream}) => coverStream(stream))
     .catch(() => { stream.style.opacity = '1' }) // Leave the printed summaries in place.
 }).observe(stream)
+
+// The closing sheet remains readable while its line motion loads.
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return
+  observer.disconnect()
+  import('./motion/hello-stream')
+    .then(({helloStream}) => helloStream(entry.target as HTMLElement))
+    .catch(() => { /* Keep the printed layout. */ })
+}).observe(main.querySelector('#hello')!)

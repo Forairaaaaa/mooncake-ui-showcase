@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 test('Hello closes the issue and opens both profiles from their icons and labels',async ({page, context})=>{
   const downloads:string[] = []
@@ -9,17 +10,33 @@ test('Hello closes the issue and opens both profiles from their icons and labels
   const hello = page.locator('#hello')
   await expect(page.locator('.current')).toHaveText('Hello')
   await expect(page.locator('.count')).toHaveText('9/9')
-  await expect(hello.getByRole('heading')).toHaveText('Hello')
-  await expect(hello.locator('p')).toHaveText('Forairaaaaa')
-  await expect(hello.locator('img')).toHaveJSProperty('naturalWidth',886)
+  await expect(hello.getByRole('heading',{level:2})).toHaveText('Hello')
+  await expect(hello.locator('.signature')).toHaveText('Forairaaaaa')
+  await expect(hello.locator('.portrait img')).toHaveJSProperty('naturalWidth',886)
   expect(downloads).toEqual([])
   for (const [name,href] of [['GitHub','https://github.com/Forairaaaaa'],['BiliBili','https://space.bilibili.com/35053144']]) {
     const link = hello.getByRole('link',{name})
     await expect(link).toHaveAttribute('href',href)
     await context.route(href, route=>route.fulfill({body:'Profile', contentType:'text/html'}))
+    const frame = hello.locator('.social').filter({hasText:name})
+    const label = link.locator('span')
+    for (const part of ['small','small svg']) {
+      const box = (await frame.locator(part).boundingBox())!
+      const x = box.x+box.width/2, y = box.y+box.height/2
+      await page.mouse.move(x,y)
+      await expect(label).toHaveCSS('text-decoration-line','none')
+      expect(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest('a') == null,[x,y])).toBe(true)
+      await page.mouse.click(x,y)
+      expect(context.pages()).toHaveLength(1)
+    }
     for (const part of ['svg','span']) {
+      // Click the live centre of each mark while the group is floating.
+      const box = (await link.locator(part).boundingBox())!
+      const x = box.x+box.width/2, y = box.y+box.height/2
+      await page.mouse.move(x,y)
+      await expect(label).toHaveCSS('text-decoration-line','underline')
       const opened = page.waitForEvent('popup')
-      await link.locator(part).click()
+      await page.mouse.click(x,y)
       const profile = await opened
       await expect(profile).toHaveURL(href)
       await profile.close()
@@ -32,11 +49,94 @@ test('Hello closes the issue and opens both profiles from their icons and labels
   await expect(page).toHaveURL(/#hello$/)
 })
 
+test('touch taps on notes, arrows and whitespace do not snap to social links',async ({browser,baseURL})=>{
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  await page.goto(baseURL+'#hello')
+  await page.waitForSelector('#hello .stream-line')
+  await page.evaluate(()=>{
+    document.querySelectorAll<HTMLAnchorElement>('.profile a').forEach(link=>{
+      link.addEventListener('click',event=>{
+        if (!event.defaultPrevented) link.dataset.taps = String(Number(link.dataset.taps ?? 0)+1)
+        event.preventDefault()
+      })
+    })
+  })
+  for (const frame of await page.locator('.social').all()) {
+    const link = frame.locator('a')
+    for (const part of ['small','small svg','a']) {
+      const box = (await frame.locator(part).boundingBox())!
+      await page.touchscreen.tap(part==='a'?box.x-12:box.x+box.width/2,box.y+box.height/2)
+    }
+    await expect(link).not.toHaveAttribute('data-taps')
+    for (const [part,count] of [['svg','1'],['span','2']]) {
+      const box = (await link.locator(part).boundingBox())!
+      await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+      await expect(link).toHaveAttribute('data-taps',count)
+    }
+  }
+  await page.close()
+})
+
+test('the portrait credit opens the official character profile',async ({page,context})=>{
+  const href = 'https://bocchi.rocks/tv/character/hitori.html'
+  await context.route(href,route=>route.fulfill({body:'Hitori Gotoh',contentType:'text/html'}))
+  await page.goto('./#hello')
+  const link = page.getByRole('link',{name:'Bocchi',exact:true})
+  await expect(link).toHaveAttribute('href',href)
+  await expect(link).toHaveCSS('color','rgb(68, 68, 68)')
+  await expect(link).toHaveCSS('font-family',/Lora/)
+  for (const [width,height] of [[1145,545],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await expect(link).toBeInViewport({ratio:1})
+    const box = (await link.boundingBox())!
+    const profile = page.waitForEvent('popup')
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
+    const tab = await profile
+    await expect(tab).toHaveURL(href)
+    await tab.close()
+    await expect(page).toHaveURL(/#hello$/)
+  }
+})
+
+test('the name advances the portrait within its normal drift without shifting the layout',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./#hello')
+  const name = page.getByRole('button',{name:/Forairaaaaa/})
+  const art = page.locator('.portrait-mark')
+  await expect(name).toBeEnabled()
+  await expect(page.locator('.stream-line').first()).toBeVisible()
+  const frame = await page.locator('.portrait').boundingBox()
+  const start = await name.boundingBox()
+  const read = () => art.evaluate(el=>{
+    const [x,y] = el.style.translate.split(' ').map(value=>parseFloat(value))
+    return [x||0,y||0]
+  })
+  const distances:number[] = []
+  for (const activate of [()=>name.click(),()=>name.press('Enter'),()=>name.press('Space')]) {
+    const [x,y] = await read()
+    await activate()
+    await page.waitForTimeout(180)
+    const [left,top] = await read()
+    distances.push(Math.hypot(x-left,y-top))
+    expect(Math.abs(left)).toBeLessThan(1.3)
+    expect(Math.abs(top)).toBeLessThan(2.2)
+    await expect(art).toHaveCSS('transform','none')
+    await expect(art).toHaveCSS('scale','none')
+  }
+  expect(Math.max(...distances)).toBeGreaterThan(.7)
+  expect(await name.boundingBox()).toEqual(start)
+  expect(await page.locator('.portrait').boundingBox()).toEqual(frame)
+  await expect(page).toHaveURL(/#hello$/)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(name).toBeDisabled()
+  await expect(art).toHaveCSS('translate','none')
+})
+
 test('the portrait lifts, tilts and shows the paper grain even at its centre',async ({page})=>{
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./#hello')
   const frame = page.locator('.portrait')
-  const img = frame.locator('img')
+  const img = frame.locator('.portrait-mark')
   await expect(img).not.toHaveCSS('translate','none')
   const box = (await frame.boundingBox())!
   const yaw = () => img.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m13)
@@ -69,19 +169,19 @@ test('profile icons and letters share the brush and return to rest',async ({page
   await page.setViewportSize({width:1440,height:900})
   await page.goto('./#hello')
   await page.waitForSelector('.enhanced:not(.typesetting) .profile')
-  for (const word of await page.locator('#hello .display > span, .profile span').all()) {
-    const before = await word.boundingBox()
-    await word.hover()
-    await expect(word.locator('..').locator('.ink-dust canvas')).toHaveCount(1)
-    await expect.poll(()=>word.locator('[data-letter]').evaluateAll(nodes=>
+  for (const frame of await page.locator('#hello .display > span, .byline, .social').all()) {
+    const before = await frame.boundingBox()
+    await frame.hover()
+    await expect(frame.locator('.ink-dust canvas')).toHaveCount(1)
+    await expect.poll(()=>frame.locator('[data-letter]').evaluateAll(nodes=>
       Math.max(...nodes.map(el=>-new DOMMatrix(getComputedStyle(el).transform).m42)))).toBeGreaterThan(1)
-    expect(await word.boundingBox()).toEqual(before)
+    expect(await frame.boundingBox()).toEqual(before)
   }
-  for (const link of await page.locator('.profile a').all()) {
-    const icon = link.locator('svg')
+  for (const link of await page.locator('.social').all()) {
+    const icon = link.locator('.profile-label svg')
     const lift = () => icon.evaluate(el=>-new DOMMatrix(getComputedStyle(el).transform).m42)
     const box = await link.boundingBox()
-    await link.locator('span').hover()
+    await link.hover()
     await expect.poll(lift).toBeGreaterThan(1.5)
     const mark = (await icon.boundingBox())!
     await page.mouse.move(mark.x+mark.width/2,mark.y+mark.height/2)
@@ -91,8 +191,8 @@ test('profile icons and letters share the brush and return to rest',async ({page
     await expect(icon).toHaveCSS('transform','none')
   }
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.locator('.profile a').first().hover()
-  await expect(page.locator('.profile a svg').first()).toHaveCSS('transform','none')
+  await page.locator('.social').first().hover()
+  await expect(page.locator('.profile-label svg').first()).toHaveCSS('transform','none')
   await expect(page.locator('#hello [data-letter], .ink-dust')).toHaveCount(0)
 })
 
@@ -109,4 +209,181 @@ test('Hello keeps the portrait, name and links clear of each other in both orien
     })
     expect(fits,width+' × '+height).toBe(true)
   }
+})
+
+test('the illustrated stream preserves the printed copy and wraps around every drawing',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const response = await page.goto('./#hello')
+  const hello = page.locator('#hello')
+  const printed = await page.evaluate(html=>{
+    const doc = new DOMParser().parseFromString(html,'text/html')
+    return Array.from(doc.querySelectorAll('.bio, [data-project] p'),el=>el.textContent)
+  },await response!.text())
+  const projects = hello.locator('[data-project]')
+  const catalogue: {name:string,copy:string}[] = JSON.parse(
+    readFileSync('drafts/hello/projects.js','utf8').replace(/^const projects\s*=\s*/,''))
+  for (const project of catalogue) {
+    if (project.name !== 'Monica' && project.name !== 'Lucy') expect(printed).toContain(project.copy)
+  }
+  await expect(hello.locator('.stream-line').first()).toBeVisible()
+  await expect(hello.locator('.profile small svg[aria-hidden=true]')).toHaveCount(4)
+  await expect(hello.locator('.portrait-note')).toHaveText('This is my drawing of Bocchi.')
+  await expect(hello.locator('a')).toHaveCount(3)
+  await expect(projects.locator('em')).toHaveText([
+    'Chappie-Core','Monica','Rachel','Phoebe','Rebecca','Regina','E-pico',
+    'Chappie-II','A-Pocket','Peak-T2','E-LCD2','Lucy','Ruby',
+  ])
+  expect(printed.slice(1).join(' ')).not.toMatch(/\b(she|he|her|him|his|hers)\b/i)
+  await expect(hello.locator('[data-project="Monica"] p')).toContainText('ESP32-S3')
+  await expect(hello.locator('[data-project="Lucy"] p')).toContainText('MVVM')
+  for (const name of ['Rachel','Chappie-II','Peak-T2','E-pico']) {
+    await expect(hello.locator('[data-project="'+name+'"] img')).toHaveAttribute('src',/axonometric/)
+  }
+
+  for (const [width,height] of [[1145,545],[1920,1080],[960,600],[820,1024],[390,844],[320,568],[568,320]]) {
+    await page.setViewportSize({width,height})
+    await expect.poll(()=>hello.evaluate(section=>{
+      const art = Array.from(section.querySelectorAll('.drawing'),el=>el.getBoundingClientRect())
+      const bounds = section.querySelector('.spread')!.getBoundingClientRect()
+      const blocked = [...art,...Array.from(section.querySelectorAll('.portrait,.signature,.profile-mark,.profile small'),
+        el=>el.getBoundingClientRect())]
+      const rows = Array.from(section.querySelectorAll('.stream-line'))
+      const errors = rows.filter(el=>{
+        const r = el.getBoundingClientRect()
+        return r.left < bounds.left || r.right > bounds.right+1 || r.bottom > bounds.bottom+1 ||
+          blocked.some(b=>b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)
+      }).map(el=>el.textContent)
+      if (art.at(-1)!.height <= art[4].height) errors.push('Ruby')
+      if (section.scrollWidth > section.clientWidth) errors.push('overflow')
+      return errors
+    }),{message:width+' × '+height}).toEqual([])
+    expect(await hello.locator('.bio, [data-project] p').allTextContents()).toEqual(printed)
+  }
+})
+
+test('artwork floats and tilts while type rests until brushed',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('./#hello')
+  const hello = page.locator('#hello')
+  const row = hello.locator('[data-project="Rachel"] .stream-line').first()
+  await expect(row).toBeVisible()
+  const text = await row.textContent()
+  const initial = await row.boundingBox()
+  const drawing = hello.locator('[data-project="Monica"] .drawing img')
+  await expect(drawing).not.toHaveCSS('translate','none')
+  const pose = await drawing.boundingBox()
+  await expect.poll(()=>drawing.boundingBox()).not.toEqual(pose)
+  expect(await row.boundingBox()).toEqual(initial)
+  await expect(row).toHaveCSS('transform','none')
+  await row.hover()
+  await expect(hello.locator('.spread > .ink-dust canvas')).toHaveCount(1)
+  const grain = hello.locator('.spread > .ink-dust')
+  await expect.poll(()=>grain.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeLessThan(.4)
+  await expect(row).not.toHaveCSS('transform','none')
+  await page.mouse.down()
+  await page.mouse.move(initial!.x+initial!.width,initial!.y+28,{steps:6})
+  await page.mouse.up()
+  expect(await page.evaluate(()=>getSelection()?.toString())).toBe('')
+  await hello.locator('.bio .stream-line').first().hover()
+  await expect(grain).toHaveCSS('opacity','1')
+  for (const frame of await hello.locator('.byline,.social,[data-project="Monica"] .drawing').all()) {
+    const mark = frame.locator(':scope > :first-child')
+    const box = (await frame.boundingBox())!
+    await expect(mark).not.toHaveCSS('translate','none')
+    if (await mark.locator('small').count()) {
+      const note = (await mark.locator('small').boundingBox())!
+      await page.mouse.move(note.x+note.width/2,note.y+note.height/2)
+      await expect.poll(()=>mark.evaluate(el=>parseFloat(getComputedStyle(el).scale))).toBeGreaterThan(1.02)
+    }
+    await frame.hover({position:{x:box.width*.16,y:box.height*.5}})
+    await expect.poll(()=>mark.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m13)).toBeGreaterThan(.04)
+    expect(await frame.boundingBox()).toEqual(box)
+    await page.mouse.move(8,30)
+  }
+  await expect(row).toHaveCSS('transform','none')
+  await expect(row).toHaveText(text!)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(drawing).toHaveCSS('translate','none')
+  await row.hover()
+  await expect(row).toHaveCSS('transform','none')
+  await expect(hello.locator('.ink-dust')).toHaveCount(0)
+})
+
+test('the closing folio scrolls with Hello without adding a visible scrollbar',async ({page})=>{
+  await page.setViewportSize({width:1145,height:545})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#hello')
+  const hello = page.locator('#hello')
+  const folio = page.locator('.count span')
+  await expect(hello.locator('.stream-line').first()).toBeVisible()
+  await expect(folio).toHaveText('9/9')
+  await expect(folio).not.toBeInViewport()
+  await expect(hello.locator('.reading-bar')).toHaveCount(0)
+  await page.mouse.move(700,320)
+  await page.mouse.wheel(0,900)
+  await expect.poll(()=>hello.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(1)
+  await expect(folio).toBeInViewport({ratio:1})
+  const ruby = hello.locator('[data-project="Ruby"] .drawing')
+  const artwork = (await ruby.boundingBox())!
+  expect((await folio.boundingBox())!.y).toBeGreaterThan(artwork.y+artwork.height)
+  await page.mouse.wheel(0,-900)
+  await expect.poll(()=>hello.evaluate(el=>el.scrollTop)).toBe(0)
+  await expect(folio).not.toBeInViewport()
+  await page.keyboard.press('PageUp')
+  await expect(folio).toHaveText('8/9')
+  await expect(folio).toBeInViewport()
+})
+
+test('wheel, touch and page keys read the whole sheet before turning back',async ({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('./#hello')
+  const hello = page.locator('#hello')
+  await expect(hello.locator('.stream-line').first()).toBeVisible()
+  const offset = () => hello.evaluate(el=>el.scrollTop)
+  const portrait = hello.locator('.portrait')
+  const y = (await portrait.boundingBox())!.y
+  await portrait.hover()
+  await page.mouse.wheel(0,125)
+  await expect.poll(offset).toBeGreaterThan(0)
+  expect((await portrait.boundingBox())!.y).toBeLessThan(y)
+  const afterWheel = await offset()
+  await page.keyboard.press('PageDown')
+  await expect.poll(offset).toBeGreaterThan(afterWheel+300)
+  await expect(page).toHaveURL(/#hello$/)
+  await page.keyboard.press('PageUp')
+  await expect.poll(offset).toBeLessThan(afterWheel+100)
+  const native = await hello.evaluate(section=>{
+    const drawing = section.querySelector('.drawing')!
+    function send(type:string,clientY:number) {
+      const event = new Event(type,{bubbles:true,cancelable:true})
+      Object.defineProperty(event,'touches',{value:[{clientY,clientX:150}]})
+      return drawing.dispatchEvent(event)
+    }
+    send('touchstart',670)
+    const reading = send('touchmove',580)
+    section.scrollTop = section.scrollHeight
+    const tail = send('touchmove',100)
+    send('touchend',100)
+    return [reading,tail]
+  })
+  expect(native).toEqual([true,true])
+  await expect(hello.locator('[data-project="Ruby"] img')).toBeInViewport()
+  await hello.evaluate(el=>el.scrollTop=0)
+  await page.keyboard.press('PageUp')
+  await expect(page).toHaveURL(/#arcade$/)
+  await page.keyboard.press('PageDown')
+  await expect(page).toHaveURL(/#hello$/)
+  await expect.poll(offset).toBe(0)
+})
+
+test('Hello remains readable without JavaScript',async ({browser,baseURL})=>{
+  const page = await browser.newPage({javaScriptEnabled:false,viewport:{width:390,height:844}})
+  await page.goto(baseURL+'#hello')
+  const hello = page.locator('#hello')
+  await expect(hello.locator('.bio')).toContainText('gamer')
+  await expect(hello.locator('[data-project]')).toHaveCount(13)
+  await expect(hello.locator('[data-project] p').last()).toContainText('Ruby')
+  await expect(hello.getByRole('link',{name:'GitHub'})).toBeVisible()
+  await page.close()
 })

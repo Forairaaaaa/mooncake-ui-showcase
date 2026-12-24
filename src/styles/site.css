@@ -454,7 +454,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article,.profile) { visibility: hidden }
+.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article,.profile,.bio,.project-stream) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;

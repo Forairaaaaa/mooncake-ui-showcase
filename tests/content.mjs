@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 mkdirSync('build',{recursive:true})
 const cwd = mkdtempSync('build/content-')
-for (const item of ['index.html','vite.config.ts','package.json','tsconfig.json','src','tools/upstreams.json']) {
+for (const item of ['index.html','vite.config.ts','package.json','tsconfig.json','src','drafts/hello','tools/upstreams.json']) {
   cpSync(item,cwd + '/' + item,{recursive:true})
 }
 symlinkSync(resolve('node_modules'),cwd + '/node_modules','junction')

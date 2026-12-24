@@ -3,15 +3,30 @@ import { articleCopy } from '../article-copy'
 
 const hover = matchMedia('(hover:hover)')
 
-export function reading({root, body, title, panel}: Scene) {
+export function reading({root, body, title, panel}: Scene, count: HTMLElement) {
+  // On the closing page the portrait, title and projects scroll together.
+  const page = root.querySelector<HTMLElement>(':scope[data-scroll-page] > .spread')
   const scrollbar = body && readingBar(root, body)
   const resetCopy = body && articleCopy(root, body)
   const fade = body && titleFade(root, title, body, panel)
-  root.addEventListener('scroll', () => {
-    if (root.hidden) return
-    scrollbar?.scroll()
-    fade?.(root.scrollTop)
-  })
+  if (page) {
+    // The page number follows the end of the sheet, including after reflow.
+    const position = () => {
+      if (root.hidden) return
+      const remaining = root.scrollHeight - root.clientHeight - root.scrollTop
+      count.style.setProperty('--remaining', Math.max(0, remaining) + 'px')
+    }
+    const resize = new ResizeObserver(position)
+    resize.observe(root)
+    resize.observe(page)
+    root.addEventListener('scroll', position)
+  } else if (body) {
+    root.addEventListener('scroll', () => {
+      if (root.hidden) return
+      scrollbar?.scroll()
+      fade?.(root.scrollTop)
+    })
+  }
 
   function reset() {
     root.scrollTop = 0
@@ -23,7 +38,7 @@ export function reading({root, body, title, panel}: Scene) {
   // Read live bounds on the first delta. Fonts, zoom and expanded figures
   // can change the range without a window resize.
   function canRead(dy: number) {
-    if (!body) return false
+    if (!body && !page) return false
     const limit = root.scrollHeight - root.clientHeight
     if (limit <= 1) return false
     return dy < 0 ? root.scrollTop > 1 : root.scrollTop < limit - 1

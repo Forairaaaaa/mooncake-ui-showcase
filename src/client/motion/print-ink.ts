@@ -108,7 +108,7 @@ function brushType() {
     const title = line.matches('h1 span, .display span, .profile span')
     const reach = title ? box.height * .74 : box.width * .2
     const lift = title ? Math.min(6,Math.max(2,box.height * .03)) : Math.min(2.5,box.height * .1)
-    const icon = line.closest('a')?.querySelector('svg')
+    const icon = line.closest('.profile-label')?.querySelector('svg')
     const nodes: (HTMLElement | SVGSVGElement)[] = [...line.querySelectorAll<HTMLElement>('i:not(.ink-dust)')]
     if (icon) nodes.unshift(icon)
     const pieces = nodes.map(node => {
@@ -212,9 +212,10 @@ export function printInk(main: HTMLElement) {
   function enter(next: HTMLElement, host: HTMLElement) {
     // Keep the chapter effect inside the word, underneath devices and the
     // Stopwatch mask. On the cover it spans the full height of the column.
+    const stream = next.matches('.cover-stream, .project-stream, .bio')
     if (layer.parentElement !== host) {
       clear()
-      if (host !== cover && !host.matches('.portrait')) letters = positionLetters(next)
+      if (!stream && host !== cover && !host.matches('.portrait, .drawing')) letters = positionLetters(next)
       host.append(layer)
       bounds = layer.getBoundingClientRect()
       const width = host === cover ? sheet.clientWidth : host.closest('.spread, .profile')!.clientWidth
@@ -234,11 +235,13 @@ export function printInk(main: HTMLElement) {
     }
     releaseType()
     band = next
+    // Keep the fine project type legible even in the strongest part of a sweep.
+    layer.style.opacity = next.matches('.project-stream') ? '.28' : ''
     const box = next.getBoundingClientRect()
-    card = next.matches('[data-slot], .portrait')
+    card = next.matches('[data-slot], .portrait, .drawing')
     if (card) {
       depth = .28
-    } else if (next.matches('.cover-stream')) {
+    } else if (stream) {
       depth = .61
     } else {
       type.enter(next,box)
@@ -247,7 +250,7 @@ export function printInk(main: HTMLElement) {
       depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))
       // Keep the smaller italic labels legible under the brush.
       if (next.matches('.profile a span')) depth = .36
-      if (next.matches('.profile p span')) depth = .54
+      if (next.matches('.signature')) depth = .54
     }
     slip.speed = px < box.left + box.width/2 ? 23 : -23
     for (const {node} of lines) node.dataset.ink = node.textContent!
@@ -257,18 +260,27 @@ export function printInk(main: HTMLElement) {
   function move(event: PointerEvent, area: HTMLElement) {
     if (event.pointerType !== 'mouse' || reduced.matches) return
     // WebKit can replay the stationary pointer after a wheel gesture.
-    if (area === scrolledTitle && event.clientX === px && event.clientY === py) return
+    if (scrolledTitle?.contains(area) && event.clientX === px && event.clientY === py) return
     scrolledTitle = null
     const target = event.target as Element
-    const next = area !== sheet ? area : target.closest('.cover-controls') ? null
-      : target.closest<HTMLElement>('h1 span, .cover-copy > *, .cover-stream, [data-slot]')
+    let next: HTMLElement | null = area
+    if (area === sheet) {
+      next = target.closest('.cover-controls') ? null
+        : target.closest<HTMLElement>('h1 span, .cover-copy > *, .cover-stream, [data-slot]')
+    } else if (area.matches('.project-stream')) {
+      next = target.closest<HTMLElement>('.drawing') ?? area
+    }
     if (!next) { band = null; return }
     px = event.clientX
     py = event.clientY
-    if (next !== band) enter(next,area === sheet ? cover : event.currentTarget as HTMLElement)
+    if (next === band) return
+    if (area === sheet) enter(next,cover)
+    else if (next.matches('.drawing')) enter(next,next)
+    else if (next.matches('.project-stream, .bio')) enter(next,next.closest<HTMLElement>('.spread')!)
+    else enter(next,event.currentTarget as HTMLElement)
   }
-  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span, .profile span, .portrait')) {
-    const hit = area.closest('a') ?? area
+  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span, .signature, .profile-label span, .portrait, .project-stream, .bio')) {
+    const hit = area.closest<HTMLElement>('.social,.byline') ?? area
     hit.addEventListener('pointermove', event => move(event,area))
     hit.addEventListener('pointerleave', () => { band = scrolledTitle = null })
   }

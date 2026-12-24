@@ -1,11 +1,9 @@
-section[data-side], #hello {
+section[data-side] {
   --spread-width: min(87.5vw, 160dvh, 127rem);
   --note-share: .4345;
   --margin: max(var(--mast), 3.5rem, 5.5dvh);
   --fade: clamp(1.25rem, 4dvh, 3rem);
   --edge: calc(var(--margin) + var(--fade));
-}
-section[data-side] {
   --grip-gap: clamp(0px, 1.8vw - 12px, 20px);
   --grain: url('./paper-fade.png?inline');
   --shadow-strength: calc(2 / 3);
@@ -15,7 +13,7 @@ section[data-side] {
 }
 
 /* Leave the masthead and page number clear while the note scrolls. */
-.paged section[data-side]::before, .paged section[data-side]::after {
+.paged section:is([data-side],[data-scroll-page])::before, .paged section[data-side]::after {
   content: '';
   position: fixed;
   inset-inline: 0;
@@ -34,7 +32,7 @@ section[data-side] {
   mask-repeat: no-repeat, repeat-x, no-repeat;
   mask-composite: add, intersect;
 }
-.paged section[data-side]::before {
+.paged section:is([data-side],[data-scroll-page])::before {
   --band: var(--fade);
   top: 0;
   height: var(--edge);
@@ -412,8 +410,7 @@ html:not(.paged) article { padding-top: 1rem }
   article h3 { margin-top: 1.2em }
 }
 @media (height < 540px) {
-  section[data-side], #hello { --margin: 3rem; --fade: 1rem }
-  section[data-side] { --bottom-edge: var(--edge); --bottom-fade: 1.5rem }
+  section[data-side] { --margin: 3rem; --fade: 1rem; --bottom-edge: var(--edge); --bottom-fade: 1.5rem }
   .display { --title-size: min(16.8cqw, 27dvh) }
   article { font-size: .9375rem; line-height: 1.38 }
   article h2 { font-size: 1.125rem }

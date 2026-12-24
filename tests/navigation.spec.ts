@@ -306,11 +306,13 @@ test('the counter hits once for each turn and on a fresh scroll past the last li
   await expect(page).toHaveURL(/#hello$/)
   // Hello has no device entrance, so the turn can end before the number settles.
   await expect(count).not.toHaveAttribute('data-hit','')
+  await page.locator('#hello').evaluate(el => el.scrollTop = el.scrollHeight)
   await page.mouse.wheel(0,95)
   await expect(count).toHaveAttribute('data-starts','3')
   expect(await count.boundingBox()).toEqual(box)
   await expect(main).toHaveAttribute('data-navigation','settled')
   await expect(count).not.toHaveAttribute('data-hit','')
+  await page.locator('#hello').evaluate(el => el.scrollTop = 0)
   await page.mouse.move(12,300)
   await page.mouse.wheel(0,-680)
   await expect(count).toHaveAttribute('data-starts','4')
@@ -322,7 +324,7 @@ test('the counter hits once for each turn and on a fresh scroll past the last li
   await expect(page).toHaveURL(/#hello$/)
   await page.emulateMedia({reducedMotion:'reduce'})
   // WebKit can deliver the media query change on the following rendering frame.
-  await expect(page.locator('#hello img')).toHaveCSS('translate','none')
+  await expect(page.locator('#hello .portrait-mark')).toHaveCSS('translate','none')
   await page.keyboard.press('PageUp')
   await expect(page).toHaveURL(/#arcade$/)
   await expect(count).not.toHaveAttribute('data-hit','')

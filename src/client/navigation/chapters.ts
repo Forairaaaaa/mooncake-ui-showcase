@@ -30,7 +30,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   const panels = scenes.map(panelMotion)
   const mounted = new Map<number, () => void>()
   let index = fromURL(), displayed = -1
-  const readers = scenes.map(reading)
+  const readers = scenes.map(scene=>reading(scene,count))
   let turn: {from: number, to: number, progress: number, transition: Transition} | undefined
   let jump: gsap.core.Tween | undefined
   let touching = false, reducedDistance = 0, wheelTimer = 0
@@ -47,6 +47,7 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
   function showLabel(next: number) {
     if (displayed === next) return
     displayed = next
+    count.toggleAttribute('data-footer',pages[next].hasAttribute('data-scroll-page'))
     const text = label(next)
     if (number.textContent !== text) number.textContent = text
     menu.style.setProperty('--paper', pages[next].style.getPropertyValue('--paper') || 'white')
@@ -321,7 +322,16 @@ export function chapters(main: HTMLElement, scenes: Scene[], controls: ChapterCo
         target.closest('input,select,textarea,[contenteditable],nav')) return
     const dir = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : 0
     if (!dir || document.querySelector('[data-moving]')) return
-    if (!main.inert && target.closest('article') && readers[index].canRead(dir)) return
+    if (!main.inert && readers[index].canRead(dir)) {
+      if (pages[index].hasAttribute('data-scroll-page')) {
+        // A direct hash visit may still have focus on the document.
+        e.preventDefault()
+        const page = pages[index]
+        page.scrollBy(0, dir * page.clientHeight * .8)
+        return
+      }
+      if (target.closest('article')) return
+    }
     e.preventDefault()
     if (!e.repeat) {
       if (!turn && !valid(index + dir)) hit()
