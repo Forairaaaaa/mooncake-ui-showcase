@@ -88,7 +88,7 @@
 .profile-label { display: flex; align-self: flex-start; align-items: center; gap: .32em; margin-left: 1.14em }
 .profile-label svg { width: .85em; height: .85em }
 .profile :is(.social,.byline) .ink-dust { inset: -.25em }
-.profile-github { left: 30.82%; top: 28.87cqw }
+.profile-github { left: 30.82%; top: 28.2cqw }
 .profile-bilibili { left: 17.05%; top: 30.28cqw }
 
 /* A normal reading order survives without the typesetter. */
@@ -118,6 +118,11 @@
   transform-origin: center;
 }
 
+@media (width >= 64rem) {
+  .paged #hello .spread { margin-top: max(-1.5vw, -2rem) }
+  #hello .display { top: max(3.6cqw, var(--edge)) }
+  .profile .name-note { top: .45em }
+}
 @media (width < 64rem) {
   #hello .spread { --type: max(.8rem, 1.62cqw); margin-top: 2rem }
   #hello .display { --title-size: 19cqw }

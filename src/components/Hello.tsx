@@ -15,22 +15,23 @@ const catalogue: ProjectData[] = JSON.parse(source.replace(/^const projects\s*=\
 
 // Lead with the four featured projects. E-pico and Lucy trade places.
 const plates = [
-  ['Chappie-Core','Axonometric'], ['Monica','Axonometric'], ['Rachel','Axonometric'], ['Phoebe','Front'],
+  ['Chappie-Core','Axonometric'], ['Monica','Axonometric'], ['Rachel','Axonometric'], ['Phoebe','Axonometric'],
   ['Rebecca','Axonometric'], ['Regina','Axonometric'], ['E-pico','Axonometric'], ['Chappie-II','Axonometric'],
   ['A-Pocket','Axonometric'], ['Peak-T2','Axonometric'], ['E-LCD2','Axonometric'], ['Lucy','Window'],
   ['Ruby-Robot-Dog','Axonometric'],
 ] as const
 
-// Only these two entries have a different focus on the closing page.
-const descriptions: Record<string, string> = {
-  Monica: 'Monica is an ESP32-S3 watch with a 1.8-inch, 368 × 448 AMOLED display and a 400 mAh battery. The BMI270 motion sensor counts steps and wakes the display when you raise your wrist. A BMM150 magnetometer supplies the compass heading. The board also has a real-time clock, a barometer and a microSD slot.',
-  Lucy: 'Lucy is a serial monitor for Windows built with WinUI 3. The C# application uses the MVVM pattern. The title bar, control panel and receive panel share a single view model. A separate service handles serial port I/O.',
+function description({name,copy}: ProjectData) {
+  // Use short excerpts beside the portrait, keeping the catalogue wording.
+  if (name === 'Chappie-Core' || name === 'Monica') return copy.split(/(?<=\.) /,2).join(' ')
+  if (name === 'Lucy') return 'Lucy is a serial monitor for Windows built with WinUI 3. The C# application uses the MVVM pattern. The title bar, control panel and receive panel share a single view model. A separate service handles serial port I/O.'
+  return copy
 }
 
 const projects = plates.map(([id,view]) => {
   const entry = catalogue.find(project => project.name === id)!
   const name = id === 'Ruby-Robot-Dog' ? 'Ruby' : id
-  const copy = descriptions[id] ?? entry.copy
+  const copy = description(entry)
   const file = 'drafts/hello/' + entry.views[view].svg
   const {width, height} = imageSize(readFileSync(file))
   return {name, copy, file, width, height}
@@ -104,7 +105,7 @@ export function Hello({paper}: {paper: string}) {
             </div>
           </div>
         </div>
-        <p class="bio">I’m a <em>gamer.</em> I play a lot of games. All kinds of games. Sometimes I even finish one.</p>
+        <p class="bio">I’m a <em>gamer.</em> I&nbsp;play a lot of games. All kinds of games. Sometimes I&nbsp;even finish one.</p>
         <ol class="project-stream" aria-label="Projects">
           {projects.map(project => <Project {...project}/>)}
         </ol>

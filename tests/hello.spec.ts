@@ -182,6 +182,7 @@ test('profile icons and letters share the brush and return to rest',async ({page
     const lift = () => icon.evaluate(el=>-new DOMMatrix(getComputedStyle(el).transform).m42)
     const box = await link.boundingBox()
     await link.hover()
+    await expect(link.locator('.ink-dust')).toHaveCSS('opacity','0.28')
     await expect.poll(lift).toBeGreaterThan(1.5)
     const mark = (await icon.boundingBox())!
     await page.mouse.move(mark.x+mark.width/2,mark.y+mark.height/2)
@@ -194,6 +195,52 @@ test('profile icons and letters share the brush and return to rest',async ({page
   await page.locator('.social').first().hover()
   await expect(page.locator('.profile-label svg').first()).toHaveCSS('transform','none')
   await expect(page.locator('#hello [data-letter], .ink-dust')).toHaveCount(0)
+})
+
+test('a fast sweep lets the previous letters and icons settle across different surfaces',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  const start = Date.now()
+  await page.clock.install({time:new Date(start)})
+  await page.goto('./#hello')
+  await page.waitForSelector('#hello .stream-line')
+  await page.clock.pauseAt(new Date(start+60000))
+  const hello = page.locator('#hello')
+  const point = async (selector:string)=>{
+    const box = (await hello.locator(selector).first().boundingBox())!
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  }
+  const lift = (selector:string)=>hello.locator(selector).evaluateAll(nodes=>
+    Math.max(0,...nodes.map(el=>-new DOMMatrix(getComputedStyle(el).transform).m42)))
+  // Start on a tilted signature and sweep away before the next frame.
+  await hello.locator('.byline .profile-mark').evaluate(el=>{ el.style.rotate = '1.5deg' })
+  await point('.signature')
+  const baseline = await hello.locator('.signature [data-letter]').evaluateAll(nodes=>
+    nodes.map(el=>parseFloat(el.style.top)))
+  expect(baseline.length).toBeGreaterThan(1)
+  expect(Math.max(...baseline) - Math.min(...baseline)).toBeLessThan(.1)
+  await point('.display span')
+  await page.clock.runFor(32)
+  await expect(hello.locator('.byline .ink-dust')).toHaveCount(0)
+  for (const [from,to,mark] of [
+    ['.display span','.project-stream .stream-line','.display [data-letter]'],
+    ['.profile-github a','.profile-bilibili a','.profile-github a svg'],
+  ]) {
+    await point(from)
+    await page.clock.runFor(550)
+    const raised = await lift(mark)
+    expect(raised).toBeGreaterThan(1)
+    await point(to)
+    await page.clock.runFor(32)
+    expect(await lift(mark)).toBeGreaterThan(raised*.7)
+    await page.clock.runFor(260)
+    expect(await lift(mark)).toBeLessThan(raised*.2)
+  }
+  await point('.profile-github a')
+  await page.clock.runFor(48)
+  await expect(hello.locator('.profile-github .ink-dust')).toHaveCount(1)
+  await page.mouse.move(12,12)
+  await page.clock.runFor(1500)
+  await expect(hello.locator('.ink-dust, [data-letter], [data-ink]')).toHaveCount(0)
 })
 
 test('Hello keeps the portrait, name and links clear of each other in both orientations',async ({page})=>{
@@ -223,7 +270,12 @@ test('the illustrated stream preserves the printed copy and wraps around every d
   const catalogue: {name:string,copy:string}[] = JSON.parse(
     readFileSync('drafts/hello/projects.js','utf8').replace(/^const projects\s*=\s*/,''))
   for (const project of catalogue) {
-    if (project.name !== 'Monica' && project.name !== 'Lucy') expect(printed).toContain(project.copy)
+    if (project.name === 'Lucy') continue
+    if (project.name === 'Chappie-Core' || project.name === 'Monica') {
+      const excerpt = printed.find(text=>text?.startsWith(project.name+' '))!
+      expect(project.copy.startsWith(excerpt)).toBe(true)
+      expect(excerpt.split('. ')).toHaveLength(2)
+    } else expect(printed).toContain(project.copy)
   }
   await expect(hello.locator('.stream-line').first()).toBeVisible()
   await expect(hello.locator('.profile small svg[aria-hidden=true]')).toHaveCount(4)
@@ -236,7 +288,7 @@ test('the illustrated stream preserves the printed copy and wraps around every d
   expect(printed.slice(1).join(' ')).not.toMatch(/\b(she|he|her|him|his|hers)\b/i)
   await expect(hello.locator('[data-project="Monica"] p')).toContainText('ESP32-S3')
   await expect(hello.locator('[data-project="Lucy"] p')).toContainText('MVVM')
-  for (const name of ['Rachel','Chappie-II','Peak-T2','E-pico']) {
+  for (const name of ['Rachel','Phoebe','Chappie-II','Peak-T2','E-pico']) {
     await expect(hello.locator('[data-project="'+name+'"] img')).toHaveAttribute('src',/axonometric/)
   }
 
@@ -253,6 +305,11 @@ test('the illustrated stream preserves the printed copy and wraps around every d
         return r.left < bounds.left || r.right > bounds.right+1 || r.bottom > bounds.bottom+1 ||
           blocked.some(b=>b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)
       }).map(el=>el.textContent)
+      if (section.clientWidth >= 1024) {
+        const intro = section.querySelector('.bio .stream-line')!.getBoundingClientRect()
+        const signature = section.querySelector('.signature')!.getBoundingClientRect()
+        if (intro.right > signature.left || intro.top >= signature.bottom) errors.push('intro beside signature')
+      }
       if (art.at(-1)!.height <= art[4].height) errors.push('Ruby')
       if (section.scrollWidth > section.clientWidth) errors.push('overflow')
       return errors
@@ -278,14 +335,16 @@ test('artwork floats and tilts while type rests until brushed',async ({page})=>{
   await row.hover()
   await expect(hello.locator('.spread > .ink-dust canvas')).toHaveCount(1)
   const grain = hello.locator('.spread > .ink-dust')
-  await expect.poll(()=>grain.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeLessThan(.4)
+  await expect(grain).toHaveCSS('opacity','0.28')
   await expect(row).not.toHaveCSS('transform','none')
   await page.mouse.down()
   await page.mouse.move(initial!.x+initial!.width,initial!.y+28,{steps:6})
   await page.mouse.up()
   expect(await page.evaluate(()=>getSelection()?.toString())).toBe('')
-  await hello.locator('.bio .stream-line').first().hover()
-  await expect(grain).toHaveCSS('opacity','1')
+  const intro = hello.locator('.bio .stream-line').first()
+  await intro.hover()
+  await expect(grain).toHaveCSS('opacity','0.28')
+  await expect(intro).not.toHaveCSS('transform','none')
   for (const frame of await hello.locator('.byline,.social,[data-project="Monica"] .drawing').all()) {
     const mark = frame.locator(':scope > :first-child')
     const box = (await frame.boundingBox())!

@@ -179,7 +179,7 @@ export async function helloStream(page: HTMLElement) {
       else plate(image,a+.06*(b-a),y+size*.62,(b-a)*.9)
     }
     if (columns === 4) {
-      const starts = [8,8.5,19.6,19.9]
+      const starts = [8,8.5,18.3,18.6]
       const feet = [0,0,0,0]
       for (const {name,image} of projects) {
         const {top,x,width,column} = drawings[name]

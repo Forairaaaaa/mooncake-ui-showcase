@@ -14,34 +14,32 @@ function paperFibre(grain: Float32Array, x: number, y: number, w: number, h: num
   return (1-s)*row(top) + s*row(top+h) - .5
 }
 
+function paperTexture() {
+  const grain = Float32Array.from({length:256*256}, Math.random)
+  const fibres = grain.map((_,i) => {
+    const u = i % 256, v = Math.floor(i/256)
+    return paperFibre(grain,u,v,64,32) + .55*paperFibre(grain,u,v,32,8)
+  })
+  return {grain,fibres}
+}
+
 // Like the Stopwatch fade, remove individual flecks of ink rather than fading
 // the whole letter. Keep their thresholds fixed to the paper as the edge moves.
-function stipple(radius: number) {
+function stipple(radius: number, colour: string, {grain,fibres}: ReturnType<typeof paperTexture>) {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')!
   const scale = Math.min(devicePixelRatio, 160 / radius)
   const half = Math.round(radius * scale)
   const size = canvas.width = canvas.height = half * 2
   canvas.style.width = size / scale + 'px'
-  let frame: ImageData
-  // Only the alpha changes while the brush moves. Reuse the same fibres and
-  // take the paper colour from the current spread, including its tinted pages.
-  let paper = ''
-  function setPaper(colour: string) {
-    if (colour === paper) return
-    paper = colour
-    context.fillStyle = colour
-    context.fillRect(0,0,size,size)
-    frame = context.getImageData(0,0,size,size)
-  }
-  const grain = Float32Array.from({length:256*256}, Math.random)
-  const fibres = grain.map((_,i) => {
-    const u = i % 256, v = Math.floor(i/256)
-    return paperFibre(grain,u,v,64,32) + .55*paperFibre(grain,u,v,32,8)
-  })
+  context.fillStyle = colour
+  context.fillRect(0,0,size,size)
+  const frame = context.getImageData(0,0,size,size)
+  context.clearRect(0,0,size,size)
   const drift = wander(.89), rise = wander(.95), curl = wander(.75), flutter = wander(.43)
 
   function draw(dt: number, x: number, y: number, strength: number, dx: number, dy: number, pull: number) {
+    if (!strength && !pull) return context.clearRect(0,0,size,size)
     const left = Math.round(x * scale) - half, top = Math.round(y * scale) - half
     canvas.style.transform = `translate(${left/scale}px,${top/scale}px)`
     const ox = .17 * drift(dt), oy = .12 * rise(dt)
@@ -74,7 +72,7 @@ function stipple(radius: number) {
     }
     context.putImageData(frame,0,0)
   }
-  return {canvas, draw, setPaper, reset: () => context.clearRect(0,0,size,size)}
+  return {canvas, draw}
 }
 
 // Keep the original text in flow. Splitting it into boxes would lose kerning
@@ -82,6 +80,10 @@ function stipple(radius: number) {
 function positionLetters(line: HTMLElement) {
   const text = line.firstChild!
   const range = document.createRange()
+  // The letters inherit the mark's tilt. Don't bake it into their offsets too.
+  const mark = line.closest<HTMLElement>('.profile-mark')?.style
+  const pose = mark && {transform:mark.transform, rotate:mark.rotate, scale:mark.scale}
+  if (mark) mark.transform = mark.rotate = mark.scale = ''
   const box = line.getBoundingClientRect()
   const padding = parseFloat(getComputedStyle(line).paddingTop)
   const segments = new Intl.Segmenter().segment(text.textContent!)
@@ -97,6 +99,7 @@ function positionLetters(line: HTMLElement) {
     letter.style.top = padding + rect.top - firstTop + 'px'
     return letter
   })
+  if (mark) Object.assign(mark,pose)
   line.append(...letters)
   return letters
 }
@@ -149,21 +152,30 @@ function brushType() {
   }
 }
 
-export function printInk(main: HTMLElement) {
-  const cover = main.querySelector<HTMLElement>('#cover')!
-  const sheet = cover.querySelector<HTMLElement>('.composition')!
+const helloText = '.project-stream, .bio'
+
+// A sweep can leave a raised title or icon and reach another surface in one
+// frame. Let each surface settle on its own springs, sharing the paper texture.
+function inkLayer(host: HTMLElement, first: HTMLElement, texture: ReturnType<typeof paperTexture>, done: () => void) {
+  const cover = host.id === 'cover'
+  const game = cover ? host.querySelector<HTMLElement>('.cover-game') : null
+  const letters = cover || first.matches(helloText + ', .portrait, .drawing') ? [] : positionLetters(first)
   const layer = document.createElement('i')
   layer.className = 'ink-dust'
   layer.ariaHidden = 'true'
-  const game = sheet.querySelector<HTMLElement>('.cover-game')!
+  host.append(layer)
+  let bounds = layer.getBoundingClientRect()
+  const width = cover ? host.querySelector<HTMLElement>('.composition')!.clientWidth : host.closest('.spread, .profile')!.clientWidth
+  const reach = cover ? width * .078 : Math.min(width * .1, bounds.height)
+  const radius = Math.round(Math.max(42, Math.min(148,reach)))
+  const colour = getComputedStyle(host).getPropertyValue('--paper').trim() || 'white'
+  const brush = stipple(radius,colour,texture)
+  layer.append(brush.canvas)
   const type = brushType()
-  let letters: HTMLElement[] = []
   const x = new Spring(0), y = new Spring(0), slip = new Spring(0), loss = new Spring(0)
-  let brush: ReturnType<typeof stipple> | undefined
   let lines: {node:HTMLElement, box:DOMRect}[] = []
   let band: HTMLElement | null = null
-  let scrolledTitle: HTMLElement | null = null
-  let bounds: DOMRect, radius = 0, px = 0, py = 0, age = 0, depth = 0, card = false
+  let px = 0, py = 0, age = 0, depth = 0, card = false
 
   function releaseType() {
     for (const {node} of lines) {
@@ -180,11 +192,15 @@ export function printInk(main: HTMLElement) {
     gsap.ticker.remove(tick)
     type.reset()
     for (const letter of letters) letter.remove()
-    letters = []
     layer.remove()
     releaseType()
+    done()
+  }
+
+  function leave() {
     band = null
-    loss.value = loss.speed = slip.value = slip.speed = 0
+    // A target crossed between frames has no visible movement to settle.
+    if (!age) clear()
   }
 
   function tick(_time: number, delta: number) {
@@ -196,7 +212,7 @@ export function printInk(main: HTMLElement) {
     // A few displaced slices of the real type lead the eroding edge.
     const drag = slip.advance(dt,band ? dx : 0,16)
     type.tick(dt,band,px,py,dx,dy)
-    const playing = game.dataset.state === 'manual' && game.parentElement === band
+    const playing = game?.dataset.state === 'manual' && game.parentElement === band
     const amount = loss.advance(dt,band && age > .11 ? (playing ? .1 : depth) : 0,band ? 9 : 7.5)
     if (!band && amount < .002 && Math.abs(drag) < .002) return clear()
     for (const {node,box} of lines) {
@@ -206,55 +222,61 @@ export function printInk(main: HTMLElement) {
       node.style.setProperty('--pressure', Math.min(1,Math.abs(drag)*1.8).toString())
     }
     const pull = lines.length || playing ? 0 : drag * (card ? .23 : 1)
-    brush!.draw(dt,cx-bounds.left,cy-bounds.top,amount,dx,dy,pull)
+    brush.draw(dt,cx-bounds.left,cy-bounds.top,amount,dx,dy,pull)
   }
 
-  function enter(next: HTMLElement, host: HTMLElement) {
-    // Keep the chapter effect inside the word, underneath devices and the
-    // Stopwatch mask. On the cover it spans the full height of the column.
-    const stream = next.matches('.cover-stream, .project-stream, .bio')
-    if (layer.parentElement !== host) {
-      clear()
-      if (!stream && host !== cover && !host.matches('.portrait, .drawing')) letters = positionLetters(next)
-      host.append(layer)
-      bounds = layer.getBoundingClientRect()
-      const width = host === cover ? sheet.clientWidth : host.closest('.spread, .profile')!.clientWidth
-      const reach = host === cover ? width * .078 : Math.min(width * .1, bounds.height)
-      const r = Math.round(Math.max(42, Math.min(148,reach)))
-      if (!brush || radius !== r) {
-        radius = r
-        brush = stipple(radius)
-        layer.replaceChildren(brush.canvas)
-      }
-      const colour = getComputedStyle(host).getPropertyValue('--paper').trim() || 'white'
-      brush.setPaper(colour)
-      brush.reset()
+  function move(next: HTMLElement, event: PointerEvent) {
+    px = event.clientX
+    py = event.clientY
+    if (next === band) return
+    const helloCopy = next.matches(helloText)
+    const stream = helloCopy || next.matches('.cover-stream')
+    if (!age) {
       x.value = px
       y.value = py
-      x.speed = y.speed = age = 0
+    } else if (!band) {
+      bounds = layer.getBoundingClientRect()
     }
     releaseType()
     band = next
-    // Keep the fine project type legible even in the strongest part of a sweep.
-    layer.style.opacity = next.matches('.project-stream') ? '.28' : ''
-    const box = next.getBoundingClientRect()
+    const social = next.matches('.profile-label span')
+    layer.style.opacity = helloCopy || social ? '.28' : ''
+    // Measure both passages against the sheet. The bio's own box is only 1em wide.
+    const box = helloCopy ? bounds : next.getBoundingClientRect()
     card = next.matches('[data-slot], .portrait, .drawing')
-    if (card) {
-      depth = .28
-    } else if (stream) {
-      depth = .61
-    } else {
+    if (card) depth = .28
+    else if (stream || social) depth = .61
+    else if (next.matches('.signature')) depth = .54
+    else depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))
+    if (!card && !stream) {
       type.enter(next,box)
       const nodes = next.matches('.overprint') ? [...next.querySelectorAll('span')] : [next]
       lines = nodes.map(node => ({node,box:node.getBoundingClientRect()}))
-      depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))
-      // Keep the smaller italic labels legible under the brush.
-      if (next.matches('.profile a span')) depth = .36
-      if (next.matches('.signature')) depth = .54
     }
-    slip.speed = px < box.left + box.width/2 ? 23 : -23
+    if (!age || cover) slip.speed = px < box.left + box.width/2 ? 23 : -23
     for (const {node} of lines) node.dataset.ink = node.textContent!
-    gsap.ticker.add(tick)
+  }
+  gsap.ticker.add(tick)
+  return {host, move, clear, leave}
+}
+
+export function printInk(main: HTMLElement) {
+  const cover = main.querySelector<HTMLElement>('#cover')!
+  const sheet = cover.querySelector<HTMLElement>('.composition')!
+  const layers = new Map<HTMLElement,ReturnType<typeof inkLayer>>()
+  let texture: ReturnType<typeof paperTexture> | undefined
+  let active: ReturnType<typeof inkLayer> | undefined
+  let scrolledTitle: HTMLElement | null = null
+  let px = 0, py = 0
+
+  function leave() {
+    active?.leave()
+    active = undefined
+  }
+
+  function clear() {
+    for (const layer of layers.values()) layer.clear()
+    scrolledTitle = null
   }
 
   function move(event: PointerEvent, area: HTMLElement) {
@@ -270,28 +292,39 @@ export function printInk(main: HTMLElement) {
     } else if (area.matches('.project-stream')) {
       next = target.closest<HTMLElement>('.drawing') ?? area
     }
-    if (!next) { band = null; return }
+    if (!next) return leave()
     px = event.clientX
     py = event.clientY
-    if (next === band) return
-    if (area === sheet) enter(next,cover)
-    else if (next.matches('.drawing')) enter(next,next)
-    else if (next.matches('.project-stream, .bio')) enter(next,next.closest<HTMLElement>('.spread')!)
-    else enter(next,event.currentTarget as HTMLElement)
+    let host = event.currentTarget as HTMLElement
+    if (area === sheet) host = cover
+    else if (next.matches('.drawing')) host = next
+    else if (next.matches(helloText)) host = next.closest<HTMLElement>('.spread')!
+    if (active?.host !== host) {
+      leave()
+      active = layers.get(host)
+      if (!active) {
+        active = inkLayer(host,next,texture ??= paperTexture(),()=>{
+          layers.delete(host)
+          if (active?.host === host) active = undefined
+        })
+        layers.set(host, active)
+      }
+    }
+    active.move(next,event)
   }
   for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span, .signature, .profile-label span, .portrait, .project-stream, .bio')) {
     const hit = area.closest<HTMLElement>('.social,.byline') ?? area
     hit.addEventListener('pointermove', event => move(event,area))
-    hit.addEventListener('pointerleave', () => { band = scrolledTitle = null })
+    hit.addEventListener('pointerleave',leave)
   }
   main.addEventListener('scroll', event => {
-    if (layer.parentElement !== cover && (event.target as Element).contains(layer)) {
-      scrolledTitle = layer.parentElement
-      band = null
+    if (active && active.host !== cover && (event.target as Element).contains(active.host)) {
+      scrolledTitle = active.host
+      leave()
     }
   },true)
   window.addEventListener('blur',clear)
-  window.addEventListener('resize',() => { clear(); brush = undefined })
+  window.addEventListener('resize',clear)
   reduced.addEventListener('change',clear)
   document.addEventListener('visibilitychange',clear)
 }
