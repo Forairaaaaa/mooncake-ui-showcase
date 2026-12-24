@@ -9,7 +9,7 @@ test('the stick, face keys and keyboard browse the same Rachel menus', async ({p
   const lcd = device.locator('canvas')
   const open = device.getByRole('button',{name:'A · Open'})
   const back = device.getByRole('button',{name:'Select · Back'})
-  await expect(page.locator('.count')).toHaveText('5/9')
+  await expect(page.locator('.count')).toHaveText('5/8')
   await expect(device).toHaveAttribute('data-selection','Ble Gamepad')
   const {x,y,width,height} = (await stick.boundingBox())!
   await page.mouse.move(x+width/2,y+height/2)

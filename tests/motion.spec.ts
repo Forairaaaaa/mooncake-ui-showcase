@@ -405,7 +405,7 @@ test('motion preference can finish one card throw and clear idle effects',async 
   await expect(deck).toHaveAttribute('data-face','0')
   await expect(page.locator('#arcade .board').first()).toHaveCSS('translate','none')
   await expect(page.locator('#arcade .board').first()).toHaveCSS('will-change','auto')
-  await expect(page.locator('.count')).toHaveText('8/9')
+  await expect(page.locator('.count')).toHaveText('8/8')
 })
 
 test('interrupted turns leave no stale animation or offstage simulation',async ({page})=>{
@@ -687,7 +687,7 @@ test('reversing a keyboard turn keeps the current pair and the live Tab5',async 
   const screen = await page.locator('#tab5 iframe').elementHandle()
   const entries = await page.evaluate(() => history.length)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '4/9')
+  await page.waitForFunction(() => document.querySelector('.count')?.textContent === '4/8')
   await expect(page.locator('.current')).toHaveText('Monica')
   await page.keyboard.press('PageUp')
   await expect(page.locator('main')).toHaveAttribute('data-navigation','settled')

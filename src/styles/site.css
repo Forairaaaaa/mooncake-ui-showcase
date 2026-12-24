@@ -33,7 +33,7 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-header, .count {
+header, .folio {
   position: fixed;
   z-index: 5;
 }
@@ -120,16 +120,34 @@ nav small { color: #706f79; font-size: .7em }
 nav a[aria-current] { font-weight: bold }
 nav a:is(:hover,:focus-visible,[aria-current]),
 nav a:is(:hover,:focus-visible,[aria-current]) small { color: var(--stack-red) }
-.count {
+.folio {
   right: calc(var(--corner-x) - 24px);
   bottom: max(var(--foot), 3.89dvh - 24px);
-  width: 48px;
   height: 48px;
-  font: bold .875rem 'Libre Baskerville', Georgia, serif;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: calc(100% - var(--corner-x));
+  font-size: .875rem;
   color: #505054;
+  pointer-events: none;
+}
+.personal-site {
+  pointer-events: auto;
+  padding-block: 1em;
+  text-decoration: none;
+  text-align: right;
+}
+.personal-site em { color: var(--stack-red); font-weight: 700 }
+.personal-site:is(:hover,:focus-visible) em { text-decoration: underline; text-underline-offset: .16em }
+.count {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 100%;
+  font: bold 1em 'Libre Baskerville', Georgia, serif;
   display: grid;
   place-items: center;
-  pointer-events: none;
 }
 .count svg {
   position: absolute;
@@ -180,12 +198,12 @@ section {
   --paper-x: 0px;
   --paper-y: 0px;
 }
-.composition, .display, .profile, [data-demo=arcade] .deck {
+.composition, .display, [data-demo=arcade] .deck {
   --ink-grain: url('./ink-grain.png?inline');
   --grain-size: 256px;
 }
 @media (resolution >= 1.5dppx) {
-  .composition, .display, .profile, [data-demo=arcade] .deck { --grain-size: 128px }
+  .composition, .display, [data-demo=arcade] .deck { --grain-size: 128px }
 }
 .composition > :is(h1,.cover-games) { transform: translate(var(--paper-x), var(--paper-y)) }
 h1 {
@@ -379,8 +397,8 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 .ink-dust { position: absolute; inset: 0; overflow: clip; pointer-events: none }
 .ink-dust canvas { display: block }
 /* Preserve the word's line box and hit area while its letters move. */
-:is(.display,.profile) span[data-ink] { color: transparent }
-:is(.display,.profile) span[data-ink]::before, [data-letter] { color: var(--tint) }
+.display span[data-ink] { color: transparent }
+.display span[data-ink]::before, [data-letter] { color: var(--tint) }
 [data-letter] {
   position: absolute;
   font-style: inherit;
@@ -408,7 +426,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
   mask-repeat: no-repeat, no-repeat, repeat;
   mask-composite: intersect, subtract;
 }
-:is(h1,.display,.profile) [data-ink]::before {
+:is(h1,.display) [data-ink]::before {
   --reach: .9;
   --radius: .67em;
   --height: .24em;
@@ -454,7 +472,7 @@ button.empty-frame:disabled { cursor: default; color: inherit }
 /* The initial layout and the interactive layout share the same geometry. */
 .paged body { background: transparent }
 .paged:not(.enhanced) main > section:not([data-entry]) { display: none }
-.typesetting :is(header,.github,.count,h1,.cover-copy,.cover-stream,.display,article,.profile,.bio,.project-stream) { visibility: hidden }
+.typesetting :is(header,.github,.folio,h1,.cover-copy,.cover-stream,.display,article) { visibility: hidden }
 .system-type {
   --display: Georgia, serif;
   --reading: Georgia, serif;
@@ -473,7 +491,7 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
   scroll-padding-block: 4rem;
 }
 .paged section::-webkit-scrollbar { display: none }
-.paged section[hidden], html:not(.paged) :is(.deck,.cover-controls,.count,.device-anchor) { display: none }
+.paged section[hidden], html:not(.paged) :is(.deck,.cover-controls,.folio,.device-anchor) { display: none }
 /* Keep the restored reading offset while the incoming layers move. */
 .enhanced main[inert] section, .enhanced section[inert] {
   overflow-y: hidden;
@@ -485,7 +503,12 @@ html.paged, .paged body { overflow: hidden; overscroll-behavior: none }
 main + .turn-target { z-index: 1 }
 @media (width < 900px) and (aspect-ratio < 6/5) {
   :root { --corner-x: calc(3vw + 24px) }
-  .count { bottom: var(--foot); font-size: .8125rem }
+  .folio { bottom: var(--foot); font-size: .8125rem }
+}
+@media (width < 640px) and (height < 360px) {
+  /* Keep the last card's lower edge clear of the link beside the page number. */
+  [data-demo=arcade] .spread { row-gap: .5rem }
+  .personal-site { padding-block: .25em }
 }
 @media (aspect-ratio < 6/5) and (height >= 480px) {
   .cover-stream { display: none }

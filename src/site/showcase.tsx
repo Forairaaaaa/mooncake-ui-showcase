@@ -4,7 +4,6 @@ import revisions from '../../tools/upstreams.json' with {type: 'json'}
 import { themes } from '../catalog.ts'
 import { Chapter } from '../components/Chapter.tsx'
 import { CoverGames } from '../components/CoverGames.tsx'
-import { Hello } from '../components/Hello.tsx'
 import { Masthead } from '../components/Masthead.tsx'
 import { PlayerFace } from '../components/PlayerFace.tsx'
 import { GitHubIcon } from '../components/SocialIcons.tsx'
@@ -51,9 +50,9 @@ function CoverCopy() {
 
 export function renderShowcase(base: string) {
   const stories = loadStories()
-  const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data), {slug: 'hello', title: 'Hello'}]
+  const chapters = [{slug: 'cover', title: 'Cover'}, ...stories.map(entry => entry.data)]
   const papers = Object.fromEntries(stories.map(({data}) => ['#' + data.slug, themes[data.theme][0]]))
-  papers['#cover'] = papers['#hello'] = '#f6f6f6'
+  papers['#cover'] = '#f6f6f6'
   const demos = {
     monica: 'demos/monica-' + revisions.monica + '/monica.js',
     phoebe: 'demos/phoebe-' + revisions.phoebe + '/phoebe.js',
@@ -89,7 +88,6 @@ export function renderShowcase(base: string) {
         </section>
         {stories.map(({data, body, copy}) =>
           <Chapter story={data} body={body} copy={copy} base={base} src={demos[data.demo]} />)}
-        <Hello paper={papers['#hello']}/>
       </main>
     </>
   )

@@ -50,90 +50,6 @@ function pointerTilt(target: HTMLElement, surface: HTMLElement | SVGSVGElement) 
   }
 }
 
-// Move ahead on the portrait's own drift. Blending to one sample keeps a
-// quick click from replaying every turn of the path at high speed.
-function portraitMotion(name: HTMLButtonElement) {
-  const drift = createMotion()
-  let current: ReturnType<typeof drift> = null
-  let from: ReturnType<typeof drift> = null
-  let elapsed = 0
-  name.disabled = false
-  name.onclick = () => {
-    from = current
-    elapsed = 0
-    // Skip nearly stationary samples, keeping the same percentage bounds.
-    for (let i = 0; i < 60; i++) {
-      const next = drift(.1, false)!
-      if (Math.hypot(next.x - (from?.x ?? 0), next.y - (from?.y ?? 0)) >= 1.25) break
-    }
-  }
-  return (dt: number, steady: boolean) => {
-    current = drift(dt, steady)
-    if (from && current) {
-      elapsed += dt
-      const remaining = Math.max(0, 1 - elapsed/.16) ** 3
-      current.x += (from.x - current.x) * remaining
-      current.y += (from.y - current.y) * remaining
-      current.roll += (from.roll - current.roll) * remaining
-      if (!remaining) from = null
-    }
-    return current
-  }
-}
-
-function floatMark(frame: HTMLElement, image: HTMLElement, name?: HTMLButtonElement) {
-  const tilt = pointerTilt(frame,image)
-  const motion = name ? portraitMotion(name) : createMotion()
-  const scale = new Spring(1)
-  return {
-    tick(dt: number) {
-      const hovering = tilt.tick(dt)
-      const pose = motion(dt,hovering)
-      const zoom = scale.advance(dt,hovering ? 1.045 : 1,hovering ? 20 : 13)
-      image.style.scale = zoom === 1 ? '' : String(zoom)
-      image.style.translate = pose ? `${pose.x}% ${pose.y}%` : ''
-      image.style.rotate = pose ? `${pose.roll}deg` : ''
-    },
-    stop() {
-      tilt.stop()
-      if (name) {
-        name.onclick = null
-        name.disabled = true
-      }
-      image.style.translate = image.style.rotate = image.style.scale = ''
-    },
-  }
-}
-
-function floatIllustrations(root: HTMLElement) {
-  // Tilt the artwork only. The surrounding type and pointer targets stay put.
-  const name = root.querySelector<HTMLButtonElement>('.byline')!
-  const visible = new Map<HTMLElement,ReturnType<typeof floatMark>>()
-  const observer = new IntersectionObserver(entries => {
-    for (const {target,isIntersecting} of entries) {
-      const frame = target as HTMLElement
-      if (isIntersecting) {
-        const mark = frame.firstElementChild as HTMLElement
-        visible.set(frame,floatMark(frame,mark,frame.matches('.portrait') ? name : undefined))
-      } else {
-        visible.get(frame)?.stop()
-        visible.delete(frame)
-      }
-    }
-  },{root, rootMargin:'60px'})
-  for (const frame of root.querySelectorAll('.profile > *, .drawing')) {
-    observer.observe(frame)
-  }
-  return {
-    tick(dt: number) { for (const mark of visible.values()) mark.tick(dt) },
-    stop() {
-      observer.disconnect()
-      for (const mark of visible.values()) mark.stop()
-      visible.clear()
-    },
-  }
-}
-
 function floatCards(deck: HTMLElement, placeholder: HTMLElement | null) {
   const cards = deck.querySelector<HTMLElement>('.cards')!
   const faces = cards.querySelector<HTMLElement>('.faces')!
@@ -259,9 +175,8 @@ export function idle({root, panel}: Scene) {
   const device = panel.querySelector<HTMLElement>('.device')
   const cover = panel.querySelector<HTMLElement>('.cover-game')
   const deck = cover ?? root.querySelector<HTMLElement>('.deck')
-  const profile = panel.closest<HTMLElement>('.profile')
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')
-  if (!deck && !device && !profile) return
+  if (!deck && !device) return
   let effect: ReturnType<typeof floatCards> | undefined
   function tick(_time: number, delta: number) {
     if (reduced.matches) return stop()
@@ -281,8 +196,7 @@ export function idle({root, panel}: Scene) {
       if (device) advanceDemo(device,0,true)
       return
     }
-    effect ??= profile ? floatIllustrations(root)
-      : deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
+    effect ??= deck ? floatCards(deck, placeholder) : floatDevice(panel, device!, placeholder!)
     gsap.ticker.add(tick)
   }
   const observer = new MutationObserver(records=>{

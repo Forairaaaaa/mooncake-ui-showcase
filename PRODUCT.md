@@ -16,15 +16,15 @@ MooncakeUI Showcase is an interactive art magazine. It lets readers experience t
 
 ## Positioning
 
-The same publication pairs working device demos and four miniature games with the author's notes, line drawings and personal illustrations.
+The publication pairs working device demos and four miniature games with the author's notes and illustrations.
 
 ## Operating Context
 
-Readers can turn pages or go straight to a chapter from the masthead. They can scroll through the closing Hello page on a phone or desktop.
+Readers can turn pages or go straight to a chapter from the masthead. The issue closes with Arcade.
 
 ## Capabilities and Constraints
 
-Hello introduces the author and the project catalogue. The GitHub and BiliBili icons and names open the author's profiles. The surrounding notes and arrows are captions. The name Bocchi links to the character profile on the anime's official site. Interactions for the project drawings are undecided.
+The link to the left of the final page number opens the author's [personal site](https://forairaaaaa.github.io/) in a new tab.
 
 ## Brand Commitments
 
@@ -32,7 +32,7 @@ Follow the Cover's magazine typography and the David Carson reference in the [RE
 
 ## Evidence on Hand
 
-The [stories](src/stories/), [games](games/), [portrait](src/components/avatar.jpg), [project catalogue](drafts/hello/projects.js) and [drawings](drafts/hello/panels/) supply the material. Keep the [artwork notices](drafts/hello/NOTICES.txt) with the published work.
+The [stories](src/stories/) and [games](games/) supply the magazine's content. The [project catalogue and drawings](drafts/hello/index.html) remain available separately. Keep the [artwork notices](drafts/hello/NOTICES.txt) with those drawings.
 
 ## Product Principles
 

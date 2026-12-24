@@ -8,7 +8,7 @@ interface Handlers {
 }
 
 function startsInNote(target: Element) {
-  if (target.closest('article,.display,.reading-thumb,[data-scroll-page]')) return true
+  if (target.closest('article,.display,.reading-thumb')) return true
   if (target.closest('.device,.cards')) return false
   // On short stacked screens the device can push the first paragraph below
   // the fold. Let a drag on the lead-in bring it into view.
@@ -91,13 +91,6 @@ export function gestures(main: HTMLElement, handlers: Handlers) {
     view.addEventListener('touchcancel', () => finishTouch(true))
   }
   listen(window)
-  // Touch hit testing can snap a tap on a caption to the nearby link.
-  // Check the actual contact point before the browser synthesizes a click.
-  main.querySelector<HTMLElement>('.profile')?.addEventListener('touchend', event => {
-    if (!event.cancelable || event.touches.length) return
-    const {clientX,clientY} = event.changedTouches[0]
-    if (!document.elementFromPoint(clientX,clientY)?.closest('a,button')) event.preventDefault()
-  })
   main.addEventListener('load', e => {
     const frame = e.target
     if (frame instanceof HTMLIFrameElement && frame.closest('.lcd') && frame.contentDocument) {

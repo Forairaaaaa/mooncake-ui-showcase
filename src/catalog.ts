@@ -49,7 +49,7 @@ export const demos = {
 }
 
 export const story = z.object({
-  slug: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).refine(v => v !== 'cover' && v !== 'hello'),
+  slug: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).refine(v => v !== 'cover'),
   order: z.number().int().positive(),
   draft: z.boolean(),
   title: z.string().trim().min(1),

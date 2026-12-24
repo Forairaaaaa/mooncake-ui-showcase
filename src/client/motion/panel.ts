@@ -3,13 +3,12 @@ import type { Scene } from '../scenes'
 import { PanelSpring } from './float'
 
 // The wipe only changes the target. The face and shadow float independently.
-export function panelMotion({root, body, panel, index}: Scene) {
-  if (!body && !panel.matches('.portrait')) return
-  // Hello's drawings follow the portrait just as article photos follow a device.
-  const note = body ?? root
-  const device = panel.querySelector<HTMLElement>('.device, .deck, .portrait-mark img')!
+export function panelMotion({body, panel, index}: Scene) {
+  if (!body) return
+  const note = body
+  const device = panel.querySelector<HTMLElement>('.device, .deck')!
   const placeholder = panel.querySelector<HTMLElement>('.panel-placeholder')!
-  if (body) placeholder.dataset.figure = 'FIG. ' + String(index + 1).padStart(2,'0')
+  placeholder.dataset.figure = 'FIG. ' + String(index + 1).padStart(2,'0')
   const presence = new PanelSpring(0)
   let target = 0
   let prepared = false, moving = false

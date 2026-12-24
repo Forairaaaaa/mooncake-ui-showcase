@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 mkdirSync('build',{recursive:true})
 const cwd = mkdtempSync('build/content-')
-for (const item of ['index.html','vite.config.ts','package.json','tsconfig.json','src','drafts/hello','tools/upstreams.json']) {
+for (const item of ['index.html','vite.config.ts','package.json','tsconfig.json','src','tools/upstreams.json']) {
   cpSync(item,cwd + '/' + item,{recursive:true})
 }
 symlinkSync(resolve('node_modules'),cwd + '/node_modules','junction')
@@ -39,11 +39,10 @@ function build(content, invalid) {
 }
 const draft = build(fixture.replace('draft: false','draft: true'))
 assert.doesNotMatch(draft, /id="alternate"|A longer note/)
-assert.match(draft,/>1\/9</)
+assert.match(draft,/>1\/8</)
 const live = build(fixture)
 assert.match(live,/id="alternate"[^>]+data-side="right"[^>]+#f9f7ff/i)
-assert.match(live,/>1\/10</)
-assert.ok(live.indexOf('id="alternate"') < live.indexOf('id="hello"'))
+assert.match(live,/>1\/9</)
 assert.doesNotMatch(live,/<address|rel="author"|By Forairaaaaa/)
 assert.match(live,/<blockquote>/)
 assert.match(live,/<figure data-size="full"/)
@@ -56,7 +55,6 @@ assert.match(live,/data-align="left"[^>]+--title-scale:0.85/)
 build(fixture.replace('order: 8','order: 2'),/Duplicate order in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: tab5'),/Duplicate slug in (alternate|tab5)/)
 build(fixture.replace('slug: alternate','slug: cover'),/slug/)
-build(fixture.replace('slug: alternate','slug: hello'),/slug/)
 build(fixture.replace('demo: tab5','demo: unknown'),/demo/)
 build(fixture.replace('![Sample]','![]'),/needs figure alt text/)
 build(fixture.replace(' "Compact"',''),/needs figure alt text and caption/)

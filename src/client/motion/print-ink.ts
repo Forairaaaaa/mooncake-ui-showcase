@@ -80,10 +80,6 @@ function stipple(radius: number, colour: string, {grain,fibres}: ReturnType<type
 function positionLetters(line: HTMLElement) {
   const text = line.firstChild!
   const range = document.createRange()
-  // The letters inherit the mark's tilt. Don't bake it into their offsets too.
-  const mark = line.closest<HTMLElement>('.profile-mark')?.style
-  const pose = mark && {transform:mark.transform, rotate:mark.rotate, scale:mark.scale}
-  if (mark) mark.transform = mark.rotate = mark.scale = ''
   const box = line.getBoundingClientRect()
   const padding = parseFloat(getComputedStyle(line).paddingTop)
   const segments = new Intl.Segmenter().segment(text.textContent!)
@@ -99,7 +95,6 @@ function positionLetters(line: HTMLElement) {
     letter.style.top = padding + rect.top - firstTop + 'px'
     return letter
   })
-  if (mark) Object.assign(mark,pose)
   line.append(...letters)
   return letters
 }
@@ -108,15 +103,12 @@ function positionLetters(line: HTMLElement) {
 // the next one. Measure the resting positions only on the first pass.
 function brushType() {
   function measure(line: HTMLElement, box: DOMRect) {
-    const title = line.matches('h1 span, .display span, .profile span')
+    const title = line.matches('h1 span, .display span')
     const reach = title ? box.height * .74 : box.width * .2
     const lift = title ? Math.min(6,Math.max(2,box.height * .03)) : Math.min(2.5,box.height * .1)
-    const icon = line.closest('.profile-label')?.querySelector('svg')
-    const nodes: (HTMLElement | SVGSVGElement)[] = [...line.querySelectorAll<HTMLElement>('i:not(.ink-dust)')]
-    if (icon) nodes.unshift(icon)
-    const pieces = nodes.map(node => {
+    const pieces = Array.from(line.querySelectorAll<HTMLElement>('i:not(.ink-dust)'), node => {
       const rect = node.getBoundingClientRect()
-      return {node, icon:node === icon, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
+      return {node, cx:rect.left + rect.width/2, cy:rect.top + rect.height/2, x:new Spring(0), y:new Spring(0)}
     })
     return {pieces, reach, lift, height:box.height}
   }
@@ -128,17 +120,14 @@ function brushType() {
     tick(dt: number, active: HTMLElement | null, px: number, py: number, dx: number, dy: number) {
       for (const [line,{pieces,reach,lift,height}] of lines) {
         let moving = false
-        for (const {node,icon,cx,cy,x,y} of pieces) {
+        for (const {node,cx,cy,x,y} of pieces) {
           // Neighbouring words can overlap. Let the nearer row take more of the pull.
           const d = (cx - px) / reach, v = (cy - py) / height
           const force = active === line ? lift * Math.exp(-d*d - 1.6*v*v) : 0
-          // Lift the mark with the whole link, then pull it further as the brush passes over it.
-          const rise = icon && active === line ? 2 + force : 0
           const tx = x.advance(dt,force * (.35*d + .45*v + .65*dx),13)
-          const ty = y.advance(dt,icon ? -rise : force * (d * (1.25*d - .65*dx) - 1 + .48*dy),15)
+          const ty = y.advance(dt,force * (d * (1.25*d - .65*dx) - 1 + .48*dy),15)
           if (tx || ty) moving = true
-          const turn = icon ? ` rotate(${ty * 2 + tx * 3}deg)` : ''
-          node.style.transform = tx || ty ? `translate(${tx}px,${ty}px)` + turn : ''
+          node.style.transform = tx || ty ? `translate(${tx}px,${ty}px)` : ''
         }
         if (!moving && line !== active) lines.delete(line)
       }
@@ -152,20 +141,17 @@ function brushType() {
   }
 }
 
-const helloText = '.project-stream, .bio'
-
-// A sweep can leave a raised title or icon and reach another surface in one
-// frame. Let each surface settle on its own springs, sharing the paper texture.
+// Let each surface settle on its own springs, sharing the paper texture.
 function inkLayer(host: HTMLElement, first: HTMLElement, texture: ReturnType<typeof paperTexture>, done: () => void) {
   const cover = host.id === 'cover'
   const game = cover ? host.querySelector<HTMLElement>('.cover-game') : null
-  const letters = cover || first.matches(helloText + ', .portrait, .drawing') ? [] : positionLetters(first)
+  const letters = cover ? [] : positionLetters(first)
   const layer = document.createElement('i')
   layer.className = 'ink-dust'
   layer.ariaHidden = 'true'
   host.append(layer)
   let bounds = layer.getBoundingClientRect()
-  const width = cover ? host.querySelector<HTMLElement>('.composition')!.clientWidth : host.closest('.spread, .profile')!.clientWidth
+  const width = cover ? host.querySelector<HTMLElement>('.composition')!.clientWidth : host.closest('.spread')!.clientWidth
   const reach = cover ? width * .078 : Math.min(width * .1, bounds.height)
   const radius = Math.round(Math.max(42, Math.min(148,reach)))
   const colour = getComputedStyle(host).getPropertyValue('--paper').trim() || 'white'
@@ -229,8 +215,7 @@ function inkLayer(host: HTMLElement, first: HTMLElement, texture: ReturnType<typ
     px = event.clientX
     py = event.clientY
     if (next === band) return
-    const helloCopy = next.matches(helloText)
-    const stream = helloCopy || next.matches('.cover-stream')
+    const stream = next.matches('.cover-stream')
     if (!age) {
       x.value = px
       y.value = py
@@ -239,14 +224,10 @@ function inkLayer(host: HTMLElement, first: HTMLElement, texture: ReturnType<typ
     }
     releaseType()
     band = next
-    const social = next.matches('.profile-label span')
-    layer.style.opacity = helloCopy || social ? '.28' : ''
-    // Measure both passages against the sheet. The bio's own box is only 1em wide.
-    const box = helloCopy ? bounds : next.getBoundingClientRect()
-    card = next.matches('[data-slot], .portrait, .drawing')
+    const box = next.getBoundingClientRect()
+    card = next.matches('[data-slot]')
     if (card) depth = .28
-    else if (stream || social) depth = .61
-    else if (next.matches('.signature')) depth = .54
+    else if (stream) depth = .61
     else depth = Math.max(.62, Math.min(.96, .45 + .38 * box.height / radius))
     if (!card && !stream) {
       type.enter(next,box)
@@ -289,16 +270,11 @@ export function printInk(main: HTMLElement) {
     if (area === sheet) {
       next = target.closest('.cover-controls') ? null
         : target.closest<HTMLElement>('h1 span, .cover-copy > *, .cover-stream, [data-slot]')
-    } else if (area.matches('.project-stream')) {
-      next = target.closest<HTMLElement>('.drawing') ?? area
     }
     if (!next) return leave()
     px = event.clientX
     py = event.clientY
-    let host = event.currentTarget as HTMLElement
-    if (area === sheet) host = cover
-    else if (next.matches('.drawing')) host = next
-    else if (next.matches(helloText)) host = next.closest<HTMLElement>('.spread')!
+    const host = area === sheet ? cover : area
     if (active?.host !== host) {
       leave()
       active = layers.get(host)
@@ -312,10 +288,9 @@ export function printInk(main: HTMLElement) {
     }
     active.move(next,event)
   }
-  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span, .signature, .profile-label span, .portrait, .project-stream, .bio')) {
-    const hit = area.closest<HTMLElement>('.social,.byline') ?? area
-    hit.addEventListener('pointermove', event => move(event,area))
-    hit.addEventListener('pointerleave',leave)
+  for (const area of main.querySelectorAll<HTMLElement>('.composition, .display > span')) {
+    area.addEventListener('pointermove', event => move(event,area))
+    area.addEventListener('pointerleave',leave)
   }
   main.addEventListener('scroll', event => {
     if (active && active.host !== cover && (event.target as Element).contains(active.host)) {

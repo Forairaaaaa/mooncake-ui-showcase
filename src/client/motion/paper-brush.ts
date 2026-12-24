@@ -1,7 +1,6 @@
 import { Spring } from './float'
 
-// Cover and Hello share the same pointer response. Coordinates are in em,
-// independent of the type size or the scroll position of the sheet.
+// Measure the pointer in em so the brush scales with the cover text.
 export interface PrintedPiece {
   node: HTMLElement | SVGSVGElement
   y: number

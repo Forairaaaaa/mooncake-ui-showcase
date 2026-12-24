@@ -13,7 +13,7 @@ section[data-side] {
 }
 
 /* Leave the masthead and page number clear while the note scrolls. */
-.paged section:is([data-side],[data-scroll-page])::before, .paged section[data-side]::after {
+.paged section[data-side]::before, .paged section[data-side]::after {
   content: '';
   position: fixed;
   inset-inline: 0;
@@ -32,7 +32,7 @@ section[data-side] {
   mask-repeat: no-repeat, repeat-x, no-repeat;
   mask-composite: add, intersect;
 }
-.paged section:is([data-side],[data-scroll-page])::before {
+.paged section[data-side]::before {
   --band: var(--fade);
   top: 0;
   height: var(--edge);
@@ -226,7 +226,7 @@ html:not(.paged) .illustration .cross-frame { display: none }
   color: color-mix(in srgb, currentColor 65%, var(--paper));
   transition: opacity .16s ease-out;
 }
-:is(article, [data-scroll-page]):not([data-waiting]) .illustration[data-ready] {
+article:not([data-waiting]) .illustration[data-ready] {
   & img {
     opacity: 1;
     transform: none;

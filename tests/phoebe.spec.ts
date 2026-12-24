@@ -9,7 +9,7 @@ test('Phoebe opens on the dial, edits a widget and resets on a new visit',async 
   const ok = watch.getByRole('button',{name:'OK'})
   const back = watch.getByRole('button',{name:'Back or home'})
   await expect(watch).toHaveAttribute('data-ready','')
-  await expect(page.locator('.count')).toHaveText('6/9')
+  await expect(page.locator('.count')).toHaveText('6/8')
   await expect(lcd).toHaveAccessibleName(/^Watch face/)
   await watch.getByRole('button',{name:'Down'}).click()
   await expect(lcd).toHaveAccessibleName(/^Widgets/)

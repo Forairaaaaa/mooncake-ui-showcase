@@ -43,9 +43,7 @@ const reveal: Track = (timeline, pair) => {
     timeline.fromTo(from.title.parentElement!, {'--paper-x':'0px','--paper-y':'0px'},
       {'--paper-x':-x+'px','--paper-y':-y+'px',duration,ease:mask}, 0)
   }
-  // The closing portrait, name and links travel as a single sheet.
-  const incoming = to.body ? [to.title,to.body,to.panel] : to.title.parentElement!
-  timeline.fromTo(incoming, {x,y}, {x:0,y:0,duration,ease:mask}, 0)
+  timeline.fromTo([to.title,to.body,to.panel], {x,y}, {x:0,y:0,duration,ease:mask}, 0)
   // Invert the second half of power1.inOut at 80% of the actual radius.
   const at = 1 - .88 * Math.sqrt(remaining / (2 * (1 - start)))
   timeline.addLabel('entry', duration * at)
