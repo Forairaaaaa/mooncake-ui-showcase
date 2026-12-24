@@ -6,6 +6,15 @@ https://github.com/Forairaaaaa
 The drawings use the case models and board files linked from the index.
 The screens are static examples of the corresponding software.
 
+RidgeDash
+
+The window drawing shows the 742 m night run from the RidgeDash README.
+The screen uses the outlines of the original car, driver, wheels, coins,
+moon and fuel can. Copyright (c) 2026 Forairaaaaa.
+https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/README.md
+https://github.com/Forairaaaaa/RidgeDash/tree/b5388c442023f452b233b1032ffe31978fd6e0b2/assets/sprites
+MIT License (../../LICENSE)
+
 Spring Wreath for Monica
 
 A Botanical Wreath, Loading by Nastya Mitko

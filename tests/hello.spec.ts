@@ -283,7 +283,7 @@ test('the illustrated stream preserves the printed copy and wraps around every d
   await expect(hello.locator('a')).toHaveCount(3)
   await expect(projects.locator('em')).toHaveText([
     'Chappie-Core','Monica','Rachel','Phoebe','Rebecca','Regina','E-pico',
-    'Chappie-II','A-Pocket','Peak-T2','E-LCD2','Lucy','Ruby',
+    'Chappie-II','A-Pocket','Peak-T2','E-LCD2','Lucy','Ruby','RidgeDash',
   ])
   expect(printed.slice(1).join(' ')).not.toMatch(/\b(she|he|her|him|his|hers)\b/i)
   await expect(hello.locator('[data-project="Monica"] p')).toContainText('ESP32-S3')
@@ -292,7 +292,8 @@ test('the illustrated stream preserves the printed copy and wraps around every d
     await expect(hello.locator('[data-project="'+name+'"] img')).toHaveAttribute('src',/axonometric/)
   }
 
-  for (const [width,height] of [[1145,545],[1920,1080],[960,600],[820,1024],[390,844],[320,568],[568,320]]) {
+  for (const [width,height] of [[1145,545],[1920,1080],[960,600],[820,1024],[690,600],
+    [390,844],[320,568],[480,320],[520,320],[568,320]]) {
     await page.setViewportSize({width,height})
     await expect.poll(()=>hello.evaluate(section=>{
       const art = Array.from(section.querySelectorAll('.drawing'),el=>el.getBoundingClientRect())
@@ -310,11 +311,32 @@ test('the illustrated stream preserves the printed copy and wraps around every d
         const signature = section.querySelector('.signature')!.getBoundingClientRect()
         if (intro.right > signature.left || intro.top >= signature.bottom) errors.push('intro beside signature')
       }
-      if (art.at(-1)!.height <= art[4].height) errors.push('Ruby')
+      const drawing = (name:string)=>section.querySelector('[data-project="'+name+'"] .drawing')!.getBoundingClientRect()
+      const ruby = drawing('Ruby'), ridge = drawing('RidgeDash')
+      if (ruby.height <= drawing('Rebecca').height) errors.push('Ruby')
+      if (section.clientWidth >= 1024 && (ridge.right >= ruby.left || ridge.top >= ruby.bottom ||
+          ridge.top <= drawing('Peak-T2').bottom)) errors.push('RidgeDash beside Ruby')
+      if (art.some((a,i)=>art.slice(i+1).some(b=>a.left < b.right && a.right > b.left &&
+          a.top < b.bottom && a.bottom > b.top))) errors.push('overlapping drawings')
       if (section.scrollWidth > section.clientWidth) errors.push('overflow')
       return errors
     }),{message:width+' × '+height}).toEqual([])
     expect(await hello.locator('.bio, [data-project] p').allTextContents()).toEqual(printed)
+  }
+})
+
+test('Lucy and RidgeDash keep the window when the screen is hidden',async ({page})=>{
+  await page.goto('./#hello')
+  const windows = await page.locator('[data-project="Lucy"] img, [data-project="RidgeDash"] img')
+    .evaluateAll(images=>images.map(image=>(image as HTMLImageElement).src))
+  expect(windows).toHaveLength(2)
+  for (const url of windows) {
+    await page.goto(url)
+    const screen = page.locator('[data-part="screen"]')
+    await expect(screen).toBeVisible()
+    await page.evaluate(()=>{ location.hash = 'hardware' })
+    await expect(screen).toBeHidden()
+    await expect(page.locator('[data-part="window-controls"]')).toBeVisible()
   }
 })
 
@@ -345,7 +367,7 @@ test('Hello turns the portrait and drawings into frames and restores them on rev
     await expect(first.locator('img')).toHaveCSS('opacity','1')
   }
   await scrub(.66)
-  await expect(drawings.locator('.cross-frame')).toHaveCount(13)
+  await expect(drawings.locator('.cross-frame')).toHaveCount(14)
   await expect(first.locator('.illustration')).toHaveAttribute('data-ready','')
   await frames()
   await page.keyboard.press('PageDown')
@@ -421,9 +443,14 @@ test('the closing folio scrolls with Hello without adding a visible scrollbar',a
   await page.mouse.wheel(0,900)
   await expect.poll(()=>hello.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(1)
   await expect(folio).toBeInViewport({ratio:1})
-  const ruby = hello.locator('[data-project="Ruby"] .drawing')
-  const artwork = (await ruby.boundingBox())!
-  expect((await folio.boundingBox())!.y).toBeGreaterThan(artwork.y+artwork.height)
+  const folioTop = (await folio.boundingBox())!.y
+  for (const name of ['Ruby','RidgeDash']) {
+    const picture = hello.locator('[data-project="'+name+'"] img')
+    await expect(picture).toBeInViewport({ratio:1})
+    await expect(picture).toHaveCSS('opacity','1')
+    const artwork = (await picture.boundingBox())!
+    expect(folioTop).toBeGreaterThan(artwork.y+artwork.height)
+  }
   await page.mouse.wheel(0,-900)
   await expect.poll(()=>hello.evaluate(el=>el.scrollTop)).toBe(0)
   await expect(folio).not.toBeInViewport()
@@ -480,8 +507,8 @@ test('Hello remains readable without JavaScript',async ({browser,baseURL})=>{
   await page.goto(baseURL+'#hello')
   const hello = page.locator('#hello')
   await expect(hello.locator('.bio')).toContainText('gamer')
-  await expect(hello.locator('[data-project]')).toHaveCount(13)
-  await expect(hello.locator('[data-project] p').last()).toContainText('Ruby')
+  await expect(hello.locator('[data-project]')).toHaveCount(14)
+  await expect(hello.locator('[data-project] p').last()).toContainText('RidgeDash')
   await expect(hello.locator('.drawing .cross-frame').first()).toBeHidden()
   await expect(hello.locator('.drawing img').first()).toHaveCSS('opacity','1')
   await expect(hello.getByRole('link',{name:'GitHub'})).toBeVisible()

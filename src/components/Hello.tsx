@@ -19,7 +19,7 @@ const plates = [
   ['Chappie-Core','Axonometric'], ['Monica','Axonometric'], ['Rachel','Axonometric'], ['Phoebe','Axonometric'],
   ['Rebecca','Axonometric'], ['Regina','Axonometric'], ['E-pico','Axonometric'], ['Chappie-II','Axonometric'],
   ['A-Pocket','Axonometric'], ['Peak-T2','Axonometric'], ['E-LCD2','Axonometric'], ['Lucy','Window'],
-  ['Ruby-Robot-Dog','Axonometric'],
+  ['Ruby-Robot-Dog','Axonometric'], ['RidgeDash','Window'],
 ] as const
 
 function description({name,copy}: ProjectData) {

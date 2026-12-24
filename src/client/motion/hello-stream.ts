@@ -24,6 +24,7 @@ const drawings: Record<string, {column:number, x:number, width:number, top?:numb
   'E-LCD2': {column:3, x:86.9, width:8.7},
   Lucy: {column:0, x:4.5, width:9.75},
   Ruby: {column:2, x:47.45, width:30.1},
+  RidgeDash: {column:0, x:29.4, width:16.6},
 }
 
 interface Obstacle {
@@ -61,7 +62,7 @@ export async function helloStream(page: HTMLElement) {
     origin = sheet.offsetTop
     const size = em / unit
     const leading = parseFloat(css.lineHeight) / unit
-    const columns = size < .98 ? 4 : size < 2.45 ? 2 : 1
+    const columns = size < .98 ? 4 : size < 2.7 ? 2 : 1
     const trim = Math.min(94.4,100 - 34/unit)
     lines = []
     // Each line uses the wider free interval beside the portrait, a link,
@@ -170,14 +171,6 @@ export async function helloStream(page: HTMLElement) {
       return y + .48*size
     }
 
-    // The dog gets the full closing measure so the mechanisms and all
-    // four feet remain legible even on a small screen.
-    function close(image: HTMLImageElement, column: number, y: number) {
-      const {x,width} = drawings.Ruby
-      const [a,b] = margins(column,y)
-      if (columns === 4) plate(image,x,y+size*.38,width)
-      else plate(image,a+.06*(b-a),y+size*.62,(b-a)*.9)
-    }
     if (columns === 4) {
       const starts = [8,8.5,18.3,18.6]
       const feet = [0,0,0,0]
@@ -187,12 +180,15 @@ export async function helloStream(page: HTMLElement) {
       }
       for (const {name,copy,image} of projects) {
         const {column,x,width,top} = drawings[name]
-        if (top == null && name !== 'Ruby') {
+        if (name === 'RidgeDash') {
+          // Start the caption between the two software windows, just after Lucy.
+          plate(image,x,Math.max(starts[1],starts[column]-leading*4),width)
+        } else if (top == null && name !== 'Ruby') {
           starts[column] = Math.max(starts[column],feet[column]+size*.55)
           feet[column] = plate(image,x,starts[column]+leading*1.9,width)
         }
         starts[column] = passage(copy,column,starts[column])
-        if (name === 'Ruby') close(image,column,starts[column])
+        if (name === 'Ruby') plate(image,x,starts[column]+size*.38,width)
         if (name === 'Chappie-Core') starts[column] = passage(intro,column,Math.max(24,starts[column]))
       }
     } else {
@@ -202,18 +198,26 @@ export async function helloStream(page: HTMLElement) {
       const bottoms = [0,0]
       for (const [i,{name,image,copy}] of projects.entries()) {
         const column = single ? 0 : (i+1)%2
-        const top = starts[column]
+        const besideRuby = name === 'RidgeDash' && !single
+        const top = besideRuby ? Math.max(starts[column],bottoms[column]+size*.65) : starts[column]
         if (single && !i && size < 5) {
           const w = Math.min(40,trim-48)
           bottoms[column] = plate(image,trim-w,top+.36*size,w)
           starts[column] = passage(copy,column,profileEnd+size)
           continue
         }
-        if (name === 'Ruby') {
-          close(image,column,passage(copy,column,top))
+        // A tall facing column leaves space for the software windows to
+        // span their column below the text, alongside Ruby's full drawing.
+        const linesBehind = single ? 0 : (starts[1]-top)/leading
+        const wideWindow = (name === 'Lucy' && linesBehind > 5) || (name === 'RidgeDash' && linesBehind > 10)
+        if (name === 'Ruby' || wideWindow) {
+          const y = Math.max(passage(copy,column,top),bottoms[column])+size*.62
+          const [a,b] = margins(column,y)
+          bottoms[column] = plate(image,a+.06*(b-a),y,(b-a)*.9)
+          starts[column] = bottoms[column]+size
           continue
         }
-        const y = Math.max(top+leading*(i%3+1),bottoms[column]+leading*1.6)
+        const y = besideRuby ? top+size*.5 : Math.max(top+leading*(i%3+1),bottoms[column]+leading*1.6)
         const [a,b] = margins(column,y)
         const fraction = Math.max(i < 4 ? .4 : .31,drawings[name].width/29)
         // Leave room for whole words at large text sizes.

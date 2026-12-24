@@ -577,5 +577,31 @@ const projects = [
       }
     },
     "hasScreen": true
+  },
+  {
+    "name": "RidgeDash",
+    "view": "Window",
+    "size": "1280 × 680 px",
+    "copy": "RidgeDash is a pixel-art driving game inspired by Hill Climb Racing. In midair, the gas and brake buttons let you flip the car for extra points.",
+    "detail": "Desktop window at 4× scale, showing the 320 × 170 night scene at 742 m.",
+    "url": "https://github.com/Forairaaaaa/RidgeDash",
+    "video": "https://www.bilibili.com/video/BV1tcNZ6xEhe",
+    "sources": [
+      ["Game", "https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/README.md"],
+      ["Night scene", "https://github.com/user-attachments/assets/82233c8c-beb1-4a2f-99f6-7b32d80fa9e2"],
+      ["Window", "https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/src/main.cpp"],
+      ["HUD", "https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/src/game/ui/game_ui.cpp"],
+      ["Sprites", "https://github.com/Forairaaaaa/RidgeDash/tree/b5388c442023f452b233b1032ffe31978fd6e0b2/assets/sprites"],
+      ["Vehicle physics", "https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/src/game/vehicle/vehicle.cpp"],
+      ["Flips", "https://github.com/Forairaaaaa/RidgeDash/blob/b5388c442023f452b233b1032ffe31978fd6e0b2/src/game/run/trick_tracker.cpp"]
+    ],
+    "views": {
+      "Window": {
+        "svg": "panels/RidgeDash.svg",
+        "drawingWidth": 1333.76,
+        "ratio": 1.7417468
+      }
+    },
+    "hasScreen": true
   }
 ]
