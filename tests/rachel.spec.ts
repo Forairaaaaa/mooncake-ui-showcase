@@ -120,7 +120,10 @@ test('Rachel presses A on Time and follows the carousel back from Music',async (
   await page.setViewportSize({width:390,height:844})
   await page.goto('./#rachel')
   const device = page.locator('#rachel .device')
-  await page.waitForSelector('#rachel [data-selection="Time"] .right[data-down]',{timeout:11000})
+  // The 160 ms key press can fall between selector polling intervals.
+  await page.waitForFunction(() =>
+    document.querySelector('#rachel [data-selection="Time"] .right[data-down]')?.checkVisibility({visibilityProperty:true}),
+    undefined,{polling:'raf',timeout:11000})
   await expect(device).toHaveAttribute('data-screen','[TIME]')
   await expect(device.locator('.right')).not.toHaveAttribute('data-down','')
   await expect(device).toHaveAttribute('data-selection','Music',{timeout:8500})

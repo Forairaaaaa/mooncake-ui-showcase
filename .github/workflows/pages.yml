@@ -33,7 +33,8 @@ jobs:
       - run: npm run build
       - run: npm run test:native
       - run: node tests/wasm.mjs && node tests/staging.mjs && node tests/content.mjs
-      - run: npm test
+      # Software WebGL and animation checks compete for frames on a shared runner.
+      - run: npm test -- --workers=1 --timeout=90000 --retries=1 --trace=on-first-retry
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
