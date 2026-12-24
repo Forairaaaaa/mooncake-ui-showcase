@@ -339,30 +339,46 @@ test('device proportions and reading space follow the viewport', async ({page}) 
   await page.waitForSelector('#tab5 .device[data-ready]')
   await page.evaluate(() => document.fonts.ready)
   const section = page.locator('#tab5')
-  const box = async (selector:string) => (await section.locator(selector).first().boundingBox())!
   for (const [width,height] of [
     [320,568],[390,844],[768,1024],[1024,1366],[667,375],[740,360],[844,390],[932,430],[900,700],
     [1024,768],[1280,720],[1440,900],[1536,864],[1728,1117],[1920,800],[2560,1440],[3440,1440],
   ]) {
     await test.step(width+'×'+height, async () => {
       await page.setViewportSize({width,height})
-      await section.evaluate(el => el.scrollTop = 0)
-      const device = await box('.tablet')
-      const lcd = await box('.lcd')
-      const article = await box('article')
+      // Read one layout per viewport while the WebGL display is running.
+      const {device,lcd,article,fits,introEnd,next,textEnd,last,edge,link,scrolled} = await section.evaluate(async el => {
+        el.scrollTop = 0
+        const box = (selector:string) => {
+          const {x,y,width,height} = el.querySelector(selector)!.getBoundingClientRect()
+          return {x,y,width,height}
+        }
+        const layout = {
+          device:box('.tablet'), lcd:box('.lcd'), article:box('article'),
+          fits:el.scrollWidth <= el.clientWidth + 1,
+          introEnd:box('article > p:nth-of-type(2)'), next:box('article h3'),
+          textEnd:box('article > p:nth-last-of-type(2)'), last:box('article > p:last-of-type'),
+          edge:parseFloat(getComputedStyle(el,'::after').height), link:box('.demo-link'),
+        }
+        const scrolled: number[] = []
+        if (innerWidth >= innerHeight) {
+          for (const progress of [.5,1]) {
+            el.scrollTop = progress * (el.scrollHeight - el.clientHeight)
+            await new Promise(requestAnimationFrame)
+            scrolled.push(box('.tablet').y)
+          }
+        }
+        return {...layout,scrolled}
+      })
       expect(device.width/device.height).toBeCloseTo(128/80,2)
       expect(lcd.width/lcd.height).toBeCloseTo(16/9,2)
       expect(device.y).toBeGreaterThan(height * .15)
       expect(device.y + device.height).toBeLessThan(height * .85)
-      expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+      expect(fits).toBeTruthy()
       expect(Math.abs(lcd.width - device.width*.8625)).toBeLessThan(.1)
       expect(Math.abs(lcd.x - device.x - device.width*.06875)).toBeLessThan(.1)
       expect(Math.abs(lcd.y - device.y - device.height*.111875)).toBeLessThan(.1)
-      const introEnd = await box('article > p:nth-of-type(2)')
-      const next = await box('article h3')
       expect(next.y - introEnd.y - introEnd.height).toBeLessThan(48)
-      const textEnd = await box('article > p:nth-last-of-type(2)')
-      const gap = (await box('article > p:last-of-type')).y - textEnd.y - textEnd.height
+      const gap = last.y - textEnd.y - textEnd.height
       expect(gap).toBeGreaterThan(12)
       expect(gap).toBeLessThanOrEqual(32)
       if (width < height) {
@@ -371,10 +387,9 @@ test('device proportions and reading space follow the viewport', async ({page}) 
         expect(device.x+device.width).toBeLessThan(article.x)
         expect(device.y + device.height/2).toBeCloseTo(height/2,0)
         if (width >= 1280 && height >= 720) {
-          const edge = await section.evaluate(el => parseFloat(getComputedStyle(el,'::after').height))
           expect(edge / height).toBeGreaterThanOrEqual(.24)
           expect(edge / height).toBeLessThanOrEqual(.29)
-          expect((await box('.demo-link')).y).toBeGreaterThan(height-edge)
+          expect(link.y).toBeGreaterThan(height-edge)
         }
         const spread = Math.min(width*.875,height*1.6,2032)
         const slot = spread * .503
@@ -382,11 +397,8 @@ test('device proportions and reading space follow the viewport', async ({page}) 
         expect(Math.abs(device.x - ((width - spread)/2 - slot*.06))).toBeLessThan(1)
         expect(Math.abs(article.width - spread*.4345)).toBeLessThan(1)
         expect(Math.abs(article.x - device.x - device.width - (spread/16 - slot*.01))).toBeLessThan(1)
-        for (const progress of [.5,1]) {
-          await section.evaluate((el,t) => el.scrollTop = t*(el.scrollHeight-el.clientHeight),progress)
-          // scrollTop is rounded to whole pixels at the bottom of the spread.
-          expect(Math.abs((await box('.tablet')).y - device.y)).toBeLessThan(1)
-        }
+        // scrollTop is rounded to whole pixels at the bottom of the spread.
+        for (const y of scrolled) expect(Math.abs(y - device.y)).toBeLessThan(1)
       }
     })
   }

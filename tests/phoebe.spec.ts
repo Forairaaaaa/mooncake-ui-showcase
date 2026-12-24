@@ -63,6 +63,8 @@ test('tapping Phoebe’s widgets moves the cursor on a small screen after retry'
   await expect(watch).toHaveAttribute('data-selection','date')
   await tap(120)
   await expect(watch).toHaveAttribute('data-screen','Choose widget')
+  // The label changes on input. The watch updates the menu's hit area on its next frame.
+  await page.evaluate(()=>new Promise(requestAnimationFrame))
   await tap(119)
   await expect(watch).toHaveAttribute('data-selection','battery')
   await expect(page).toHaveURL(/#phoebe$/)
